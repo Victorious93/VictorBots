@@ -33,6 +33,8 @@ public final class MainActivity extends Activity implements Host {
   private long botId = 0, chatId = 0, imageBot = 0, subId = 0;
   private String tab = "Bots", sub = "", draft = "";
   private boolean foreground = false;
+  /** Set by quick-ask: focus the composer (and show the keyboard) the next time the chat is drawn. */
+  private boolean focusComposer = false;
   /** Id of the user message being edited (0 = none). Sending replaces it and the replies after it. */
   private long editUserId = 0;
   private MarkdownView markdown;
@@ -64,7 +66,65 @@ public final class MainActivity extends Activity implements Host {
       subId = state.getLong("subId");
       draft = state.getString("draft", "");
       imageBot = state.getLong("imageBot");
+    } else {
+      handleQuickAsk(getIntent());
     }
+    render();
+  }
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    handleQuickAsk(intent);
+  }
+
+  // ---- Quick-ask (widget and launcher shortcut). Navigation only: nothing is sent from here. ----
+  private void handleQuickAsk(Intent in) {
+    if (in == null || !QuickAsk.isQuickAsk(in.getAction())) return;
+    setIntent(new Intent());
+    List<QuickAsk.Bot> bots = new ArrayList<>();
+    for (JSONObject b : app.db.rows("SELECT id,name FROM bots ORDER BY id")) bots.add(new QuickAsk.Bot(b.optLong("id"), b.optString("name")));
+    QuickAsk.Target t = QuickAsk.resolve(prefs.getLong(QuickAsk.PREF_BOT, 0), prefs.getString(QuickAsk.PREF_NAME, ""), bots, in.getBooleanExtra(QuickAsk.EXTRA_CHOOSE, false));
+    switch (t.kind) {
+      case NO_BOTS:
+        go("Bots", "", 0);
+        ui.info("No bots yet", "Create a bot first, then use Ask… from the widget or shortcut.");
+        break;
+      case OPEN:
+        quickOpen(t.bot, bots);
+        break;
+      default:
+        String[] names = new String[bots.size()];
+        for (int i = 0; i < names.length; i++) names[i] = QuickAsk.widgetLabel(bots.get(i).name);
+        ui.choose("Ask which bot?", names, which -> {
+          quickOpen(bots.get(which).id, bots);
+          focusComposer = false;
+        });
+    }
+  }
+
+  private void quickOpen(long id, List<QuickAsk.Bot> bots) {
+    String name = "";
+    for (QuickAsk.Bot b : bots) if (b.id == id) name = b.name;
+    prefs.edit().putLong(QuickAsk.PREF_BOT, id).putString(QuickAsk.PREF_NAME, name).apply();
+    AskWidget.refresh(this);
+    focusComposer = true;
+    if (botId == id && chatId != 0) {
+      render();
+      return;
+    }
+    List<JSONObject> chats = app.db.rows("SELECT id FROM chats WHERE bot=? AND kind='dm' ORDER BY id DESC LIMIT 1", id);
+    long latest = chats.isEmpty() ? 0 : chats.get(0).optLong("id");
+    JSONObject n = latest == 0 ? null : app.db.one("SELECT COUNT(*) AS n FROM messages WHERE chat=?", latest);
+    botId = id;
+    chatId = QuickAsk.reuseChat(latest, n == null ? 0 : n.optInt("n")) ? latest : app.store.newChat(id);
+    tab = "Bots";
+    sub = "";
+    subId = 0;
+    editUserId = 0;
+    draft = "";
+    pending.clear();
+    pendingMeta.clear();
     render();
   }
 
@@ -79,6 +139,7 @@ public final class MainActivity extends Activity implements Host {
       }
     };
     render();
+    focusComposer = false; // quick-ask focus applies to the draws of this launch only
   }
 
   @Override
@@ -402,6 +463,13 @@ public final class MainActivity extends Activity implements Host {
     composer.setBackground(ui.bg(Ui.CARD, 16));
     composer.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
     page.addView(composer, new LinearLayout.LayoutParams(-1, -2));
+    if (focusComposer) {
+      composer.requestFocus();
+      composer.post(() -> {
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null && composer != null) imm.showSoftInput(composer, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+      });
+    }
     LinearLayout actions = ui.row();
     actions.addView(ui.button("📎", this::attachMenu, false), new LinearLayout.LayoutParams(ui.dp(60), -2));
     Button send = ui.button("Send  ↑", this::send, true);
