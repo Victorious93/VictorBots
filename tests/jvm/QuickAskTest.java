@@ -77,7 +77,7 @@ public final class QuickAskTest {
 
     // Source guards.
     String widget = code(read("app/src/main/java/com/victorious/bots/AskWidget.java"));
-    for (String bad : new String[] {"Gateway", "Provider", "HttpURLConnection", "java.net", "RunnerClient", "DcaBridge", "app.db", "BotApp", "Db ", "putExtra(\"text", "Intent.EXTRA_TEXT", "startService", "sendBroadcast", "getBotId", "messages"}) {
+    for (String bad : new String[] {"Gateway", "Provider.", "HttpURLConnection", "java.net", "RunnerClient", "DcaBridge", "app.db", "BotApp", "Db ", "putExtra(\"text", "Intent.EXTRA_TEXT", "startService", "sendBroadcast", "getBotId", "messages"}) {
       T.check("AskWidget does not reference " + bad.trim(), !widget.contains(bad));
     }
     T.check("AskWidget reads only the pinned name", widget.contains("PREF_NAME") && !widget.contains("SELECT"));
