@@ -310,5 +310,70 @@ public final class CommsCodec {
     }
   }
 
+  /** The broker's metadata-only folder result. Never open these references in VictorBots. */
+  public static final class SharedEntry {
+    public final String ref, name, mime;
+    public final boolean directory;
+    public final long size;
+    private SharedEntry(String ref, String name, String mime, boolean directory, long size) {
+      this.ref = ref; this.name = name; this.mime = mime; this.directory = directory; this.size = size;
+    }
+    public String label() {
+      return name + (directory ? " · Folder" : " · " + (mime.isEmpty() ? "File" : mime) + (size < 0 ? "" : " · " + size + " bytes"));
+    }
+  }
+
+  public static final class SharedListing {
+    public final List<SharedEntry> entries;
+    public final boolean truncated;
+    private SharedListing(List<SharedEntry> entries, boolean truncated) {
+      this.entries = Collections.unmodifiableList(entries);
+      this.truncated = truncated;
+    }
+  }
+
+  private static final String TREE_PREFIX = "content://com.android.externalstorage.documents/tree/";
+  private static boolean treeRef(String ref) {
+    return ref.length() <= 2048 && ref.startsWith(TREE_PREFIX) &&
+        ref.substring(TREE_PREFIX.length()).matches("[A-Za-z0-9._~%-]+");
+  }
+
+  /** Fail closed on a mismatched conversation, folder, ambiguous identity or malformed result. */
+  public static SharedListing sharedListing(Reply reply, String conversation, String folder) {
+    if (reply == null || !reply.parsed || !reply.ok || !reply.transport.isEmpty() || !"completed".equals(reply.state) ||
+        conversation == null || !conversation.matches("[a-f0-9]{32}") || (folder != null && !treeRef(folder))) return null;
+    try {
+      JSONObject result = new JSONObject(reply.resultJson);
+      if (!conversation.equals(result.opt("conversation")) ||
+          (folder == null ? result.has("folder_ref") : !folder.equals(result.opt("folder_ref"))) ||
+          !(result.opt("truncated") instanceof Boolean)) return null;
+      JSONArray entries = result.optJSONArray("entries");
+      if (entries == null || entries.length() > 20) return null;
+      List<SharedEntry> out = new ArrayList<>();
+      Set<String> seen = new HashSet<>();
+      for (int i = 0; i < entries.length(); i++) {
+        JSONObject e = entries.getJSONObject(i);
+        if (!(e.opt("ref") instanceof String) || !(e.opt("directory") instanceof Boolean)) return null;
+        String ref = e.getString("ref");
+        boolean directory = e.getBoolean("directory");
+        if (ref.length() > 2048 || !seen.add(ref)) return null;
+        if (folder == null) {
+          if (!directory || !treeRef(ref)) return null;
+        } else if (!ref.startsWith(folder + "/document/") ||
+            !ref.substring((folder + "/document/").length()).matches("[A-Za-z0-9._~%-]+")) return null;
+        String name = Redact.snippet(str(e, "name"), 100);
+        if (folder == null) name = Redact.snippet(ref.substring(TREE_PREFIX.length()), 180);
+        String mime = Redact.snippet(str(e, "mime"), 100);
+        Object rawSize = e.opt("size");
+        if (rawSize != null && rawSize != JSONObject.NULL && (!(rawSize instanceof Number) || ((Number) rawSize).longValue() < 0)) return null;
+        long size = rawSize instanceof Number ? ((Number) rawSize).longValue() : -1;
+        out.add(new SharedEntry(ref, name.isEmpty() ? "(unnamed)" : name, mime, directory, size));
+      }
+      return new SharedListing(out, result.getBoolean("truncated"));
+    } catch (JSONException ex) {
+      return null;
+    }
+  }
+
   private CommsCodec() {}
 }
