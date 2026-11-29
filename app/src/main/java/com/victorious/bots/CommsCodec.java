@@ -257,5 +257,58 @@ public final class CommsCodec {
     }
   }
 
+
+  /** One archive identity returned by VictorSMS through DroidCommand, never a guessed recipient or phone number. */
+  public static final class ConversationChoice {
+    public final String id, title, provider;
+    public final long messageCount;
+    private ConversationChoice(String id, String title, String provider, long messageCount) {
+      this.id = id; this.title = title; this.provider = provider; this.messageCount = messageCount;
+    }
+    public String label() {
+      return title + " · " + provider + " · " + messageCount + " messages · " + id;
+    }
+  }
+
+  /** Null means no valid completed list; an empty list is a valid answer. Ambiguous duplicate identities fail closed. */
+  public static List<ConversationChoice> conversationChoices(Reply r) {
+    if (r == null || !r.parsed || !r.ok || !r.transport.isEmpty() || !"completed".equals(r.state)) return null;
+    try {
+      JSONArray a = new JSONObject(r.resultJson).optJSONArray("conversations");
+      if (a == null || a.length() > 100) return null;
+      List<ConversationChoice> choices = new ArrayList<>();
+      Set<String> ids = new HashSet<>();
+      for (int i = 0; i < a.length(); i++) {
+        JSONObject c = a.getJSONObject(i);
+        String id = str(c, "id");
+        if (!id.matches("[a-f0-9]{32}") || !ids.add(id)) return null;
+        String title = Redact.snippet(str(c, "title"), 80);
+        String provider = Redact.snippet(str(c, "provider"), 40);
+        choices.add(new ConversationChoice(id, title.isEmpty() ? "(untitled)" : title,
+            provider.isEmpty() ? "unknown provider" : provider, Math.max(0, c.optLong("message_count", 0))));
+      }
+      return choices;
+    } catch (JSONException e) {
+      return null;
+    }
+  }
+
+  /** Accept only the actual one-message review-only result of generate_reply. Never turn errors or missing facts into a draft. */
+  public static String reviewDraftText(Reply r) {
+    if (r == null || !r.parsed || !r.ok || !r.transport.isEmpty() || !"completed".equals(r.state)) return null;
+    try {
+      JSONObject o = new JSONObject(r.resultJson);
+      if (!Boolean.FALSE.equals(o.opt("sent")) || !Boolean.TRUE.equals(o.opt("requires_review"))) return null;
+      Object needs = o.opt("needs_info");
+      if (needs != null && needs != JSONObject.NULL && (!(needs instanceof String) || !((String) needs).trim().isEmpty())) return null;
+      JSONArray a = o.optJSONArray("messages");
+      if (a == null || a.length() != 1 || !(a.opt(0) instanceof String)) return null;
+      String text = a.getString(0);
+      return text.trim().isEmpty() || text.length() > 1600 ? null : text;
+    } catch (JSONException e) {
+      return null;
+    }
+  }
+
   private CommsCodec() {}
 }
