@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Shared conversation folder browser — 2026-11-29
+
+* More → DroidCommand AI → Browse shared conversation folders selects an exact shared archive identity and asks the paired DroidCommand broker for approved folder roots or direct-child metadata. Each request requires the hub's own permission and approval. No storage access, file reading, recursive browsing, attachment delivery or additional inference is added to VictorBots.
+* Added pure Java response validation tests for conversation/folder binding, exact references, duplicate entries, partial results and malformed paths. Pending CI; local JVM, SDK build, emulator and live companion tests were not run in this editing session.
+* Requires DroidCommand-AI PR #381 or a later compatible build. The owner may choose their own identity or an existing bot's stored UID. Bot-scoped requests explicitly claim approval mode; DroidCommand remains the authority for permissions. Follow-up tests verify different actors cannot share an approval request ID.
+
 ## Shared conversation draft picker — 2026-11-28
 
 * Code: More → DroidCommand AI → Draft a reply from saved history requests up to 100 authorized archives using the existing COMPANION_COMMS contract. Select one exact archive UID, request one review-only draft, edit and copy it, or explicitly copy and open TextNow for a manual handoff. No text is submitted to TextNow or the carrier, no delivery is claimed, and no new inference backend is added.
