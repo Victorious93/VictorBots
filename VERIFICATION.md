@@ -4,7 +4,7 @@
 
 * More → DroidCommand AI → Browse shared conversation folders selects an exact shared archive identity and asks the paired DroidCommand broker for approved folder roots or direct-child metadata. Each request requires the hub's own permission and approval. No storage access, file reading, recursive browsing, attachment delivery or additional inference is added to VictorBots.
 * Added pure Java response validation tests for conversation/folder binding, exact references, duplicate entries, partial results and malformed paths. Pending CI; local JVM, SDK build, emulator and live companion tests were not run in this editing session.
-* Requires DroidCommand-AI PR #381 or a later compatible build. The current interface operates on behalf of the owner (no bot ID); grants limited to a specific bot are not usable from this screen.
+* Requires DroidCommand-AI PR #381 or a later compatible build. The owner may choose their own identity or an existing bot's stored UID. Bot-scoped requests explicitly claim approval mode; DroidCommand remains the authority for permissions. Follow-up tests verify different actors cannot share an approval request ID.
 
 ## Shared conversation draft picker — 2026-11-28
 
