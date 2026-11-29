@@ -67,6 +67,18 @@ public final class CommsGateTest {
     args2.put("limit", "20");
     f.ask(c, "communications.list_conversations", args2, "r");
     T.check("different arguments never reuse a waiting id", !calls.get(4).getString("request_id").equals(calls.get(5).getString("request_id")));
+    CommsFollowUp actorFollowUp = new CommsFollowUp();
+    int start = calls.size();
+    actorFollowUp.ask(c, "communications.list_shared_files", args, "bot-a", "Owner browse");
+    actorFollowUp.ask(c, "communications.list_shared_files", args, "bot-a", "Owner browse");
+    T.eq("same bot collects same approval", calls.get(start).getString("request_id"), calls.get(start + 1).getString("request_id"));
+    T.eq("bot UID carried unchanged", "bot-a", calls.get(start).getJSONObject("actor").getString("bot_id"));
+    T.eq("bot is always in approval mode", "approval", calls.get(start).getJSONObject("actor").getString("mode"));
+    actorFollowUp.ask(c, "communications.list_shared_files", args, "bot-b", "Owner browse");
+    T.check("another bot cannot reuse approval", !calls.get(start + 1).getString("request_id").equals(calls.get(start + 2).getString("request_id")));
+    actorFollowUp.ask(c, "communications.list_shared_files", args, "Owner browse");
+    T.check("owner cannot collect bot approval", !calls.get(start + 2).getString("request_id").equals(calls.get(start + 3).getString("request_id")));
+    T.check("owner request does not claim a bot", !calls.get(start + 3).has("actor"));
     T.done();
   }
 }
