@@ -565,6 +565,12 @@ final class MoreScreens {
           args.put("limit", "10");
           return CommsCodec.describeConversations(LIST_FOLLOW_UP.ask(client, "communications.list_conversations", args, "Owner check from the DroidCommand screen"));
         }), false));
+    commsButtons.add(ui.button("Draft a reply from saved history", () ->
+        commsReplyTask(trustedPin, commsButtons, client -> {
+          Map<String, String> args = new LinkedHashMap<>();
+          args.put("limit", "100");
+          return PICK_FOLLOW_UP.ask(client, "communications.list_conversations", args, "Owner choosing a saved conversation");
+        }, reply -> chooseConversation(reply, trustedPin, commsButtons)), true));
     for (Button b : commsButtons) {
       b.setEnabled(!CommsClient.busy());
       comms.addView(b);
@@ -572,6 +578,131 @@ final class MoreScreens {
     LinearLayout form = ui.card(body);
     EditText pin = ui.field(form, "Trusted DroidCommand certificate SHA-256", prefs.getString("pin", DcaBridge.DEBUG_PIN), true);
     form.addView(ui.button("Save pin", () -> { try { prefs.edit().putString("pin", Rules.pin(pin.getText().toString())).putBoolean("dca_verified", false).apply(); ui.toast("Pin saved"); h.refresh(); } catch (Exception e) { h.error(e); } }, true));
+  }
+
+  private static final CommsFollowUp PICK_FOLLOW_UP = new CommsFollowUp();
+  private static final CommsFollowUp DRAFT_FOLLOW_UP = new CommsFollowUp();
+
+  private void chooseConversation(CommsCodec.Reply reply, String pin, List<Button> buttons) {
+    List<CommsCodec.ConversationChoice> choices = CommsCodec.conversationChoices(reply);
+    if (choices == null || choices.isEmpty()) {
+      ui.info("Shared conversations", choices == null ? CommsCodec.describe(reply) : "No shared conversations. Enable assistant access for a saved conversation in VictorSMS.");
+      return;
+    }
+    String[] labels = new String[choices.size()];
+    for (int i = 0; i < labels.length; i++) labels[i] = choices.get(i).label();
+    new android.app.AlertDialog.Builder(h.act())
+        .setTitle("Choose conversation (" + choices.size() + " shown)")
+        .setItems(labels, (dialog, index) -> {
+          CommsCodec.ConversationChoice selected = choices.get(index);
+          new android.app.AlertDialog.Builder(h.act())
+              .setTitle("Draft for " + selected.title)
+              .setMessage("Provider: " + selected.provider + "\nConversation: " + selected.id +
+                  "\nDroidCommand will use its configured AI and authorized conversation history. Nothing is sent. The configured AI may receive conversation context.")
+              .setNegativeButton("Cancel", null)
+              .setPositiveButton("Generate draft", (confirm, which) ->
+                  commsReplyTask(pin, buttons, client -> {
+                    Map<String, String> args = new LinkedHashMap<>();
+                    args.put("conversation", selected.id);
+                    args.put("max_messages", "1");
+                    return DRAFT_FOLLOW_UP.ask(client, "communications.generate_reply", args, "Owner requested a review-only draft");
+                  }, result -> showReviewDraft(selected, result)))
+              .show();
+        })
+        .setNegativeButton("Cancel", null)
+        .show();
+  }
+
+  private void showReviewDraft(CommsCodec.ConversationChoice selected, CommsCodec.Reply reply) {
+    String text = CommsCodec.reviewDraftText(reply);
+    if (text == null) {
+      ui.info("No copyable draft", CommsCodec.describe(reply) + "\nNo complete review-only message is available. Check DroidCommand for any approval or missing information, then select the same conversation again.");
+      return;
+    }
+    EditText edit = new EditText(h.act());
+    edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+    edit.setText(text);
+    edit.setMinLines(3);
+    LinearLayout panel = new LinearLayout(h.act());
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.addView(ui.text("Review the recipient and edit the draft. Copying does not send, update the archive, or confirm delivery. Open the correct account and conversation yourself.", 13, Ui.FG));
+    panel.addView(edit);
+    boolean textNow = "textnow".equalsIgnoreCase(selected.provider);
+    android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(h.act())
+        .setTitle(selected.title + " · " + selected.provider)
+        .setView(panel)
+        .setNegativeButton("Close", null)
+        .setPositiveButton("Copy draft", null);
+    if (textNow) builder.setNeutralButton("Copy & open TextNow", null);
+    android.app.AlertDialog dialog = builder.create();
+    dialog.show();
+    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> copyReviewedDraft(edit, dialog, false));
+    if (textNow) dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> copyReviewedDraft(edit, dialog, true));
+  }
+
+  /** Explicit owner action only: copy a draft and optionally open the TextNow launcher without any recipient or message extras. */
+  private void copyReviewedDraft(EditText edit, android.app.AlertDialog dialog, boolean openTextNow) {
+      String body = edit.getText().toString();
+      if (body.trim().isEmpty() || body.length() > 1600) {
+        edit.setError("Enter a draft of 1–1600 characters.");
+        return;
+      }
+      try {
+        android.content.ClipData clip = android.content.ClipData.newPlainText("VictorBots draft", body);
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+          android.os.PersistableBundle extras = new android.os.PersistableBundle();
+          extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+          clip.getDescription().setExtras(extras);
+        }
+        android.content.ClipboardManager clipboard = (android.content.ClipboardManager) h.act().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+        if (clipboard == null) throw new IllegalStateException("Clipboard unavailable");
+        clipboard.setPrimaryClip(clip);
+        ui.toast("Draft copied, not sent. Verify the destination before pasting.");
+        dialog.dismiss();
+        if (openTextNow) {
+          try {
+            Intent launch = h.act().getPackageManager().getLaunchIntentForPackage("com.enflick.android.TextNow");
+            if (launch == null) {
+              ui.toast("TextNow is unavailable. The draft is still copied.");
+            } else {
+              h.act().startActivity(launch);
+            }
+          } catch (RuntimeException e) {
+            ui.toast("Could not open TextNow. The draft is still copied.");
+          }
+        }
+      } catch (RuntimeException e) {
+        edit.setError("Could not copy the draft.");
+      }
+  }
+
+  interface CommsReplyWork {
+    CommsCodec.Reply run(CommsClient client);
+  }
+
+  /** Same trusted transport and single-request gate as the existing diagnostics. Only the owner starts requests. */
+  private void commsReplyTask(String pin, List<Button> buttons, CommsReplyWork work, java.util.function.Consumer<CommsCodec.Reply> done) {
+    if (CommsClient.busy()) {
+      ui.toast(CommsClient.BUSY);
+      return;
+    }
+    final android.app.Activity act = h.act();
+    for (Button b : buttons) b.setEnabled(false);
+    ui.toast("Asking DroidCommand-AI…");
+    new Thread(() -> {
+      CommsCodec.Reply answer;
+      try {
+        answer = work.run(new CommsClient(new MessengerComms(act, pin)));
+      } catch (Exception e) {
+        answer = CommsCodec.noReply("Request outcome unavailable; nothing will be retried automatically.");
+      }
+      final CommsCodec.Reply result = answer;
+      act.runOnUiThread(() -> {
+        for (Button b : buttons) b.setEnabled(true);
+        if (act.isFinishing() || act.isDestroyed() || buttons.isEmpty() || !buttons.get(0).isAttachedToWindow()) return;
+        done.accept(result);
+      });
+    }, "vb-comms-draft-ui").start();
   }
 
   /** Re-sends the same request id after an approval, or asks for a receipt while running (comms review F11). */
