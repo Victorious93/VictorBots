@@ -116,6 +116,31 @@ public final class CommsTest {
     T.eq("unexpected multi-message reply refused", null, CommsCodec.reviewDraftText(CommsCodec.parse(draftReply.toString())));
     T.eq("no reply cannot be copied", null, CommsCodec.reviewDraftText(CommsCodec.noReply("no answer")));
 
+    // ---- shared folder metadata is bound to the selected conversation and folder ----
+    String folderUid = "a".repeat(32);
+    String root = "content://com.android.externalstorage.documents/tree/primary%3APictures";
+    String file = root + "/document/primary%3APictures%2Fphoto.jpg";
+    JSONObject folderResult = new JSONObject().put("conversation", folderUid).put("truncated", false)
+        .put("entries", new JSONArray().put(new JSONObject().put("ref", root).put("directory", true)));
+    JSONObject folderReply = new JSONObject().put("v", 1).put("ok", true).put("state", "completed").put("result", folderResult);
+    CommsCodec.SharedListing roots = CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, null);
+    T.eq("one approved folder", 1, roots.entries.size());
+    T.eq("exact root reference", root, roots.entries.get(0).ref);
+    T.eq("foreign conversation refused", null, CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), "b".repeat(32), null));
+    folderResult.put("folder_ref", root).put("truncated", true).put("entries", new JSONArray()
+        .put(new JSONObject().put("ref", file).put("directory", false).put("name", "photo.jpg").put("mime", "image/jpeg").put("size", 42)));
+    CommsCodec.SharedListing files = CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, root);
+    T.eq("exact child reference", file, files.entries.get(0).ref);
+    T.eq("size metadata", 42L, files.entries.get(0).size);
+    T.check("partial listing is identified", files.truncated);
+    T.eq("wrong folder refused", null, CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, root + "2"));
+    folderResult.put("entries", new JSONArray().put(new JSONObject().put("ref", "file:///sdcard/private.jpg").put("directory", false)));
+    T.eq("raw filesystem reference refused", null, CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, root));
+    JSONObject validEntry = new JSONObject().put("ref", file).put("directory", false);
+    folderResult.put("entries", new JSONArray().put(validEntry).put(validEntry));
+    T.eq("ambiguous duplicate refused", null, CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, root));
+    T.eq("no reply cannot display metadata", null, CommsCodec.sharedListing(CommsCodec.noReply("timeout"), folderUid, root));
+
     // ---- through the existing Jobs path ----
     Jobs jobs = new Jobs(e.db);
     long j = jobs.create("Text John", e.bot, 0, 0, "DCA", e.dca, "communications.send_sms", new JSONObject(), 0, 0);
