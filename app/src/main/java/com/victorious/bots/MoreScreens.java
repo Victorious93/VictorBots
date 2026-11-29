@@ -602,18 +602,42 @@ final class MoreScreens {
     String[] labels = new String[choices.size()];
     for (int i = 0; i < labels.length; i++) labels[i] = choices.get(i).label();
     new android.app.AlertDialog.Builder(h.act()).setTitle("Choose conversation for folder browsing")
-        .setItems(labels, (dialog, index) -> requestFolderListing(choices.get(index), null, pin, buttons))
+        .setItems(labels, (dialog, index) -> chooseFolderActor(choices.get(index), pin, buttons))
+        .setNegativeButton("Cancel", null).show();
+  }
+
+  /** Use the stored immutable bot UID, never a display name or a typed actor ID. */
+  private void chooseFolderActor(CommsCodec.ConversationChoice conversation, String pin, List<Button> buttons) {
+    List<JSONObject> bots = app.db.rows("SELECT id,name,uid FROM bots ORDER BY id");
+    List<String> ids = new ArrayList<>();
+    List<String> labels = new ArrayList<>();
+    ids.add(null);
+    labels.add("Owner (no bot identity)");
+    Set<String> seen = new HashSet<>();
+    for (JSONObject bot : bots) {
+      String uid = bot.optString("uid");
+      if (!uid.matches("[A-Za-z0-9_-]{1,80}") || !seen.add(uid)) continue;
+      ids.add(uid);
+      labels.add(Redact.snippet(bot.optString("name"), 80) + " · " + uid);
+    }
+    new android.app.AlertDialog.Builder(h.act())
+        .setTitle("Browse as owner or selected bot")
+        .setItems(labels.toArray(new String[0]), (d, i) -> requestFolderListing(conversation, null, ids.get(i), pin, buttons))
         .setNegativeButton("Cancel", null).show();
   }
 
   /** Metadata only. A request never opens a file, grants permissions, or sends an attachment. */
-  private void requestFolderListing(CommsCodec.ConversationChoice conversation, String folder, String pin, List<Button> buttons) {
+  private void requestFolderListing(CommsCodec.ConversationChoice conversation, String folder, String botId, String pin, List<Button> buttons) {
+    if (botId != null && app.db.count("SELECT COUNT(*) n FROM bots WHERE uid=?", botId) != 1) {
+      ui.info("Shared folders", "The selected bot no longer has a unique local identity. Choose again.");
+      return;
+    }
     Map<String, String> args = new LinkedHashMap<>();
     args.put("conversation", conversation.id);
     args.put("limit", "20");
     if (folder != null) args.put("folder_ref", folder);
     CommsFollowUp followUp = folder == null ? FOLDER_ROOTS : FOLDER_CHILDREN;
-    commsReplyTask(pin, buttons, client -> followUp.ask(client, "communications.list_shared_files", args,
+    commsReplyTask(pin, buttons, client -> followUp.ask(client, "communications.list_shared_files", args, botId,
         "Owner reviewing shared folder metadata"), reply -> {
       CommsCodec.SharedListing listing = CommsCodec.sharedListing(reply, conversation.id, folder);
       if (listing == null) {
@@ -626,7 +650,7 @@ final class MoreScreens {
                 : CommsCodec.describe(reply);
         android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(h.act())
             .setTitle("Shared folder request").setMessage(detail).setNegativeButton("Close", null);
-        if (waiting) dialog.setPositiveButton("Check after approval", (d, w) -> requestFolderListing(conversation, folder, pin, buttons));
+        if (waiting) dialog.setPositiveButton("Check after approval", (d, w) -> requestFolderListing(conversation, folder, botId, pin, buttons));
         dialog.show();
         return;
       }
@@ -635,7 +659,7 @@ final class MoreScreens {
         for (int i = 0; i < labels.length; i++) labels[i] = listing.entries.get(i).label();
         new android.app.AlertDialog.Builder(h.act())
             .setTitle("Approved folders · " + conversation.title + (listing.truncated ? " (partial)" : ""))
-            .setItems(labels, (d, i) -> requestFolderListing(conversation, listing.entries.get(i).ref, pin, buttons))
+            .setItems(labels, (d, i) -> requestFolderListing(conversation, listing.entries.get(i).ref, botId, pin, buttons))
             .setNegativeButton("Close", null).show();
         return;
       }
@@ -643,6 +667,7 @@ final class MoreScreens {
       for (CommsCodec.SharedEntry e : listing.entries) summary.append("• ").append(e.label()).append("\n");
       if (listing.entries.isEmpty()) summary.append("No visible entries.\n");
       if (listing.truncated) summary.append("Partial result: only the bounded first listing is available.\n");
+      summary.append("\nActor: ").append(botId == null ? "Owner" : botId);
       summary.append("\nMetadata only. No file was opened or sent. Nested browsing is not supported yet.");
       ui.info("Shared files · " + conversation.title, summary.toString());
     });
