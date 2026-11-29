@@ -627,14 +627,21 @@ final class MoreScreens {
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.addView(ui.text("Review the recipient and edit the draft. Copying does not send, update the archive, or confirm delivery. Open the correct account and conversation yourself.", 13, Ui.FG));
     panel.addView(edit);
-    android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(h.act())
+    boolean textNow = "textnow".equalsIgnoreCase(selected.provider);
+    android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(h.act())
         .setTitle(selected.title + " · " + selected.provider)
         .setView(panel)
         .setNegativeButton("Close", null)
-        .setPositiveButton("Copy draft", null)
-        .create();
+        .setPositiveButton("Copy draft", null);
+    if (textNow) builder.setNeutralButton("Copy & open TextNow", null);
+    android.app.AlertDialog dialog = builder.create();
     dialog.show();
-    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> copyReviewedDraft(edit, dialog, false));
+    if (textNow) dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> copyReviewedDraft(edit, dialog, true));
+  }
+
+  /** Explicit owner action only: copy a draft and optionally open the TextNow launcher without any recipient or message extras. */
+  private void copyReviewedDraft(EditText edit, android.app.AlertDialog dialog, boolean openTextNow) {
       String body = edit.getText().toString();
       if (body.trim().isEmpty() || body.length() > 1600) {
         edit.setError("Enter a draft of 1–1600 characters.");
@@ -652,10 +659,21 @@ final class MoreScreens {
         clipboard.setPrimaryClip(clip);
         ui.toast("Draft copied, not sent. Verify the destination before pasting.");
         dialog.dismiss();
+        if (openTextNow) {
+          try {
+            Intent launch = h.act().getPackageManager().getLaunchIntentForPackage("com.enflick.android.TextNow");
+            if (launch == null) {
+              ui.toast("TextNow is unavailable. The draft is still copied.");
+            } else {
+              h.act().startActivity(launch);
+            }
+          } catch (RuntimeException e) {
+            ui.toast("Could not open TextNow. The draft is still copied.");
+          }
+        }
       } catch (RuntimeException e) {
         edit.setError("Could not copy the draft.");
       }
-    });
   }
 
   interface CommsReplyWork {
