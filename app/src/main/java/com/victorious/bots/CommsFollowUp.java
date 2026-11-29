@@ -1,6 +1,7 @@
 package com.victorious.bots;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 /**
@@ -10,28 +11,38 @@ import java.util.TreeMap;
  * first one's outcome was never seen. Pure Java; nothing here retries on its own: each step is one owner tap.
  */
 public final class CommsFollowUp {
-  private String key, requestId, state = "";
+  private String key, actor, requestId, state = "";
+  private Map<String, String> arguments;
 
   /** One owner-initiated step: a new call, the same call again (pending approval), or a receipt (running). */
   public CommsCodec.Reply ask(CommsClient client, String capability, Map<String, String> args, String reason) {
-    String k = capability + "|" + new TreeMap<>(args == null ? new TreeMap<String, String>() : args);
+    return ask(client, capability, args, null, reason);
+  }
+
+  /** Actor is part of the exact approval identity. A bot cannot collect another actor's pending request. */
+  public CommsCodec.Reply ask(CommsClient client, String capability, Map<String, String> args, String botId, String reason) {
+    Map<String, String> snapshot = new TreeMap<>(args == null ? new TreeMap<String, String>() : args);
     String id;
     boolean receipt;
     synchronized (this) {
-      boolean same = k.equals(key);
+      boolean same = capability.equals(key) && Objects.equals(actor, botId) && snapshot.equals(arguments);
       receipt = same && "running".equals(state);
       id = same && ("pending_approval".equals(state) || receipt) ? requestId : client.newRequestId();
     }
-    CommsCodec.Reply r = receipt ? client.receipt(id) : client.call(id, capability, args, null, null, reason);
+    CommsCodec.Reply r = receipt ? client.receipt(id) : client.call(id, capability, snapshot, botId, botId == null ? null : "approval", reason);
     synchronized (this) {
       if ("not_sent".equals(r.transport)) {
         // Nothing left this app (busy, not installed...): whatever was waiting is still waiting, unchanged.
       } else if (r.transport.isEmpty() && r.parsed && r.ok && ("pending_approval".equals(r.state) || "running".equals(r.state))) {
-        key = k;
+        key = capability;
+        actor = botId;
+        arguments = snapshot;
         requestId = id;
         state = r.state;
       } else {
         key = null;
+        actor = null;
+        arguments = null;
         requestId = null;
         state = "";
       }
