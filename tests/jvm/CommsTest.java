@@ -88,6 +88,34 @@ public final class CommsTest {
     T.eq("reason kept for the owner", "VictorSMS is not the default SMS app", caps.capabilities.get("communications.send_sms"));
     T.eq("unlisted capability is not supported", false, caps.supports("communications.place_call"));
 
+
+    // ---- owner-reviewed conversation picker and draft ----
+    JSONArray shared = new JSONArray();
+    for (int i = 0; i < 100; i++) shared.put(new JSONObject().put("id", String.format(Locale.ROOT, "%032x", i))
+        .put("title", "Same display name").put("provider", i % 2 == 0 ? "textnow" : "sms").put("message_count", i));
+    JSONObject listReply = new JSONObject().put("v", 1).put("ok", true).put("state", "completed")
+        .put("result", new JSONObject().put("conversations", shared));
+    List<CommsCodec.ConversationChoice> choices = CommsCodec.conversationChoices(CommsCodec.parse(listReply.toString()));
+    T.eq("all 100 independent archive identities are selectable", 100, choices.size());
+    T.check("same display name does not collapse distinct conversations", !choices.get(0).id.equals(choices.get(1).id));
+    T.check("provider is shown", choices.get(0).label().contains("textnow"));
+    shared.put(shared.getJSONObject(0));
+    T.eq("oversized list is refused", null, CommsCodec.conversationChoices(CommsCodec.parse(listReply.toString())));
+    JSONArray duplicate = new JSONArray().put(shared.getJSONObject(0)).put(shared.getJSONObject(0));
+    listReply.put("result", new JSONObject().put("conversations", duplicate));
+    T.eq("ambiguous archive identities are refused", null, CommsCodec.conversationChoices(CommsCodec.parse(listReply.toString())));
+    JSONObject draftResult = new JSONObject().put("sent", false).put("requires_review", true)
+        .put("needs_info", JSONObject.NULL).put("messages", new JSONArray().put("hey!\nsee you later"));
+    JSONObject draftReply = new JSONObject().put("v", 1).put("ok", true).put("state", "completed").put("result", draftResult);
+    T.eq("review draft preserves whitespace", "hey!\nsee you later", CommsCodec.reviewDraftText(CommsCodec.parse(draftReply.toString())));
+    draftResult.put("needs_info", "Which day?");
+    T.eq("missing information blocks copy", null, CommsCodec.reviewDraftText(CommsCodec.parse(draftReply.toString())));
+    draftResult.put("needs_info", JSONObject.NULL).put("sent", true);
+    T.eq("sent result is not a draft", null, CommsCodec.reviewDraftText(CommsCodec.parse(draftReply.toString())));
+    draftResult.put("sent", false).put("messages", new JSONArray().put("one").put("two"));
+    T.eq("unexpected multi-message reply refused", null, CommsCodec.reviewDraftText(CommsCodec.parse(draftReply.toString())));
+    T.eq("no reply cannot be copied", null, CommsCodec.reviewDraftText(CommsCodec.noReply("no answer")));
+
     // ---- through the existing Jobs path ----
     Jobs jobs = new Jobs(e.db);
     long j = jobs.create("Text John", e.bot, 0, 0, "DCA", e.dca, "communications.send_sms", new JSONObject(), 0, 0);
