@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Shared conversation draft picker — 2026-11-28
+
+* Code: More → DroidCommand AI → Draft a reply from saved history requests up to 100 authorized archives using the existing COMPANION_COMMS contract. Select one exact archive UID, request one review-only draft, edit and copy it, or explicitly copy and open TextNow for a manual handoff. No text is submitted to TextNow or the carrier, no delivery is claimed, and no new inference backend is added.
+* Regression coverage added to `CommsTest`: 100 distinct conversation identities, repeated display names, duplicate rejection, provider labels, strict review-only results, missing-information refusal, and multi-message refusal.
+* **Not run in this editing session:** JVM suite, Android build, emulator, physical-device tests or live DroidCommand/VictorSMS/TextNow integration. GitHub CI results must be checked separately. A list of 100 archived conversations is not proof of 100 concurrent live conversations.
+
 ## Communications review fixes — 2026-11-25
 
 * Run: `bash scripts/test-jvm.sh` (24 suites, 0 failed, incl. new CommsReviewFixTest, CommsGateTest, StyleReviewFixTest, CommsBotsReviewFixTest and the v3->v4 MigrationTest block); `scripts/build-sdk.sh` compiled the Android code locally (SDK platform 35).
