@@ -571,6 +571,12 @@ final class MoreScreens {
           args.put("limit", "100");
           return PICK_FOLLOW_UP.ask(client, "communications.list_conversations", args, "Owner choosing a saved conversation");
         }, reply -> chooseConversation(reply, trustedPin, commsButtons)), true));
+    commsButtons.add(ui.button("Browse shared conversation folders", () ->
+        commsReplyTask(trustedPin, commsButtons, client -> {
+          Map<String, String> args = new LinkedHashMap<>();
+          args.put("limit", "100");
+          return FOLDER_CONVERSATIONS.ask(client, "communications.list_conversations", args, "Owner choosing a conversation for folder browsing");
+        }, reply -> chooseFolderConversation(reply, trustedPin, commsButtons)), false));
     for (Button b : commsButtons) {
       b.setEnabled(!CommsClient.busy());
       comms.addView(b);
@@ -582,6 +588,65 @@ final class MoreScreens {
 
   private static final CommsFollowUp PICK_FOLLOW_UP = new CommsFollowUp();
   private static final CommsFollowUp DRAFT_FOLLOW_UP = new CommsFollowUp();
+
+  private static final CommsFollowUp FOLDER_CONVERSATIONS = new CommsFollowUp();
+  private static final CommsFollowUp FOLDER_ROOTS = new CommsFollowUp();
+  private static final CommsFollowUp FOLDER_CHILDREN = new CommsFollowUp();
+
+  private void chooseFolderConversation(CommsCodec.Reply reply, String pin, List<Button> buttons) {
+    List<CommsCodec.ConversationChoice> choices = CommsCodec.conversationChoices(reply);
+    if (choices == null || choices.isEmpty()) {
+      ui.info("Shared folders", choices == null ? CommsCodec.describe(reply) : "No shared conversation is available.");
+      return;
+    }
+    String[] labels = new String[choices.size()];
+    for (int i = 0; i < labels.length; i++) labels[i] = choices.get(i).label();
+    new android.app.AlertDialog.Builder(h.act()).setTitle("Choose conversation for folder browsing")
+        .setItems(labels, (dialog, index) -> requestFolderListing(choices.get(index), null, pin, buttons))
+        .setNegativeButton("Cancel", null).show();
+  }
+
+  /** Metadata only. A request never opens a file, grants permissions, or sends an attachment. */
+  private void requestFolderListing(CommsCodec.ConversationChoice conversation, String folder, String pin, List<Button> buttons) {
+    Map<String, String> args = new LinkedHashMap<>();
+    args.put("conversation", conversation.id);
+    args.put("limit", "20");
+    if (folder != null) args.put("folder_ref", folder);
+    CommsFollowUp followUp = folder == null ? FOLDER_ROOTS : FOLDER_CHILDREN;
+    commsReplyTask(pin, buttons, client -> followUp.ask(client, "communications.list_shared_files", args,
+        "Owner reviewing shared folder metadata"), reply -> {
+      CommsCodec.SharedListing listing = CommsCodec.sharedListing(reply, conversation.id, folder);
+      if (listing == null) {
+        boolean waiting = reply.parsed && reply.ok && reply.transport.isEmpty() &&
+            ("pending_approval".equals(reply.state) || "running".equals(reply.state));
+        String detail = "not_granted".equals(reply.code)
+            ? "Grant Browse shared files to VictorBots in DroidCommand, enable BROWSE on the selected conversation folder, and approve the request."
+            : reply.parsed && reply.ok && "completed".equals(reply.state)
+                ? "The folder result did not match this conversation or was malformed. No metadata is displayed."
+                : CommsCodec.describe(reply);
+        android.app.AlertDialog.Builder dialog = new android.app.AlertDialog.Builder(h.act())
+            .setTitle("Shared folder request").setMessage(detail).setNegativeButton("Close", null);
+        if (waiting) dialog.setPositiveButton("Check after approval", (d, w) -> requestFolderListing(conversation, folder, pin, buttons));
+        dialog.show();
+        return;
+      }
+      if (folder == null && !listing.entries.isEmpty()) {
+        String[] labels = new String[listing.entries.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = listing.entries.get(i).label();
+        new android.app.AlertDialog.Builder(h.act())
+            .setTitle("Approved folders · " + conversation.title + (listing.truncated ? " (partial)" : ""))
+            .setItems(labels, (d, i) -> requestFolderListing(conversation, listing.entries.get(i).ref, pin, buttons))
+            .setNegativeButton("Close", null).show();
+        return;
+      }
+      StringBuilder summary = new StringBuilder();
+      for (CommsCodec.SharedEntry e : listing.entries) summary.append("• ").append(e.label()).append("\n");
+      if (listing.entries.isEmpty()) summary.append("No visible entries.\n");
+      if (listing.truncated) summary.append("Partial result: only the bounded first listing is available.\n");
+      summary.append("\nMetadata only. No file was opened or sent. Nested browsing is not supported yet.");
+      ui.info("Shared files · " + conversation.title, summary.toString());
+    });
+  }
 
   private void chooseConversation(CommsCodec.Reply reply, String pin, List<Button> buttons) {
     List<CommsCodec.ConversationChoice> choices = CommsCodec.conversationChoices(reply);
