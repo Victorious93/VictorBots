@@ -1,5 +1,10 @@
 # Victorious Framework — VictorBots verification
 
+## Authorized subfolder navigation — 2026-11-29
+
+* The owner may select a folder returned by DroidCommand, navigate up within the original tree, and inspect file metadata. Every navigation submits a fresh owner-approved listing request with the same selected actor and conversation. Nested access requires an explicit recursive share in DroidCommand-AI #383 or later compatible build. No file bytes, send capability or broad storage permission are introduced.
+* Regression tests cover direct child and parent binding, unrelated tree rejection and skipped folder levels. CI pending; no local SDK, emulator or physical-device integration was run during editing.
+
 ## Shared conversation folder browser — 2026-11-29
 
 * More → DroidCommand AI → Browse shared conversation folders selects an exact shared archive identity and asks the paired DroidCommand broker for approved folder roots or direct-child metadata. Each request requires the hub's own permission and approval. No storage access, file reading, recursive browsing, attachment delivery or additional inference is added to VictorBots.
