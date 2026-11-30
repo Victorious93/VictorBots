@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Reviewed shared media selection — 2026-11-30
+
+* From a shared conversation's folder browser, the owner may select eligible image/audio metadata and prepare an MMS review draft with an optional caption. DroidCommand verifies actual file bytes, permission and destination; VictorSMS requires its separate owner review. No direct file access or background bot sending is added.
+* A single in-memory request preserves exact arguments and actor identity across approval; uncertainty switches to receipt-only checks. Closing the review dialog or restarting loses this local session, so the owner should check VictorSMS before creating another draft. Existing transport remains limited to 128 KiB; this UI does not confirm delivery.
+* JVM regression tests exercise approval follow-up, unknown acknowledgement handling and review receipt validation. CI pending; no local SDK or physical-device integration was run during editing.
+
 ## Authorized subfolder navigation — 2026-11-29
 
 * The owner may select a folder returned by DroidCommand, navigate up within the original tree, and inspect file metadata. Every navigation submits a fresh owner-approved listing request with the same selected actor and conversation. Nested access requires an explicit recursive share in DroidCommand-AI #383 or later compatible build. No file bytes, send capability or broad storage permission are introduced.

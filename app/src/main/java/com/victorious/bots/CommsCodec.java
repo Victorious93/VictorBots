@@ -406,5 +406,26 @@ public final class CommsCodec {
     }
   }
 
+  /** Metadata only: this is a UI hint; DroidCommand validates the actual bytes and permissions. */
+  public static boolean canReviewMedia(SharedEntry entry) {
+    return entry != null && !entry.directory && entry.size > 0 && entry.size <= 128 * 1024 &&
+        Arrays.asList("image/jpeg", "image/png", "image/gif", "audio/amr", "audio/mpeg", "audio/mp4").contains(entry.mime);
+  }
+
+  /** A completed broker handoff is NOT a delivery receipt. Accept only the known review protocol. */
+  public static String mediaReviewDraftId(Reply r) {
+    if (r == null || !r.parsed || !r.ok || !r.transport.isEmpty() || !"completed".equals(r.state)) return null;
+    try {
+      JSONObject o = new JSONObject(r.resultJson);
+      Object id = o.opt("draft_id");
+      if (!(id instanceof String) || !((String) id).matches("dca-media-[a-f0-9]{48}") ||
+          !Boolean.FALSE.equals(o.opt("delivery_confirmed")) ||
+          !Boolean.TRUE.equals(o.opt("awaiting_owner")) || !"awaiting_owner".equals(o.opt("state"))) return null;
+      return (String) id;
+    } catch (JSONException ex) {
+      return null;
+    }
+  }
+
   private CommsCodec() {}
 }
