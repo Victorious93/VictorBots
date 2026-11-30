@@ -668,12 +668,16 @@ final class MoreScreens {
           if (entry.directory) {
             requestFolderListing(conversation, entry.ref, botId, pin, buttons);
           } else {
-            new android.app.AlertDialog.Builder(h.act())
+            android.app.AlertDialog.Builder detail = new android.app.AlertDialog.Builder(h.act())
                 .setTitle(entry.name)
                 .setMessage(entry.label() + "\nActor: " + (botId == null ? "Owner" : botId) +
                     "\nMetadata only. No file was opened or sent.")
                 .setPositiveButton("Back to folder", (dialog, which) -> requestFolderListing(conversation, folder, botId, pin, buttons))
-                .setNegativeButton("Close", null).show();
+                .setNegativeButton("Close", null);
+            if (CommsCodec.canReviewMedia(entry) && ("sms".equalsIgnoreCase(conversation.provider) || "mms".equalsIgnoreCase(conversation.provider))) {
+              detail.setNeutralButton("Prepare MMS draft", (dialog, which) -> confirmMediaReview(conversation, entry, botId, pin, buttons));
+            }
+            detail.show();
           }
         });
       }
@@ -681,6 +685,53 @@ final class MoreScreens {
         browser.setNeutralButton("Parent", (d, w) -> requestFolderListing(conversation, CommsCodec.parentFolder(folder), botId, pin, buttons));
       }
       browser.show();
+    });
+  }
+
+  private void confirmMediaReview(CommsCodec.ConversationChoice conversation, CommsCodec.SharedEntry entry, String botId, String pin, List<Button> buttons) {
+    LinearLayout panel = new LinearLayout(h.act());
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.addView(ui.text("Conversation: " + conversation.title + "\nArchive ID: " + conversation.id +
+        "\nActor: " + (botId == null ? "Owner" : botId) + "\nAttachment: " + entry.label() +
+        "\nDroidCommand must approve the exact file and recipient. VictorSMS will require separate review and SIM confirmation. This does not send a message.", 13, Ui.FG));
+    EditText caption = ui.field(panel, "Optional MMS caption", "", false);
+    caption.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(1600)});
+    android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(h.act()).setTitle("Prepare reviewed MMS")
+        .setView(panel).setNegativeButton("Cancel", null).setPositiveButton("Request review draft", null).create();
+    dialog.show();
+    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+      try {
+        MediaReviewRequest request = new MediaReviewRequest(conversation.id, entry, caption.getText().toString(), botId);
+        dialog.dismiss();
+        stepMediaReview(request, botId, pin, buttons);
+      } catch (IllegalArgumentException ex) {
+        caption.setError(ex.getMessage());
+      }
+    });
+  }
+
+  private void stepMediaReview(MediaReviewRequest request, String botId, String pin, List<Button> buttons) {
+    if (botId != null && app.db.count("SELECT COUNT(*) n FROM bots WHERE uid=?", botId) != 1) {
+      ui.info("MMS review", "The selected bot no longer has a unique local identity. Check VictorSMS before making another request.");
+      return;
+    }
+    commsReplyTask(pin, buttons, request::step, reply -> {
+      String draftId = CommsCodec.mediaReviewDraftId(reply);
+      if (draftId != null) {
+        ui.info("Ready for owner review", "VictorSMS received a review draft. Open VictorSMS to preview the exact attachment, verify recipient and SIM, and decide whether to submit.\nDraft: " + draftId + "\nDelivery is not confirmed.");
+        return;
+      }
+      String detail = CommsCodec.describe(reply);
+      if (reply.parsed && reply.ok && "completed".equals(reply.state)) {
+        detail = "The broker returned a completed handoff without a new awaiting-owner receipt. Check VictorSMS for the actual draft state. Do not repeat the request.";
+      }
+      if (request.receiptOnly()) detail += "\nOnly the receipt may be checked; the media request will not be repeated.";
+      if (request.requestId() != null) detail += "\nRequest: " + request.requestId();
+      android.app.AlertDialog.Builder result = new android.app.AlertDialog.Builder(h.act())
+          .setTitle("MMS review request").setMessage(detail).setNegativeButton("Close", null);
+      if (request.canCheck()) result.setPositiveButton(request.receiptOnly() ? "Check receipt only" : "Continue after approval",
+          (dialog, which) -> stepMediaReview(request, botId, pin, buttons));
+      result.show();
     });
   }
 
