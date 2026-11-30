@@ -654,22 +654,33 @@ final class MoreScreens {
         dialog.show();
         return;
       }
-      if (folder == null && !listing.entries.isEmpty()) {
-        String[] labels = new String[listing.entries.size()];
-        for (int i = 0; i < labels.length; i++) labels[i] = listing.entries.get(i).label();
-        new android.app.AlertDialog.Builder(h.act())
-            .setTitle("Approved folders · " + conversation.title + (listing.truncated ? " (partial)" : ""))
-            .setItems(labels, (d, i) -> requestFolderListing(conversation, listing.entries.get(i).ref, botId, pin, buttons))
-            .setNegativeButton("Close", null).show();
-        return;
+      String[] labels = new String[listing.entries.size()];
+      for (int i = 0; i < labels.length; i++) labels[i] = listing.entries.get(i).label();
+      String title = (folder == null ? "Approved folders" : "Shared files") + " · " + conversation.title +
+          (listing.truncated ? " (partial)" : "");
+      android.app.AlertDialog.Builder browser = new android.app.AlertDialog.Builder(h.act())
+          .setTitle(title).setNegativeButton("Close", null);
+      if (listing.entries.isEmpty()) {
+        browser.setMessage("No visible entries." + (listing.truncated ? "\nThe result is partial." : ""));
+      } else {
+        browser.setItems(labels, (d, i) -> {
+          CommsCodec.SharedEntry entry = listing.entries.get(i);
+          if (entry.directory) {
+            requestFolderListing(conversation, entry.ref, botId, pin, buttons);
+          } else {
+            new android.app.AlertDialog.Builder(h.act())
+                .setTitle(entry.name)
+                .setMessage(entry.label() + "\nActor: " + (botId == null ? "Owner" : botId) +
+                    "\nMetadata only. No file was opened or sent.")
+                .setPositiveButton("Back to folder", (dialog, which) -> requestFolderListing(conversation, folder, botId, pin, buttons))
+                .setNegativeButton("Close", null).show();
+          }
+        });
       }
-      StringBuilder summary = new StringBuilder();
-      for (CommsCodec.SharedEntry e : listing.entries) summary.append("• ").append(e.label()).append("\n");
-      if (listing.entries.isEmpty()) summary.append("No visible entries.\n");
-      if (listing.truncated) summary.append("Partial result: only the bounded first listing is available.\n");
-      summary.append("\nActor: ").append(botId == null ? "Owner" : botId);
-      summary.append("\nMetadata only. No file was opened or sent. Nested browsing is not supported yet.");
-      ui.info("Shared files · " + conversation.title, summary.toString());
+      if (folder != null) {
+        browser.setNeutralButton("Parent", (d, w) -> requestFolderListing(conversation, CommsCodec.parentFolder(folder), botId, pin, buttons));
+      }
+      browser.show();
     });
   }
 

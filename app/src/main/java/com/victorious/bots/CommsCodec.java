@@ -338,10 +338,42 @@ public final class CommsCodec {
         ref.substring(TREE_PREFIX.length()).matches("[A-Za-z0-9._~%-]+");
   }
 
+  private static String rootOf(String ref) {
+    int split = ref.indexOf("/document/", TREE_PREFIX.length());
+    String root = split < 0 ? ref : ref.substring(0, split);
+    if (!treeRef(root) || ref.length() > 2048) return null;
+    if (split >= 0) {
+      String rootId = root.substring(TREE_PREFIX.length());
+      String doc = ref.substring(split + "/document/".length());
+      if (!doc.matches("[A-Za-z0-9._~%-]+") || !doc.startsWith(rootId + "%2F") || doc.length() <= rootId.length() + 3) return null;
+    }
+    return root;
+  }
+
+  private static boolean directChild(String child, String folder) {
+    String root = rootOf(folder);
+    if (root == null || !root.equals(rootOf(child)) || !child.startsWith(root + "/document/")) return false;
+    String parent = folder.equals(root) ? root.substring(TREE_PREFIX.length()) : folder.substring((root + "/document/").length());
+    String doc = child.substring((root + "/document/").length());
+    String prefix = parent + "%2F";
+    if (!doc.startsWith(prefix)) return false;
+    String leaf = doc.substring(prefix.length());
+    return !leaf.isEmpty() && !leaf.contains("%2F") && !leaf.equals(".") && !leaf.equals("..");
+  }
+
+  /** Parent within the same original tree; null means return to the shared-root list. */
+  public static String parentFolder(String folder) {
+    String root = folder == null ? null : rootOf(folder);
+    if (root == null || root.equals(folder)) return null;
+    int last = folder.lastIndexOf("%2F");
+    String parent = folder.substring(0, last);
+    return parent.equals(root + "/document/" + root.substring(TREE_PREFIX.length())) ? root : parent;
+  }
+
   /** Fail closed on a mismatched conversation, folder, ambiguous identity or malformed result. */
   public static SharedListing sharedListing(Reply reply, String conversation, String folder) {
     if (reply == null || !reply.parsed || !reply.ok || !reply.transport.isEmpty() || !"completed".equals(reply.state) ||
-        conversation == null || !conversation.matches("[a-f0-9]{32}") || (folder != null && !treeRef(folder))) return null;
+        conversation == null || !conversation.matches("[a-f0-9]{32}") || (folder != null && rootOf(folder) == null)) return null;
     try {
       JSONObject result = new JSONObject(reply.resultJson);
       if (!conversation.equals(result.opt("conversation")) ||
@@ -359,8 +391,7 @@ public final class CommsCodec {
         if (ref.length() > 2048 || !seen.add(ref)) return null;
         if (folder == null) {
           if (!directory || !treeRef(ref)) return null;
-        } else if (!ref.startsWith(folder + "/document/") ||
-            !ref.substring((folder + "/document/").length()).matches("[A-Za-z0-9._~%-]+")) return null;
+        } else if (!directChild(ref, folder)) return null;
         String name = Redact.snippet(str(e, "name"), 100);
         if (folder == null) name = Redact.snippet(ref.substring(TREE_PREFIX.length()), 180);
         String mime = Redact.snippet(str(e, "mime"), 100);

@@ -141,6 +141,22 @@ public final class CommsTest {
     T.eq("ambiguous duplicate refused", null, CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, root));
     T.eq("no reply cannot display metadata", null, CommsCodec.sharedListing(CommsCodec.noReply("timeout"), folderUid, root));
 
+    String subfolder = root + "/document/primary%3APictures%2FAlbum";
+    String subfile = subfolder + "%2Fphoto.jpg";
+    folderResult.put("folder_ref", subfolder).put("entries", new JSONArray()
+        .put(new JSONObject().put("ref", subfile).put("directory", false).put("name", "photo.jpg")));
+    CommsCodec.SharedListing nested = CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, subfolder);
+    T.eq("nested child retains original tree", subfile, nested.entries.get(0).ref);
+    T.eq("parent returns to original root", root, CommsCodec.parentFolder(subfolder));
+    T.eq("deep parent stays in original tree", subfolder, CommsCodec.parentFolder(subfolder + "%2FMore"));
+    T.eq("root parent returns to root discovery", null, CommsCodec.parentFolder(root));
+    folderResult.put("entries", new JSONArray().put(new JSONObject().put("ref", file).put("directory", false)));
+    T.eq("nested result cannot contain a sibling", null, CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, subfolder));
+    folderResult.put("entries", new JSONArray().put(new JSONObject().put("ref", subfolder + "%2FMore%2Fsecret.jpg").put("directory", false)));
+    T.eq("nested result cannot skip a folder level", null, CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, subfolder));
+    folderResult.put("entries", new JSONArray().put(new JSONObject().put("ref", root + "Private/document/primary%3APicturesPrivate%2FAlbum%2Fsecret.jpg").put("directory", false)));
+    T.eq("nested result cannot change picked tree", null, CommsCodec.sharedListing(CommsCodec.parse(folderReply.toString()), folderUid, subfolder));
+
     // ---- through the existing Jobs path ----
     Jobs jobs = new Jobs(e.db);
     long j = jobs.create("Text John", e.bot, 0, 0, "DCA", e.dca, "communications.send_sms", new JSONObject(), 0, 0);
