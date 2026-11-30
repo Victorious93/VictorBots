@@ -79,6 +79,38 @@ public final class CommsGateTest {
     actorFollowUp.ask(c, "communications.list_shared_files", args, "Owner browse");
     T.check("owner cannot collect bot approval", !calls.get(start + 2).getString("request_id").equals(calls.get(start + 3).getString("request_id")));
     T.check("owner request does not claim a bot", !calls.get(start + 3).has("actor"));
+    // Media review must retain exact arguments and never re-send after an uncertain outcome.
+    String conversation = "a".repeat(32);
+    String root = "content://com.android.externalstorage.documents/tree/primary%3APictures";
+    org.json.JSONObject metadata = new org.json.JSONObject().put("v", 1).put("ok", true).put("state", "completed")
+        .put("result", new org.json.JSONObject().put("conversation", conversation).put("folder_ref", root).put("truncated", false)
+            .put("entries", new org.json.JSONArray().put(new org.json.JSONObject().put("ref", root + "/document/primary%3APictures%2Fa.jpg")
+                .put("name", "a.jpg").put("mime", "image/jpeg").put("size", 100).put("directory", false))));
+    CommsCodec.SharedEntry selected = CommsCodec.sharedListing(CommsCodec.parse(metadata.toString()), conversation, root).entries.get(0);
+    T.check("supported media can be reviewed", CommsCodec.canReviewMedia(selected));
+    MediaReviewRequest media = new MediaReviewRequest(conversation, selected, "caption", "bot-a");
+    List<org.json.JSONObject> mediaCalls = new ArrayList<>();
+    CommsClient mediaClient = new CommsClient((json, timeout) -> {
+      org.json.JSONObject o = new org.json.JSONObject(json);
+      mediaCalls.add(o);
+      String id = o.getString("request_id");
+      if (mediaCalls.size() == 1) return "{\"v\":1,\"ok\":true,\"state\":\"pending_approval\",\"request_id\":\"" + id + "\"}";
+      if (mediaCalls.size() == 2) throw new CommsClient.NoReplyException("lost acknowledgement");
+      return "{\"v\":1,\"ok\":true,\"state\":\"completed\",\"request_id\":\"" + id + "\",\"result\":{\"draft_id\":\"dca-media-" + "b".repeat(48) + "\",\"state\":\"awaiting_owner\",\"awaiting_owner\":true,\"delivery_confirmed\":false}}";
+    });
+    media.step(mediaClient);
+    T.check("pending review can collect approval", media.canCheck() && !media.receiptOnly());
+    media.step(mediaClient);
+    T.check("uncertain outcome permits only receipt", media.receiptOnly());
+    CommsCodec.Reply review = media.step(mediaClient);
+    T.eq("review id verified", "dca-media-" + "b".repeat(48), CommsCodec.mediaReviewDraftId(review));
+    T.eq("third request is receipt only", "receipt", mediaCalls.get(2).getString("task"));
+    T.eq("same request ID throughout", mediaCalls.get(0).getString("request_id"), mediaCalls.get(2).getString("request_id"));
+    T.eq("immutable arguments", mediaCalls.get(0).getJSONObject("args").toString(), mediaCalls.get(1).getJSONObject("args").toString());
+    T.check("exact bot carried", "bot-a".equals(mediaCalls.get(0).getJSONObject("actor").getString("bot_id")));
+    media.step(mediaClient);
+    T.eq("completed request never repeats", 3, mediaCalls.size());
+    T.eq("delivery claim not accepted as review", null, CommsCodec.mediaReviewDraftId(CommsCodec.parse("{\"v\":1,\"ok\":true,\"state\":\"completed\",\"result\":{\"draft_id\":\"dca-media-" + "b".repeat(48) + "\",\"state\":\"awaiting_owner\",\"awaiting_owner\":true,\"delivery_confirmed\":true}}")));
     T.done();
   }
 }
