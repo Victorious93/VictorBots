@@ -78,7 +78,7 @@ public final class MainActivity extends Activity implements Host {
     handleQuickAsk(intent);
   }
 
-  // ---- Quick-ask (widget and launcher shortcut). Navigation only: nothing is sent from here. ----
+  // ---- Quick-ask (widget, launcher shortcut and Quick Settings tile). Navigation only: nothing is sent from here. ----
   private void handleQuickAsk(Intent in) {
     if (in == null || !QuickAsk.isQuickAsk(in.getAction())) return;
     setIntent(new Intent());
@@ -88,7 +88,7 @@ public final class MainActivity extends Activity implements Host {
     switch (t.kind) {
       case NO_BOTS:
         go("Bots", "", 0);
-        ui.info("No bots yet", "Create a bot first, then use Ask… from the widget or shortcut.");
+        ui.info("No bots yet", "Create a bot first, then use Ask… from the widget, shortcut or Quick Settings tile.");
         break;
       case OPEN:
         quickOpen(t.bot, bots);
