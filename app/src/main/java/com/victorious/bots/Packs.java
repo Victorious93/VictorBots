@@ -357,6 +357,7 @@ public final class Packs {
       }
       if (body.length > MAX_AVATAR_BYTES) err.add("Avatar “" + b.avatar.file + "” is larger than 256 KB.");
       if (!sha256(body).equals(b.avatar.sha256)) err.add("SHA-256 of “" + b.avatar.file + "” does not match the manifest.");
+      pngSize(body, "Avatar “" + b.avatar.file + "”", err);
       if (entry != null) {
         boolean listed = false;
         for (FileHash f : entry.files) if (f.path.equals(b.avatar.file)) listed = true;
@@ -488,6 +489,34 @@ public final class Packs {
         throw new IllegalArgumentException("Invalid pack file path.");
     }
     return p;
+  }
+
+  /** PNG signature and IHDR width/height. Returns {width,height} or null when {@code err} is filled. */
+  public static int[] pngSize(byte[] data, String label, Errors err) {
+    if (data == null || data.length < 24) {
+      err.add(label + " is not a PNG image.");
+      return null;
+    }
+    byte[] sig = new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
+    for (int i = 0; i < 8; i++) {
+      if (data[i] != sig[i]) {
+        err.add(label + " is not a PNG image.");
+        return null;
+      }
+    }
+    // IHDR must be the first chunk: 13-byte length, type IHDR, then 4+4 dimensions.
+    int len = ((data[8] & 0xff) << 24) | ((data[9] & 0xff) << 16) | ((data[10] & 0xff) << 8) | (data[11] & 0xff);
+    if (len != 13 || data[12] != 'I' || data[13] != 'H' || data[14] != 'D' || data[15] != 'R') {
+      err.add(label + " is not a valid PNG.");
+      return null;
+    }
+    int w = ((data[16] & 0xff) << 24) | ((data[17] & 0xff) << 16) | ((data[18] & 0xff) << 8) | (data[19] & 0xff);
+    int h = ((data[20] & 0xff) << 24) | ((data[21] & 0xff) << 16) | ((data[22] & 0xff) << 8) | (data[23] & 0xff);
+    if (w <= 0 || h <= 0 || w > MAX_AVATAR_PX || h > MAX_AVATAR_PX) {
+      err.add(label + " must be at most " + MAX_AVATAR_PX + "×" + MAX_AVATAR_PX + " pixels.");
+      return null;
+    }
+    return new int[] {w, h};
   }
 
   public static boolean isSlug(String id) {
