@@ -123,8 +123,24 @@ public final class Routines {
     long run(JSONObject routine) throws Exception;
   }
 
+  public static final class Finished {
+    public final long routineId, scheduled;
+    public final String uid, name, target, status, error;
+
+    public Finished(long routineId, String uid, String name, String target, String status, String error, long scheduled) {
+      this.routineId = routineId;
+      this.uid = uid == null ? "" : uid;
+      this.name = name == null ? "" : name;
+      this.target = target == null ? "" : target;
+      this.status = status == null ? "" : status;
+      this.error = error == null ? "" : error;
+      this.scheduled = scheduled;
+    }
+  }
+
   public static final class Tick {
     public int started, succeeded, failed, missed, overlap;
+    public final java.util.List<Finished> finished = new ArrayList<>();
   }
 
   /** Runs due PHONE routines. Safe to call repeatedly: a scheduled instant is handled at most once. */
@@ -135,13 +151,17 @@ public final class Routines {
       long next = nextAfter(r.optString("schedule"), r.optString("tz"), now);
       db.update("UPDATE routines SET next_run=? WHERE id=?", next, id);
       if (now - scheduled > GRACE_MS && r.optString("missed").equals("skip")) {
-        db.update("INSERT OR IGNORE INTO routine_runs(routine,scheduled,started,finished,status,error) VALUES(?,?,?,?,'missed',?)", id, scheduled, now, now, "The phone was not awake at the scheduled time; skipped by policy.");
+        String missedErr = "The phone was not awake at the scheduled time; skipped by policy.";
+        db.update("INSERT OR IGNORE INTO routine_runs(routine,scheduled,started,finished,status,error) VALUES(?,?,?,?,'missed',?)", id, scheduled, now, now, missedErr);
         t.missed++;
+        t.finished.add(new Finished(id, r.optString("uid"), r.optString("name"), r.optString("target"), "missed", missedErr, scheduled));
         continue;
       }
       if (db.count("SELECT COUNT(*) n FROM routine_runs WHERE routine=? AND status='started'", id) > 0 && r.optString("overlap").equals("skip")) {
-        db.update("INSERT OR IGNORE INTO routine_runs(routine,scheduled,started,finished,status,error) VALUES(?,?,?,?,'skipped_overlap',?)", id, scheduled, now, now, "The previous run had not finished.");
+        String overlapErr = "The previous run had not finished.";
+        db.update("INSERT OR IGNORE INTO routine_runs(routine,scheduled,started,finished,status,error) VALUES(?,?,?,?,'skipped_overlap',?)", id, scheduled, now, now, overlapErr);
         t.overlap++;
+        t.finished.add(new Finished(id, r.optString("uid"), r.optString("name"), r.optString("target"), "skipped_overlap", overlapErr, scheduled));
         continue;
       }
       if (db.update("INSERT OR IGNORE INTO routine_runs(routine,scheduled,started,status) VALUES(?,?,?,'started')", id, scheduled, now) == 0) continue; // replay of an already handled instant
@@ -150,9 +170,12 @@ public final class Routines {
         runner.run(r);
         db.update("UPDATE routine_runs SET status='succeeded',finished=? WHERE routine=? AND scheduled=? AND status='started'", System.currentTimeMillis(), id, scheduled);
         t.succeeded++;
+        t.finished.add(new Finished(id, r.optString("uid"), r.optString("name"), r.optString("target"), "succeeded", "", scheduled));
       } catch (Exception e) {
-        db.update("UPDATE routine_runs SET status='failed',finished=?,error=? WHERE routine=? AND scheduled=? AND status='started'", System.currentTimeMillis(), Redact.snippet(String.valueOf(e.getMessage()), 300), id, scheduled);
+        String err = Redact.snippet(String.valueOf(e.getMessage()), 300);
+        db.update("UPDATE routine_runs SET status='failed',finished=?,error=? WHERE routine=? AND scheduled=? AND status='started'", System.currentTimeMillis(), err, id, scheduled);
         t.failed++;
+        t.finished.add(new Finished(id, r.optString("uid"), r.optString("name"), r.optString("target"), "failed", err, scheduled));
       }
     }
     return t;

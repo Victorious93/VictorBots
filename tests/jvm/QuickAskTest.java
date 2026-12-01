@@ -108,7 +108,9 @@ public final class QuickAskTest {
 
     // Manifest: no new uses-permission, widget receiver not exported, tile service exported only with BIND_QUICK_SETTINGS_TILE (Android requires this).
     String man = read("app/src/main/AndroidManifest.xml");
-    T.eq("permissions unchanged (INTERNET, RECEIVE_BOOT_COMPLETED)", 2, man.split("<uses-permission", -1).length - 1);
+    T.check("INTERNET and RECEIVE_BOOT_COMPLETED remain", man.contains("android.permission.INTERNET") && man.contains("android.permission.RECEIVE_BOOT_COMPLETED"));
+    T.eq("permissions are INTERNET, RECEIVE_BOOT_COMPLETED and POST_NOTIFICATIONS", 3, man.split("<uses-permission", -1).length - 1);
+    T.check("the extra permission is POST_NOTIFICATIONS", man.contains("android.permission.POST_NOTIFICATIONS"));
     T.check("BIND_QUICK_SETTINGS_TILE is not a uses-permission", !man.contains("<uses-permission android:name=\"android.permission.BIND_QUICK_SETTINGS_TILE\""));
     T.check("widget receiver declared and not exported", man.matches("(?s).*<receiver android:name=\"\\.AskWidget\" android:exported=\"false\">.*"));
     T.check("widget provider meta-data", man.contains("android.appwidget.provider") && man.contains("@xml/ask_widget_info"));
