@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
-/** Home widget, launcher shortcut and quick-ask (roadmap item 5): pure rules plus source/resource guards. */
+/** Home widget, launcher shortcut, Quick Settings tile and quick-ask (roadmap item 5): pure rules plus source/resource guards. */
 public final class QuickAskTest {
   static List<QuickAsk.Bot> bots(Object... v) {
     List<QuickAsk.Bot> l = new ArrayList<>();
@@ -85,6 +85,17 @@ public final class QuickAskTest {
     String qa = code(read("app/src/main/java/com/victorious/bots/QuickAsk.java"));
     T.check("QuickAsk is pure (no android, no network)", !qa.contains("android.") && !qa.contains("java.net"));
 
+    String tile = code(read("app/src/main/java/com/victorious/bots/QuickAskTile.java"));
+    for (String bad : new String[] {"Gateway", "Provider.", "HttpURLConnection", "java.net", "RunnerClient", "DcaBridge", "app.db", "BotApp", "Db ", "putExtra(\"text", "Intent.EXTRA_TEXT", "getStringExtra", "startService", "sendBroadcast", "doSend", "sendViaDroidCommand", "SELECT"}) {
+      T.check("QuickAskTile does not reference " + bad.trim(), !tile.contains(bad));
+    }
+    T.check("QuickAskTile launches the same QUICK_ASK action", tile.contains("QuickAsk.ACTION") && tile.contains("MainActivity.class"));
+    T.check("QuickAskTile does not force the chooser", tile.contains("EXTRA_CHOOSE, false") || tile.contains("EXTRA_CHOOSE,false"));
+    T.check("QuickAskTile collapses the shade with startActivityAndCollapse", tile.contains("startActivityAndCollapse"));
+    T.check("QuickAskTile uses the API 34+ PendingIntent overload", tile.contains("SDK_INT >= 34") && tile.contains("PendingIntent.getActivity") && tile.contains("startActivityAndCollapse("));
+    T.check("QuickAskTile PendingIntents are immutable", tile.contains("FLAG_IMMUTABLE") && !tile.contains("FLAG_MUTABLE"));
+    T.check("QuickAskTile unlocks first when the device is locked", tile.contains("isLocked()") && tile.contains("unlockAndRun"));
+
     String main = read("app/src/main/java/com/victorious/bots/MainActivity.java");
     int s0 = main.indexOf("private void handleQuickAsk"), s1 = main.indexOf("private void captureDraft");
     T.check("quick-ask handlers located", s0 > 0 && s1 > s0);
@@ -95,14 +106,21 @@ public final class QuickAskTest {
     T.check("quick-ask handler takes no text from the intent", !handlers.contains("getStringExtra") && handlers.contains("getBooleanExtra"));
     T.check("quick-ask opens the composer through the normal chat screen", handlers.contains("focusComposer = true") && handlers.contains("render()"));
 
-    // Manifest: no new permissions, widget receiver not exported, quick-ask action only on MainActivity.
+    // Manifest: no new uses-permission, widget receiver not exported, tile service exported only with BIND_QUICK_SETTINGS_TILE (Android requires this).
     String man = read("app/src/main/AndroidManifest.xml");
     T.eq("permissions unchanged (INTERNET, RECEIVE_BOOT_COMPLETED)", 2, man.split("<uses-permission", -1).length - 1);
+    T.check("BIND_QUICK_SETTINGS_TILE is not a uses-permission", !man.contains("<uses-permission android:name=\"android.permission.BIND_QUICK_SETTINGS_TILE\""));
     T.check("widget receiver declared and not exported", man.matches("(?s).*<receiver android:name=\"\\.AskWidget\" android:exported=\"false\">.*"));
     T.check("widget provider meta-data", man.contains("android.appwidget.provider") && man.contains("@xml/ask_widget_info"));
     T.check("shortcut meta-data on the launcher activity", man.contains("android.app.shortcuts") && man.contains("@xml/shortcuts"));
     T.eq("quick-ask action declared once", 1, man.split("com.victorious.bots.QUICK_ASK", -1).length - 1);
-    T.check("no extra exported component", man.split("android:exported=\"true\"", -1).length - 1 == 1);
+    T.eq("exactly two exported components (MainActivity and QuickAskTile)", 2, man.split("android:exported=\"true\"", -1).length - 1);
+    T.check("tile service is exported and requires BIND_QUICK_SETTINGS_TILE",
+        man.contains("android:name=\".QuickAskTile\"")
+            && man.contains("android:permission=\"android.permission.BIND_QUICK_SETTINGS_TILE\"")
+            && man.matches("(?s).*<service android:name=\"\\.QuickAskTile\" android:exported=\"true\" android:permission=\"android.permission.BIND_QUICK_SETTINGS_TILE\".*"));
+    T.check("tile is registered with the QS_TILE action", man.contains("android.service.quicksettings.action.QS_TILE"));
+    T.check("tile icon and label are declared", man.contains("android:icon=\"@drawable/ic_qs_ask\"") && man.contains("android:label=\"@string/tile_ask_label\""));
     T.check("manifest and QuickAsk agree on the action", man.contains("\"" + QuickAsk.ACTION + "\""));
     String sc = read("app/src/main/res/xml/shortcuts.xml");
     T.check("shortcut intent uses the action and this package", sc.contains("android:action=\"" + QuickAsk.ACTION + "\"") && sc.contains("android:targetPackage=\"com.victorious.bots\""));
@@ -121,7 +139,13 @@ public final class QuickAskTest {
     String info = read("app/src/main/res/xml/ask_widget_info.xml");
     T.check("widget never auto-updates on a timer", info.contains("android:updatePeriodMillis=\"0\""));
     T.check("widget is home-screen only (not lock screen)", info.contains("android:widgetCategory=\"home_screen\""));
-    T.check("widget text is English", read("app/src/main/res/values/strings.xml").matches("(?s)[\\x00-\\x7F]*"));
+    T.check("widget and tile text is English", read("app/src/main/res/values/strings.xml").matches("(?s)[\\x00-\\x7F]*"));
+    String icon = read("app/src/main/res/drawable/ic_qs_ask.xml");
+    T.check("tile icon has no colour literal", !icon.matches("(?s).*#[0-9a-fA-F]{6,8}.*") && !icon.contains("@android:color"));
+    T.check("tile icon is monochrome neon accent", icon.contains("android:fillColor=\"@color/vb_accent\"") && icon.split("android:fillColor", -1).length - 1 == 1);
+    T.check("tile icon is a vector", icon.contains("<vector") && icon.contains("<path"));
+    String strings = read("app/src/main/res/values/strings.xml");
+    T.check("tile label and description are present", strings.contains("name=\"tile_ask_label\">Ask a bot<") && strings.contains("name=\"tile_ask_description\">Opens a chat. Nothing is sent from here.<"));
     T.done();
   }
 }
