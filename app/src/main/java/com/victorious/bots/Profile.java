@@ -165,8 +165,20 @@ public final class Profile {
     return c;
   }
 
+  /** Short kind label used in headers and pickers: "DroidCommand AI", "PC" or "Cloud". */
+  public String kindLabel() {
+    return kind == Policy.Kind.DROIDCOMMAND ? "DroidCommand AI" : kind == Policy.Kind.PC ? "PC" : "Cloud";
+  }
+
+  /**
+   * Name, then kind, for pickers and headers. When the name already is the kind label
+   * (the built-in "DroidCommand AI" profile, or a profile named "PC" / "Cloud"), the kind
+   * is not repeated.
+   */
   public String describe() {
-    return name + " · " + (kind == Policy.Kind.DROIDCOMMAND ? "DroidCommand AI" : kind == Policy.Kind.PC ? "PC" : "Cloud");
+    String label = kindLabel();
+    if (name != null && name.trim().equalsIgnoreCase(label)) return name;
+    return name + " · " + label;
   }
 
   public static JSONArray arr(String... s) {

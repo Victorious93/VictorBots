@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v6)
 
+### Fixed
+- Narrow-screen cosmetics from the emulator smoke test (320×640, API 30). Bottom-bar labels stay on one line: "Teams" no longer wraps to "Team / s" (`Ui.navButton`: single line, no default Button min-width, slightly smaller text and padding, same neon colours). The chat header no longer repeats the provider name when it already matches the kind, so the built-in DroidCommand profile reads "DroidCommand AI · no model set · Cloud allowed" instead of "DroidCommand AI · DroidCommand AI · …" (`Profile.describe`, `Gateway.Plan.header`). New JVM checks in `ChatHeaderTest`. No schema change, no new permission.
+
 ### Fixed (communications review, findings F1-F26 except F13 and F18)
 - COMPANION_COMMS client: a call or receipt reply must name its request id (discovery, which carries none, may omit it); a mismatched or missing id is an unknown outcome, never applied. Versions outside 1..1 are a mismatch. JSON null reads as empty. One malformed capability no longer discards discovery. Null argument values are refused before sending; the reason is clipped without splitting a character. `CommsCodec.apply` checks the job's request id; `pending_approval` needs `ok:true`.
 - One outstanding messaging request per app (`CommsClient` gate), buttons disabled while it runs, answer shown only if the screen is still alive; `MessengerComms` always unbinds and stops waiting when droidcommand-AI dies. A pending or running request is collected by tapping again (`CommsFollowUp`: same request id re-sent with a fresh nonce, or a receipt).

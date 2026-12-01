@@ -46,7 +46,12 @@ public final class Gateway {
     public Policy.Mode mode;
     public Policy.Decision decision;
     public String describe() {
-      return profile == null ? "no provider configured" : profile.describe() + " · " + (model.isEmpty() ? "no model set" : model);
+      return profile == null ? "no provider configured" : profile.describe() + " · " + (model == null || model.isEmpty() ? "no model set" : model);
+    }
+
+    /** Chat header line: destination, model and policy, without a repeated provider name. */
+    public String header() {
+      return describe() + " · " + mode.label;
     }
   }
 

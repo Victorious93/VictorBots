@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Narrow-screen cosmetics (Teams wrap, duplicate chat header) — 2026-12-01
+
+Change on top of `main` e4a3fe6 (emulator smoke test, PR #30). `Ui.navButton` for the bottom bar; `Profile.describe` skips a kind label that already equals the profile name; `Gateway.Plan.header` is the chat header string. No schema change. No new permission. Neon theme unchanged.
+
+* Ran: `bash scripts/test-jvm.sh` (31 suites, 2,247 checks, 0 failed), including the new `ChatHeaderTest` (22 checks: built-in DroidCommand header is "DroidCommand AI · no model set · Cloud allowed" and does not contain "DroidCommand AI · DroidCommand AI"; distinct Cloud/PC names still show the kind; a profile named "PC" or "Cloud" is not repeated; case-insensitive kind match; a longer name still shows the kind; missing profile wording; source guards that the bottom bar uses `navButton` with `setSingleLine(true)`, `setMaxLines(1)`, `setMinWidth(0)` and ellipsize, and that the chat screen calls `plan.header()`). `GatewayTest` (145) and `ThemeTest` (151) still green. Local `scripts/build-sdk.sh` / Gradle was not run; CI runs the SDK build, assembleDebug, and the non-blocking emulator smoke test. A local emulator was not started (it does not boot on this box).
+* **Not run locally:** emulator or physical device; a paired DroidCommand reply. Screenshot confirmation of both fixes is left to the CI emulator job on this PR. **Never run on a device [Certain].**
+
 ## Bot pack format, install and store (roadmap steps 3–5, schema v6) — 2026-12-01
 
 Change on top of `main` 934eabd (pack format docs from PR #28): `Packs`, `PackFetch`, `PackInstall`, `PackScreens`, additive migration v6, More → Bot packs. Official store is `Victorious93/victorbots-packs`. No new `uses-permission` (INTERNET already present). No GitHub token is stored.

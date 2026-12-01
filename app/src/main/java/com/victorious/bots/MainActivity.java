@@ -294,7 +294,7 @@ public final class MainActivity extends Activity implements Host {
       }
       LinearLayout nav = ui.row();
       for (String name : new String[] {"Bots", "Teams", "Jobs", "More"}) {
-        Button b = ui.button(name, () -> { tab = name; sub = ""; subId = 0; render(); }, tab.equals(name));
+        Button b = ui.navButton(name, () -> { tab = name; sub = ""; subId = 0; render(); }, tab.equals(name));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ui.dp(48), 1);
         p.setMargins(ui.dp(3), ui.dp(10), ui.dp(3), 0);
         nav.addView(b, p);
@@ -431,7 +431,7 @@ public final class MainActivity extends Activity implements Host {
     LinearLayout title = ui.column();
     title.setPadding(ui.dp(12), 0, ui.dp(8), 0);
     title.addView(ui.heading(bot.optString("name"), 18));
-    title.addView(ui.text(plan.describe() + " · " + plan.mode.label, 11, plan.decision.allowed ? Ui.ACCENT : Ui.WARN));
+    title.addView(ui.text(plan.header(), 11, plan.decision.allowed ? Ui.ACCENT : Ui.WARN));
     title.addView(ui.text(eff.describe(), 10, eff.source == ChatProvider.Source.CHAT ? Ui.ACCENT : Ui.MUTED));
     head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
     head.addView(ui.button("⇄", this::chatProviderMenu, false), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
