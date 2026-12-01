@@ -102,14 +102,14 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 
 ## 6. Bot pack store (Don's own packs) — PLANNED
 
-**Pack format: draft, awaiting Don's OK.** The formal v1 specification, JSON Schema and an example pack (the built-in QA Auditor starter bot) are in `docs/PACK_FORMAT.md`, `docs/pack.schema.json`, `docs/index.schema.json` and `docs/examples/pack-example/`. Open questions for Don are listed at the end of `docs/PACK_FORMAT.md`. The sketch below is the earlier proposal; where it disagrees, the formal draft wins (a pack may contain several bots and optional inert routine templates and style profiles; integrity is exact-byte SHA-256 plus a pinned commit; install would use an additive database v6, not v3).
+**Built [Certain] in the pack format + install/store PRs (not released, never run on a device).** The formal v1 specification, JSON Schema and an example pack are in `docs/PACK_FORMAT.md`, `docs/pack.schema.json`, `docs/index.schema.json` and `docs/examples/pack-example/`. Open questions for Don remain at the end of `docs/PACK_FORMAT.md`. More → Bot packs loads the official store (`Victorious93/victorbots-packs`, now a public MIT repo) or installs from a public GitHub repository, pinned to a commit, after a confirm screen. Additive schema v6. The sketch below is the earlier proposal; where it disagrees, the formal document and the shipped code win.
 
 ### What exists today [Certain]
 
 * A bot is: name (≤ 80), description (≤ 240), instructions (≤ `Rules.MAX_INSTRUCTIONS`), avatar symbol (≤ 16 characters), optional avatar image file, uid, plus per-bot profile, model, policy, project, reasoning and role hint (`Migrations`, `Backup`).
 * `Backup` already validates all of those fields with hard limits and has a preview, conflict handling and an idempotent restore. **[Likely]** the pack validator can reuse that code.
 * **Skills** already exist (versioned instruction text that grants nothing). A pack could later include skills; this proposal keeps v1 to bots only.
-* The repository `Victorious93/victorbots-packs` **does not exist yet** (checked: HTTP 404). Creating it is part of the plan and needs Don.
+* The repository `Victorious93/victorbots-packs` **exists** (public, MIT), seeded with `index.json` and the QA Auditor starter pack.
 
 ### Design inspiration only: the newest starred repo
 
@@ -296,9 +296,9 @@ Each is its own PR. Items marked **[Don]** need his decision before work starts.
 |---|---|---|---|
 | 1 | Chat polish (PR #9) and follow-ups (team Markdown, mixed closers, link long-press) — **built (not released)** | Parser tests; `GatewayTest` green; retry creates exactly one request | No |
 | 2 | Per-chat provider switch and inheritance wording (item 8a) | Policy tests unchanged; switch never edits the bot | No |
-| 3 | Pack format, validator, local Clone/Edit/Build-on, additive schema v6 — **draft, awaiting Don's OK** (`docs/PACK_FORMAT.md`) | Validator tests; v5→v6 migration with data kept; no pack field can change policy | **[Don]** schema (draft in docs) |
-| 4 | Create `Victorious93/victorbots-packs`, CI validator, 3 starter packs | CI rejects a bad pack; packs contain no executable content | **[Don]** repo, licence, packs |
-| 5 | Pack install over HTTPS with the review screen; publish-as-PR browser hand-off | Tampered pack refused; nothing installs without the Install tap; no token stored | No (after 4) |
+| 3 | Pack format, validator, additive schema v6 — **built (not released)** (`docs/PACK_FORMAT.md`); Clone/Edit/Build-on and publish-as-PR are still later | Validator tests; v5→v6 migration with data kept; no pack field can change policy | Open questions in `docs/PACK_FORMAT.md` |
+| 4 | Create `Victorious93/victorbots-packs` — **repo created (public, MIT)** with the QA Auditor example pack; CI validator and further starter packs still later | Packs contain no executable content; official index is fetched over HTTPS | Repo created |
+| 5 | Pack install over HTTPS with the review screen and official store UI — **built (not released)**; publish-as-PR browser hand-off still later | Tampered pack refused; nothing installs without the Install tap; no token stored | No |
 | 6 | (droidcommand-AI) COMPANION_ASSIST `models` task and optional `model` / `model_used` | That repo's JVM tests incl. old-client compatibility; excluded apps still refused | **[Don]** contract |
 | 7 | VictorBots DroidCommand model picker with default fallback | Old DroidCommand → picker hidden; `model_used` shown | No (after 6) |
 | 8 | Per-bot SAF folders, folder-safe names, "Share to…" — **built (not released)** | Name-escape tests; revoked grant detected; backup excludes URIs | No |
