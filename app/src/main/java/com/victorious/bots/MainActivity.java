@@ -67,7 +67,7 @@ public final class MainActivity extends Activity implements Host {
       draft = state.getString("draft", "");
       imageBot = state.getLong("imageBot");
     } else {
-      handleQuickAsk(getIntent());
+      handleIncoming(getIntent());
     }
     render();
   }
@@ -75,7 +75,30 @@ public final class MainActivity extends Activity implements Host {
   @Override
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
-    handleQuickAsk(intent);
+    handleIncoming(intent);
+  }
+
+  private void handleIncoming(Intent in) {
+    handleQuickAsk(in);
+    handleRoutineOpen(in);
+  }
+
+  /** Opens the routine summary from a completion notice. Navigation only. */
+  private void handleRoutineOpen(Intent in) {
+    if (in == null || !RoutineNotice.isOpen(in.getAction())) return;
+    setIntent(new Intent());
+    String uid = in.getStringExtra(RoutineNotice.EXTRA_UID);
+    if (uid == null || uid.isEmpty()) {
+      go("More", "routines", 0);
+      return;
+    }
+    org.json.JSONObject r = app.db.one("SELECT id FROM routines WHERE uid=?", uid);
+    if (r == null) {
+      go("More", "routines", 0);
+      ui.info("Routine no longer exists", "That routine was deleted.");
+      return;
+    }
+    go("More", "routines", r.optLong("id"));
   }
 
   // ---- Quick-ask (widget, launcher shortcut and Quick Settings tile). Navigation only: nothing is sent from here. ----
@@ -998,6 +1021,17 @@ public final class MainActivity extends Activity implements Host {
       }
     } catch (Exception e) {
       error(e);
+    }
+    render();
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int request, String[] permissions, int[] grant) {
+    super.onRequestPermissionsResult(request, permissions, grant);
+    if (request != RoutineAlerts.REQUEST) return;
+    boolean ok = grant != null && grant.length > 0 && grant[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    if (!ok) {
+      ui.info("Notifications not allowed", "The routine itself is unchanged. You can allow notifications later in Android settings, or switch them off on the Routines screen.");
     }
     render();
   }

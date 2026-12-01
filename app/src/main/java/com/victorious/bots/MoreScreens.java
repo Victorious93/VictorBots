@@ -20,6 +20,8 @@ final class MoreScreens {
   private final BotApp app;
   private final ProvidersScreen providers;
   private String memTab = "active", memSearch = "";
+  private long pcRunsFor;
+  private java.util.List<org.json.JSONObject> pcRuns;
 
   MoreScreens(Host h) {
     this.h = h;
@@ -34,7 +36,11 @@ final class MoreScreens {
       case "usage": back(body); providers.renderUsage(body); return;
       case "memory": back(body); memory(body, id); return;
       case "skills": back(body); skills(body); return;
-      case "routines": back(body); routines(body); return;
+      case "routines":
+        back(body);
+        if (id != 0) routineSummary(body, id);
+        else routines(body);
+        return;
       case "connectors": back(body); connectors(body); return;
       case "tasks": back(body); tasks(body); return;
       case "backup": back(body); backup(body); return;
@@ -56,7 +62,7 @@ final class MoreScreens {
         {"usage", "Usage & requests", "Every request with destination, model and measured tokens/latency."},
         {"memory", "Memory", "What each bot remembers. Review, edit, forget, search."},
         {"skills", "Skills", "Reusable task instructions (they never grant permissions)."},
-        {"routines", "Routines", "Opt-in scheduled work, on the PC or the phone."},
+        {"routines", "Routines", "Opt-in scheduled work on the PC or the phone, with templates and optional completion notices."},
         {"connectors", "Connectors", "Read-only repository access through your PC runner."},
         {"tasks", "Task drafts", "Notes to yourself. Status here is manual."},
         {"backup", "Backup & restore", "Versioned export; restore with preview and conflict handling."},
@@ -199,7 +205,13 @@ final class MoreScreens {
   private void routines(LinearLayout body) {
     body.addView(ui.text("ROUTINES", 11, Ui.ACCENT));
     body.addView(ui.heading("Scheduled work, opt in.", 28));
-    body.addView(ui.text("PC routines run on your PC runner's clock, even when the phone is off or offline; results show here when the phone next connects. Phone routines run only when Android wakes the app (about every 15 minutes at best, later in Doze): never exact. A run counts as succeeded only after its work finished. Routines follow the same inference policy as chat, so under PC-first policies they never use a cloud provider.", 13, Ui.MUTED));
+    body.addView(ui.text("PC routines run on your PC runner's clock, even when the phone is off or offline; results show here when the phone next connects. Phone routines run only when Android wakes the app (about every 15 minutes at best, later in Doze): never exact. A run counts as succeeded only after its work finished. Routines follow the same inference policy as chat, so under PC-first policies they never use a cloud provider. Ready-made templates create a routine that stays off until you switch it on. Optional completion notices say whether the run was on this phone or your PC; they do not include the model's reply.", 13, Ui.MUTED));
+    Switch notify = ui.toggle(body, "Notify me when a run finishes", RoutineNotice.wanted(app.kv));
+    notify.setOnCheckedChangeListener((v, checked) -> {
+      RoutineNotice.setWanted(app.kv, checked);
+      if (checked && RoutineAlerts.shouldRequestPermission(h.act())) RoutineAlerts.requestPermission(h.act());
+    });
+    body.addView(ui.text("On Android 13 or later, turning this on asks for notification permission. Notices for phone routines are posted when the scheduled job finishes. Notices for PC routines are posted when this phone next fetches that routine's history, for example by opening its summary; the phone does not poll the PC just for notifications.", 11, Ui.MUTED));
     for (JSONObject r : app.db.rows("SELECT * FROM routines ORDER BY id")) {
       LinearLayout c = ui.card(body);
       boolean pc = r.optString("target").equals("PC");
@@ -208,13 +220,42 @@ final class MoreScreens {
       c.addView(ui.text(Routines.describe(r.optString("schedule"), r.optString("tz")) + " · overlap: " + r.optString("overlap") + " · if missed: " + r.optString("missed") + (r.has("next_run") && !pc ? "\nNext (approximate): " + new Date(r.optLong("next_run")) : ""), 12, Ui.MUTED));
       c.addView(ui.text(pc ? "If the PC is offline at the scheduled time, the run is missed (or run once later, per your setting). The phone being offline changes nothing." : "If the phone is off or Android defers the job, the run is missed or run once later, per your setting.", 11, Ui.MUTED));
       c.addView(ui.button(r.optInt("enabled") == 1 ? "Switch off" : "Switch on", () -> toggleRoutine(r), false));
+      c.addView(ui.button("Summary", () -> h.go("More", "routines", r.optLong("id")), false));
       c.addView(ui.button("Run history", () -> history(r), false));
       c.addView(ui.button("Delete", () -> ui.confirm("Delete routine?", pc ? "It is also removed from the PC runner." : "", "Delete", () -> deleteRoutine(r)), false));
     }
-    body.addView(ui.button("＋  New routine", this::newRoutine, true));
+    body.addView(ui.button("Use a template", this::newFromTemplate, true));
+    body.addView(ui.button("＋  New routine", this::newRoutine, false));
+  }
+
+  private void maybeOfferNotify(Runnable then) {
+    if (RoutineNotice.decided(app.kv)) {
+      if (RoutineNotice.wanted(app.kv) && RoutineAlerts.shouldRequestPermission(h.act())) RoutineAlerts.requestPermission(h.act());
+      then.run();
+      return;
+    }
+    new android.app.AlertDialog.Builder(h.act())
+        .setTitle("Notify you when a run finishes?")
+        .setMessage("VictorBots can show a notification with the outcome and whether it ran on this phone or your PC. The model's reply is not included. On Android 13 or later you will be asked for notification permission. You can change this later on the Routines screen.")
+        .setPositiveButton("Notify me", (d, w) -> {
+          RoutineNotice.setWanted(app.kv, true);
+          RoutineAlerts.requestPermission(h.act());
+          then.run();
+        })
+        .setNegativeButton("Not now", (d, w) -> {
+          RoutineNotice.setWanted(app.kv, false);
+          then.run();
+        })
+        .show();
   }
 
   private void toggleRoutine(JSONObject r) {
+    boolean on = r.optInt("enabled") != 1;
+    if (on) maybeOfferNotify(() -> applyToggle(r));
+    else applyToggle(r);
+  }
+
+  private void applyToggle(JSONObject r) {
     boolean on = r.optInt("enabled") != 1;
     long id = r.optLong("id");
     if (r.optString("target").equals("PC")) {
@@ -246,6 +287,7 @@ final class MoreScreens {
           Profile pc = app.profiles.get(r.optLong("profile"));
           RunnerClient.forProfile(pc, app.secrets).deleteRoutine(r.optString("uid"));
           app.db.update("DELETE FROM routines WHERE id=?", id);
+          h.act().runOnUiThread(() -> h.go("More", "routines", 0));
         } catch (Exception e) {
           h.act().runOnUiThread(() -> ui.info("Not deleted", "The PC runner could not be reached, so its copy would keep running. Try again when it is reachable. " + e.getMessage()));
         }
@@ -253,32 +295,135 @@ final class MoreScreens {
     } else {
       app.db.update("DELETE FROM routines WHERE id=?", id);
       RoutineService.reschedule(h.act());
-      h.refresh();
+      h.go("More", "routines", 0);
     }
   }
 
   private void history(JSONObject r) {
+    String target = r.optString("target");
     StringBuilder b = new StringBuilder();
-    if (r.optString("target").equals("PHONE")) {
+    if (target.equals("PHONE")) {
       for (JSONObject x : app.db.rows("SELECT * FROM routine_runs WHERE routine=? ORDER BY scheduled DESC LIMIT 30", r.optLong("id")))
-        b.append(new Date(x.optLong("scheduled"))).append(" — ").append(x.optString("status")).append(x.optString("error").isEmpty() ? "" : " (" + x.optString("error") + ")").append('\n');
+        b.append(RoutineNotice.historyLine(target, x.optLong("scheduled"), x.optString("status"), x.optString("error"))).append('\n');
       ui.info("Phone run history", b.length() == 0 ? "No runs yet." : b.toString());
     } else {
       app.runAsync(() -> {
         try {
-          Profile pc = app.profiles.get(r.optLong("profile"));
-          JSONObject o = RunnerClient.forProfile(pc, app.secrets).routineRuns(r.optString("uid"));
-          JSONArray a = o.optJSONArray("runs");
-          if (a != null) for (int i = 0; i < a.length(); i++) {
-            JSONObject x = a.getJSONObject(i);
-            b.append(new Date((long) (x.optDouble("scheduled") * 1000))).append(" — ").append(x.optString("status")).append(x.has("job_state") ? " · job " + x.optString("job_state") : "").append(x.optString("note").isEmpty() ? "" : " (" + x.optString("note") + ")").append('\n');
-          }
+          List<JSONObject> runs = fetchPcRuns(r);
+          for (JSONObject x : runs)
+            b.append(RoutineNotice.historyLine(target, x.optLong("scheduled"), x.optString("status"), x.optString("error"))).append('\n');
           h.act().runOnUiThread(() -> ui.info("PC run history (reported by the runner)", b.length() == 0 ? "No runs recorded." : b.toString()));
         } catch (Exception e) {
           h.act().runOnUiThread(() -> ui.info("Runner unreachable", "Cannot show the PC's history now. " + e.getMessage()));
         }
       });
     }
+  }
+
+  private List<JSONObject> fetchPcRuns(JSONObject r) throws Exception {
+    Profile pc = app.profiles.get(r.optLong("profile"));
+    JSONObject o = RunnerClient.forProfile(pc, app.secrets).routineRuns(r.optString("uid"));
+    List<JSONObject> runs = RoutineNotice.fromRunner(o.optJSONArray("runs"));
+    pcRunsFor = r.optLong("id");
+    pcRuns = runs;
+    if (RoutineNotice.wanted(app.kv)) {
+      for (Routines.Finished f : RoutineNotice.freshCompletions(r.optString("uid"), r.optString("name"), "PC", runs, app.kv)) {
+        RoutineAlerts.post(h.act(), f, app.kv);
+      }
+    }
+    return runs;
+  }
+
+  private void routineSummary(LinearLayout body, long id) {
+    JSONObject r = app.db.one("SELECT * FROM routines WHERE id=?", id);
+    if (r == null) {
+      body.addView(ui.text("This routine no longer exists.", 13, Ui.WARN));
+      body.addView(ui.button("Back to routines", () -> h.go("More", "routines", 0), false));
+      return;
+    }
+    boolean pc = r.optString("target").equals("PC");
+    List<JSONObject> runs = pc
+        ? (pcRunsFor == id && pcRuns != null ? pcRuns : java.util.Collections.emptyList())
+        : app.db.rows("SELECT * FROM routine_runs WHERE routine=? ORDER BY scheduled DESC LIMIT 50", id);
+    RoutineNotice.Summary s = RoutineNotice.of(r, runs);
+    body.addView(ui.text("ROUTINE", 11, Ui.ACCENT));
+    body.addView(ui.text((s.onPhone ? "RUNS ON THIS PHONE" : "RUNS ON YOUR PC") + " · " + (s.enabled ? "ON" : "OFF"), 10, s.enabled ? Ui.ACCENT : Ui.MUTED));
+    body.addView(ui.heading(s.name, 26));
+    body.addView(ui.text(s.scheduleText + " · overlap: " + s.overlap + " · if missed: " + s.missed, 13, Ui.MUTED));
+    if (s.nextRun != null) body.addView(ui.text("Next (approximate): " + new Date(s.nextRun), 12, Ui.MUTED));
+    LinearLayout last = ui.card(body);
+    last.addView(ui.text("LAST RUN", 11, Ui.ACCENT));
+    if (s.lastStatus == null) {
+      last.addView(ui.text(pc && (pcRunsFor != id) ? "Open Refresh to load history from the PC runner. The phone does not keep a local copy of PC runs." : "No runs recorded yet.", 13, Ui.MUTED));
+    } else {
+      last.addView(ui.heading(RoutineNotice.statusLabel(s.lastStatus), 17));
+      last.addView(ui.text((s.lastScheduled == null ? "" : new Date(s.lastScheduled) + "\n") + s.lastRanOn, 13, Ui.FG));
+      if (s.lastError != null && !s.lastError.isEmpty()) last.addView(ui.text(s.lastError, 12, Ui.WARN));
+    }
+    LinearLayout counts = ui.card(body);
+    counts.addView(ui.text("RUNS", 11, Ui.ACCENT));
+    counts.addView(ui.text("Succeeded " + s.succeeded + " · Failed " + s.failed + " · Missed " + s.missedCount + " · Skipped " + s.skipped + " · Unknown " + s.unknown + (s.started > 0 ? " · In progress " + s.started : "") + (pc && pcRunsFor != id ? "\nCounts appear after a refresh from the PC runner." : ""), 13, Ui.MUTED));
+    if (!runs.isEmpty()) {
+      body.addView(ui.text("RECENT", 11, Ui.ACCENT));
+      int n = 0;
+      for (JSONObject x : runs) {
+        if (n++ == 10) break;
+        body.addView(ui.text(RoutineNotice.historyLine(s.target, x.optLong("scheduled"), x.optString("status"), x.optString("error")), 12, Ui.MUTED));
+      }
+    }
+    body.addView(ui.button(s.enabled ? "Switch off" : "Switch on", () -> toggleRoutine(r), false));
+    if (pc) body.addView(ui.button("Refresh from the PC runner", () -> app.runAsync(() -> {
+      try {
+        fetchPcRuns(r);
+        h.act().runOnUiThread(h::refresh);
+      } catch (Exception e) {
+        h.act().runOnUiThread(() -> ui.info("Runner unreachable", "Cannot refresh this PC routine now. " + e.getMessage()));
+      }
+    }), true));
+    body.addView(ui.button("Run history", () -> history(r), false));
+    body.addView(ui.button("Delete", () -> ui.confirm("Delete routine?", pc ? "It is also removed from the PC runner." : "", "Delete", () -> deleteRoutine(r)), false));
+    if (pc && pcRunsFor != id) {
+      app.runAsync(() -> {
+        try {
+          fetchPcRuns(r);
+          h.act().runOnUiThread(h::refresh);
+        } catch (Exception e) {
+          h.act().runOnUiThread(() -> ui.info("Runner unreachable", "The summary is shown without PC history. " + e.getMessage()));
+        }
+      });
+    }
+  }
+
+  private void newFromTemplate() {
+    List<JSONObject> bots = app.db.rows("SELECT id,name FROM bots ORDER BY id");
+    if (bots.isEmpty()) {
+      ui.info("No bots yet", "Create a bot first, then apply a template.");
+      return;
+    }
+    List<RoutineTemplates.Template> ts = RoutineTemplates.all();
+    String[] labels = new String[ts.size()];
+    for (int i = 0; i < ts.size(); i++) labels[i] = ts.get(i).title + " — " + ts.get(i).blurb;
+    ui.choose("Use a template", labels, which -> templateForm(ts.get(which), bots));
+  }
+
+  private void templateForm(RoutineTemplates.Template t, List<JSONObject> bots) {
+    String[] bn = new String[bots.size()];
+    for (int i = 0; i < bn.length; i++) bn[i] = bots.get(i).optString("name");
+    LinearLayout f = ui.column();
+    f.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    f.addView(ui.text(t.blurb + " The routine is created switched off and uses the same inexact phone scheduler as any other phone routine (about every 15 minutes at best, never exact).", 13, Ui.MUTED));
+    EditText name = ui.field(f, "Name", t.title, false);
+    Spinner bot = new Spinner(h.act());
+    bot.setAdapter(new ArrayAdapter<>(h.act(), android.R.layout.simple_spinner_dropdown_item, bn));
+    f.addView(ui.text("Bot", 12, Ui.ACCENT));
+    f.addView(bot);
+    EditText instruction = ui.field(f, "What the bot should do", t.instruction, true);
+    EditText tz = ui.field(f, "Time zone", TimeZone.getDefault().getID(), false);
+    ui.form("New routine from “" + t.title + "” (created switched off)", f, "Create", () -> {
+      RoutineTemplates.apply(app.db, t.id, name.getText().toString(), bots.get(bot.getSelectedItemPosition()).optLong("id"), tz.getText().toString().trim(), instruction.getText().toString());
+      h.refresh();
+      return true;
+    }, null);
   }
 
   private void newRoutine() {
@@ -306,11 +451,11 @@ final class MoreScreens {
     Switch missed = ui.toggle(f, "If a run was missed, skip it (off = run it once when possible)", true);
     ui.form("New routine (created switched off)", f, "Create", () -> {
       try {
-        String t = new String[] {"daily", "weekly", "interval"}[type.getSelectedItemPosition()];
-        JSONObject sch = new JSONObject().put("type", t);
-        if (t.equals("interval")) sch.put("minutes", Integer.parseInt(mins.getText().toString().trim()));
+        String typ = new String[] {"daily", "weekly", "interval"}[type.getSelectedItemPosition()];
+        JSONObject sch = new JSONObject().put("type", typ);
+        if (typ.equals("interval")) sch.put("minutes", Integer.parseInt(mins.getText().toString().trim()));
         else sch.put("time", time.getText().toString().trim());
-        if (t.equals("weekly")) {
+        if (typ.equals("weekly")) {
           JSONArray d = new JSONArray();
           for (String s : days.getText().toString().split(",")) if (!s.trim().isEmpty()) d.put(Integer.parseInt(s.trim()));
           sch.put("days", d);
