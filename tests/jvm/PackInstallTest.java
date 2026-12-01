@@ -79,6 +79,9 @@ public final class PackInstallTest {
     // The check above is a bit awkward if contacts is "[]"; also verify name:
     T.eq("style name stored", "Pack Voice", new StyleProfiles(e.db).get(r4.styleIds.get(0)).optString("name"));
 
+    PackInstall.markModified(e.db, r2.botIds.get(0));
+    T.eq("edited pack bot is marked modified", 1L, e.db.one("SELECT pack_modified p FROM bots WHERE id=?", r2.botIds.get(0)).optLong("p"));
+
     // Uninstall leaves chats: give the first installed bot a chat, then uninstall.
     e.db.insert("INSERT INTO chats(bot,title,created,uid) VALUES(?,?,?,?)", bot, "Kept", 1L, "kept-chat");
     PackInstall.uninstall(e.db, r.installId, false);
@@ -87,13 +90,26 @@ public final class PackInstallTest {
     T.check("chat still there", e.db.one("SELECT id FROM chats WHERE uid=?", "kept-chat") != null);
 
     PackInstall.uninstall(e.db, r2.installId, false);
-    T.check("unmodified bot without chats was removed", e.db.one("SELECT id FROM bots WHERE id=?", r2.botIds.get(0)) == null);
+    T.check("modified bot was kept", e.db.one("SELECT id FROM bots WHERE id=?", r2.botIds.get(0)) != null);
+    PackInstall.uninstall(e.db, r4.installId, false);
+    T.check("unmodified bot without chats was removed", e.db.one("SELECT id FROM bots WHERE id=?", r4.botIds.get(0)) == null);
 
     // Source guards.
     String src = read("app/src/main/java/com/victorious/bots/PackInstall.java");
     T.check("PackInstall has no android imports", !src.contains("import android."));
     T.check("PackInstall does not call Provider.chat", !src.contains("Provider.chat"));
     T.check("PackInstall does not write a key", !src.contains("secrets.save") && !src.contains("SecretStore"));
+
+    String more = read("app/src/main/java/com/victorious/bots/MoreScreens.java");
+    T.check("More menu includes Bot packs", more.contains("\"packs\", \"Bot packs\""));
+    T.check("More dispatches packs to PackScreens", more.contains("packs.render(body)"));
+    String uiSrc = read("app/src/main/java/com/victorious/bots/PackScreens.java");
+    T.check("PackScreens uses Ui neon colours only", uiSrc.contains("Ui.ACCENT") && !uiSrc.contains("Color.WHITE") && !uiSrc.contains("0xffffffff") && !uiSrc.contains("0xFFFFFFFF"));
+    T.check("PackScreens installs only after confirm", uiSrc.contains("Install") && uiSrc.contains("review.text()"));
+    T.check("PackScreens does not store a GitHub token", uiSrc.contains("No GitHub token is stored") && !uiSrc.contains("Authorization") && !uiSrc.contains("VB_GH_PAT"));
+    T.check("PackScreens does not call Provider.chat", !uiSrc.contains("Provider.chat"));
+    T.check("PackScreens mentions Approval mode", uiSrc.contains("Approval"));
+    T.check("PackScreens English store wording", uiSrc.contains("Official store") && uiSrc.contains("Install from a GitHub repository"));
 
     T.done();
   }
