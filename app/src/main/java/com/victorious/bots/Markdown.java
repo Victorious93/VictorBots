@@ -82,6 +82,18 @@ public final class Markdown {
     }
   }
 
+  /**
+   * Finished bot replies may be rendered as Markdown. The owner's messages, system notices,
+   * failures and in-flight (streaming) text stay plain, as they did in the original chat-polish work.
+   */
+  public static boolean renderable(String role, String status, String kind) {
+    if (role == null || status == null) return false;
+    if (!"done".equals(status)) return false;
+    if ("user".equals(role) || "system".equals(role)) return false;
+    String k = kind == null || kind.isEmpty() ? "text" : kind;
+    return "text".equals(k);
+  }
+
   // ------------------------------------------------------------------ blocks
 
   public static List<Block> parse(String input) {
@@ -295,8 +307,11 @@ public final class Markdown {
           if (close >= 0) {
             emit(out, lit, style);
             int add = run == 1 ? ITALIC : run == 2 ? BOLD : BOLD | ITALIC;
-            parseInline(s.substring(i + run, close), style | add, depth + 1, out, budget, allowLinks);
-            i = close + run;
+            // A longer closer run (e.g. *** closing both * and **) leaves the extra markers for the inner parse.
+            int closerRun = runLength(s, close, c);
+            int leftover = closerRun - run;
+            parseInline(s.substring(i + run, close + leftover), style | add, depth + 1, out, budget, allowLinks);
+            i = close + leftover + run;
             continue;
           }
         }
@@ -382,8 +397,9 @@ public final class Markdown {
       }
       if (ch == c) {
         int r = runLength(s, k, c);
-        if (r == len && k > from && !Character.isWhitespace(s.charAt(k - 1))) {
-          if (c != '_' || k + r >= s.length() || !Character.isLetterOrDigit(s.charAt(k + r))) return k;
+        // A closer may be the leading part of a longer run (**bold *it***).
+        if (r >= len && k > from && !Character.isWhitespace(s.charAt(k - 1))) {
+          if (c != '_' || k + len >= s.length() || !Character.isLetterOrDigit(s.charAt(k + len))) return k;
         }
         k += r;
         continue;

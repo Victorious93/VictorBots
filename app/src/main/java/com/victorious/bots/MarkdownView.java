@@ -2,6 +2,8 @@ package com.victorious.bots;
 
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.text.Layout;
+import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -11,7 +13,9 @@ import android.text.style.ClickableSpan;
 import android.text.style.LeadingMarginSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -90,15 +94,18 @@ public final class MarkdownView {
       sb.setSpan(new LeadingMarginSpan.Standard(first, rest), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
     t.setText(sb);
-    if (links) {
-      t.setMovementMethod(LinkMovementMethod.getInstance());
-      t.setHighlightColor(Color.TRANSPARENT);
-    }
-    else t.setTextIsSelectable(true);
     t.setOnLongClickListener(v -> {
       actions.longPress();
       return true;
     });
+    if (links) {
+      // Stock LinkMovementMethod treats a long-press on a link as a click (opens the dialog).
+      t.setMovementMethod(new LinkTouch(actions));
+      t.setHighlightColor(Color.TRANSPARENT);
+      t.setLongClickable(true);
+    } else {
+      t.setTextIsSelectable(true);
+    }
     return t;
   }
 
@@ -126,5 +133,77 @@ public final class MarkdownView {
     h.addView(code);
     box.addView(h, new LinearLayout.LayoutParams(-1, -2));
     return box;
+  }
+
+  /**
+   * Tap opens the link; a long-press (or a pointer held for the platform timeout) opens the
+   * message menu and never confirms the address.
+   */
+  static final class LinkTouch extends LinkMovementMethod {
+    private final Actions actions;
+    private long downAt;
+    private float downX, downY;
+    private boolean longPressed;
+    private Runnable pending;
+
+    LinkTouch(Actions actions) {
+      this.actions = actions;
+    }
+
+    @Override
+    public boolean onTouchEvent(TextView widget, Spannable buffer, MotionEvent event) {
+      int slop = ViewConfiguration.get(widget.getContext()).getScaledTouchSlop();
+      int timeout = ViewConfiguration.getLongPressTimeout();
+      int action = event.getActionMasked();
+      if (action == MotionEvent.ACTION_DOWN) {
+        downAt = event.getEventTime();
+        downX = event.getX();
+        downY = event.getY();
+        longPressed = false;
+        cancel(widget);
+        pending = () -> {
+          longPressed = true;
+          widget.performLongClick();
+        };
+        widget.postDelayed(pending, timeout);
+        return true;
+      }
+      if (action == MotionEvent.ACTION_MOVE) {
+        if (Math.abs(event.getX() - downX) > slop || Math.abs(event.getY() - downY) > slop) cancel(widget);
+        return true;
+      }
+      if (action == MotionEvent.ACTION_CANCEL) {
+        cancel(widget);
+        return true;
+      }
+      if (action == MotionEvent.ACTION_UP) {
+        cancel(widget);
+        if (!MarkdownClicks.openLinkOnUp(downAt, event.getEventTime(), timeout, longPressed)) return true;
+        ClickableSpan[] spans = spansAt(widget, buffer, event);
+        if (spans.length > 0) {
+          spans[0].onClick(widget);
+          return true;
+        }
+        return true;
+      }
+      return true;
+    }
+
+    private void cancel(TextView widget) {
+      if (pending != null) {
+        widget.removeCallbacks(pending);
+        pending = null;
+      }
+    }
+
+    private static ClickableSpan[] spansAt(TextView widget, Spannable buffer, MotionEvent event) {
+      Layout layout = widget.getLayout();
+      if (layout == null) return new ClickableSpan[0];
+      int x = (int) event.getX() - widget.getTotalPaddingLeft() + widget.getScrollX();
+      int y = (int) event.getY() - widget.getTotalPaddingTop() + widget.getScrollY();
+      int line = layout.getLineForVertical(y);
+      int off = layout.getOffsetForHorizontal(line, x);
+      return buffer.getSpans(off, off, ClickableSpan.class);
+    }
   }
 }
