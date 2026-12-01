@@ -55,7 +55,9 @@ Open a bot → ⋮ → Memory for this bot (or More → Memory). Long-press a re
 
 ## 6. Team chats
 
-Teams → New team chat. Pick 2–8 bots and a reply mode. Address a bot with `@Name` (this overrides mute). Limits per round (turns, hand-offs, tokens, seconds) are editable; **Stop** ends a round. Notice lines show how routing decided, what was suppressed as a duplicate, and why a round ended. A bot that cannot answer (policy, provider down, DroidCommand profile) says so and the others continue. A bot may write a ```` ```victorbots-job {...}``` ```` block; it only appears as **Review proposed job** and does nothing until you approve and run it.
+Teams → New team chat. Pick 2–8 bots and a reply mode. Address a bot with `@Name` (this overrides mute). Limits per round (turns, hand-offs, tokens, seconds) are editable; **Stop** ends a round. Notice lines show how routing decided, what was suppressed as a duplicate, and why a round ended. A bot that cannot answer (policy, provider down, DroidCommand profile) says so and the others continue. A bot may write a ```` ```victorbots-job {...}``` ```` block; it only appears as **Review proposed job** and does nothing until you approve and run it. Finished bot replies use the same Markdown, **Copy** and (long-press) **Copy text** / **Share to…** as a direct chat. **Regenerate** and **Edit & resend** are not offered in a team round.
+
+**Chat replies.** Finished bot replies (direct and team) render a small Markdown subset. Tap a link to see the exact address before it opens in your browser; a long-press on the reply, including on a link, opens the message menu and does not open the address. Each bubble has **Copy**; code blocks have **Copy code**. In a direct chat, **Regenerate** / **Retry** and **Edit & resend** go through the usual Send path (old messages stay hidden on the phone). Your own messages, notices, errors and text still arriving stay plain. *Not yet tried on a device.*
 
 ## 7. Jobs and approvals
 
