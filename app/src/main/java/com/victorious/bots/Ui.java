@@ -85,6 +85,24 @@ public final class Ui {
     return b;
   }
 
+  /**
+   * A bottom-bar tab that stays on one line on a narrow screen (320 dp at mdpi).
+   * Default {@link Button} min-width and horizontal padding made "Teams" wrap to "Team / s".
+   */
+  public Button navButton(String label, Runnable run, boolean selected) {
+    Button b = button(label, run, selected);
+    b.setSingleLine(true);
+    b.setMaxLines(1);
+    b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    b.setMinWidth(0);
+    b.setMinimumWidth(0);
+    b.setTextSize(12);
+    b.setPadding(dp(4), dp(8), dp(4), dp(8));
+    b.setGravity(Gravity.CENTER);
+    b.setIncludeFontPadding(false);
+    return b;
+  }
+
   /** Cyan-outlined action on the dark background; used by the optional VictorLinux preset. */
   public Button neonButton(String label, Runnable run) {
     Button b = button(label, run, false);
