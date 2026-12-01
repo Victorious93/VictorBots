@@ -10,7 +10,7 @@ import java.util.List;
  * foreign_key_check afterwards.
  */
 public final class Migrations {
-  public static final int VERSION = 5;
+  public static final int VERSION = 6;
 
   /** The schema shipped in VictorBots 0.1.0 (database version 1), unchanged. */
   public static List<String> v1() {
@@ -207,6 +207,24 @@ public final class Migrations {
     return s;
   }
 
+  /**
+   * 0.6.0: pack provenance. Additive tables and columns so existing bots, chats and routines are
+   * unchanged. {@code pack_install} 0 means the row did not come from a pack.
+   */
+  public static List<String> v6() {
+    List<String> s = new ArrayList<>();
+    s.add(
+        "CREATE TABLE pack_installs(id INTEGER PRIMARY KEY, pack_id TEXT NOT NULL, pack_version TEXT"
+            + " NOT NULL, repository TEXT NOT NULL, commit_sha TEXT NOT NULL, sha256 TEXT NOT NULL,"
+            + " manifest TEXT NOT NULL, installed INTEGER NOT NULL)");
+    s.add("ALTER TABLE bots ADD COLUMN pack_install INTEGER NOT NULL DEFAULT 0");
+    s.add("ALTER TABLE bots ADD COLUMN pack_bot_id TEXT NOT NULL DEFAULT ''");
+    s.add("ALTER TABLE bots ADD COLUMN pack_modified INTEGER NOT NULL DEFAULT 0");
+    s.add("ALTER TABLE routines ADD COLUMN pack_install INTEGER NOT NULL DEFAULT 0");
+    s.add("ALTER TABLE routines ADD COLUMN pack_template_id TEXT NOT NULL DEFAULT ''");
+    return s;
+  }
+
   public static void run(Db db, List<String> sql) {
     for (String s : sql) db.exec(s);
   }
@@ -218,6 +236,7 @@ public final class Migrations {
     if (from < 3) run(db, v3());
     if (from < 4) run(db, v4());
     if (from < 5) run(db, v5());
+    if (from < 6) run(db, v6());
   }
 
   private Migrations() {}
