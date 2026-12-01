@@ -57,15 +57,18 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 **Acceptance:** with voice off, no code path touches speech APIs; with it on, a dictated sentence appears in the composer and nothing is sent until you tap Send.
 **Needs Don?** Only to confirm "system recognizer, disclosed" is acceptable. **[Guessing]** that is acceptable.
 
-## 3. Scheduled background bots — PLANNED (partly built)
+## 3. Scheduled background bots — BUILT in the routines-templates PR (not released, never run on a device)
 
-**Already in the app [Certain]:** opt-in **Routines** (`Routines`, `RoutineService`, PC runner). They are created switched off. PC routines run on the PC runner's clock, so they continue when the phone is off. Phone routines use `JobScheduler` with a 15-minute periodic job (inexact, minimum 15 minutes, enforced in `Routines.validate`) and the same policy. A run is *succeeded* only after its work finished; missed and overlapping runs are handled and tested (`RoutineAttachTest`). Background work can never use cloud under "PC first".
+**Already in the app, and extended [Certain]** (`Routines`, `RoutineService`, `RoutineTemplates`, `RoutineNotice`, `RoutineAlerts`, More → Routines; checks in `RoutineAttachTest` and `RoutineTemplatesTest`):
 
-**Not built [Certain]:** result notifications, ready-made schedule templates ("morning brief"), and a per-routine summary screen beyond run history.
+* Opt-in **Routines**. They are created switched off. PC routines run on the PC runner's clock, so they continue when the phone is off. Phone routines use `JobScheduler` with a 15-minute periodic job (inexact, minimum 15 minutes, enforced in `Routines.validate`) and the same policy. A run is *succeeded* only after its work finished; missed and overlapping runs are handled and tested (`RoutineAttachTest`). Background work can never use cloud under "PC first".
+* **Templates** (`RoutineTemplates`) on top of the existing scheduler: Morning brief (daily 08:00), Evening wrap-up (daily 21:00) and Weekly review (Monday 09:00). Applying one only calls `Routines.create`, so the routine stays *off* until you switch it on. Templates never set a provider, a model or a policy.
+* **Completion notifications**, opt-in (a preference, not a database column). The first time you enable a routine, or when you turn on the Routines toggle, the app may ask; on Android 13+ that is when `POST_NOTIFICATIONS` is requested, never at launch. A notice names the outcome and says “This ran on this phone” or “This ran on your PC”; it does not include the model's reply. Phone notices are posted from `RoutineService` after `Routines.tick`. PC notices are posted when the phone next fetches that routine's history (opening the summary); there is no extra poller.
+* A **per-routine summary** (counts, last run, ran-on label, recent history).
+* No exact alarms, no foreground service, no new background permission, **no schema change**.
 
-**Plan:** templates on top of the existing routines (no new scheduler), a completion notification (**[Likely]** needs the `POST_NOTIFICATIONS` runtime permission on Android 13+, requested only when you enable one), and a clear "this ran on PC / on phone" label. No exact alarms, no foreground service, no new background permission.
-
-**Acceptance:** `RoutineAttachTest` stays green; a template creates a routine that is *off* until you switch it on; a phone routine under PC-only policy with the PC unreachable records a refusal and sends nothing.
+**Acceptance:** `RoutineAttachTest` stays green; a template creates a routine that is *off* until you switch it on; a phone routine under PC-only policy with the PC unreachable records a refusal and sends nothing (`RoutineTemplatesTest`).
+**Never run on a device [Certain]:** enabling a routine, the permission dialog, posting or tapping a notification, JobScheduler timing and the summary screen's look are unverified.
 **Needs Don?** No.
 
 ## 4. DroidCommand phone actions with an explicit OK each time — PLANNED
@@ -299,7 +302,7 @@ Each is its own PR. Items marked **[Don]** need his decision before work starts.
 | 8 | Per-bot SAF folders, folder-safe names, "Share to…" — **built (not released)** | Name-escape tests; revoked grant detected; backup excludes URIs | No |
 | 9 | Widget, quick-ask and Quick Settings tile — **built (not released)** | Widget/tile never send; quick-ask obeys policy and confirmation | No |
 | 10 | Voice: system dictation and read-aloud, off by default | No speech API touched while off | Minor [Don] |
-| 11 | Routine templates and completion notifications | `RoutineAttachTest` green; templates start switched off | No |
+| 11 | Routine templates and completion notifications — **built (not released)** | `RoutineAttachTest` green; templates start switched off | No |
 | 12 | Tier display and `ActionGate` with no privileged execution; (droidcommand-AI) `discover` reports tiers | Source-scan test; absent tiers → "unavailable", nothing sent | **[Don]** question 1 |
 | 13 | (droidcommand-AI) first privileged named capabilities; VictorBots proposal flow with two OK screens and audit entries | Receipt mapping; denied/expired never success; audit entries written | **[Don]** capability list |
 
