@@ -58,7 +58,7 @@ public final class MigrationTest {
     JdbcDb up = new JdbcDb("jdbc:sqlite::memory:");
     up.exec("PRAGMA foreign_keys=OFF");
     up.tx(() -> { Migrations.upgrade(up, 0); return null; });
-    T.eq("schema version", 5, Migrations.VERSION);
+    T.eq("schema version", 6, Migrations.VERSION);
     long ub = up.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES('B','d','i','x','u')");
     up.exec("INSERT INTO bot_connectors(bot,connector,profile,tools) VALUES(" + ub + ",'repo',1,'[\"read_text_file\"]')");
     T.eq("new connector rows default to auto=0", 0L, up.one("SELECT auto FROM bot_connectors").optLong("auto"));
@@ -120,6 +120,25 @@ public final class MigrationTest {
     T.eq("v5 foreign_key_check clean", 0, v4db.rows("PRAGMA foreign_key_check").size());
     T.check("fresh install has chats.profile", fresh.rows("PRAGMA table_info(chats)").stream().anyMatch(r -> r.optString("name").equals("profile")));
     T.eq("upgrade and fresh install give chats the same columns", fresh.rows("PRAGMA table_info(chats)").size(), v4db.rows("PRAGMA table_info(chats)").size());
+
+    // v6: a schema-v5 database keeps its bots and chats; pack provenance columns default to empty.
+    JdbcDb v5db = new JdbcDb("jdbc:sqlite::memory:");
+    v5db.exec("PRAGMA foreign_keys=OFF");
+    v5db.tx(() -> { Migrations.run(v5db, Migrations.v1()); Migrations.run(v5db, Migrations.v2()); Migrations.run(v5db, Migrations.v3()); Migrations.run(v5db, Migrations.v4()); Migrations.run(v5db, Migrations.v5()); return null; });
+    long b5 = v5db.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES('B5','d','keep v5','x','u5')");
+    long c5 = v5db.insert("INSERT INTO chats(bot,title,created,uid) VALUES(?,?,?,?)", b5, "V5 chat", 11L, "c5");
+    v5db.insert("INSERT INTO messages(chat,role,body,status,created) VALUES(?,?,?,?,?)", c5, "user", "hi v5", "done", 1L);
+    v5db.tx(() -> { Migrations.upgrade(v5db, 5); return null; });
+    v5db.exec("PRAGMA foreign_keys=ON");
+    T.eq("v5 bot preserved", "keep v5", v5db.one("SELECT instructions i FROM bots WHERE id=?", b5).optString("i"));
+    T.eq("v5 chat preserved", "V5 chat", v5db.one("SELECT title t FROM chats WHERE id=?", c5).optString("t"));
+    T.eq("v5 messages preserved", 1L, v5db.count("SELECT COUNT(*) n FROM messages WHERE chat=?", c5));
+    T.eq("existing bot has no pack install", 0L, v5db.one("SELECT pack_install p FROM bots WHERE id=?", b5).optLong("p"));
+    T.eq("existing bot pack_bot_id empty", "", v5db.one("SELECT pack_bot_id p FROM bots WHERE id=?", b5).optString("p"));
+    T.eq("v6 foreign_key_check clean", 0, v5db.rows("PRAGMA foreign_key_check").size());
+    T.check("fresh install has pack_installs", fresh.count("SELECT COUNT(*) n FROM sqlite_master WHERE name='pack_installs'") == 1);
+    T.check("fresh bots have pack_install", fresh.rows("PRAGMA table_info(bots)").stream().anyMatch(r -> r.optString("name").equals("pack_install")));
+    T.eq("upgrade and fresh install give bots the same columns", fresh.rows("PRAGMA table_info(bots)").size(), v5db.rows("PRAGMA table_info(bots)").size());
 
     // FTS4 is usable (memory search depends on it).
     fresh.insert("INSERT INTO memory_fts(docid,body) VALUES(?,?)", 1L, "prefers kotlin coroutines for android work");

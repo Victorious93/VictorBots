@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Bot pack format, install and store (roadmap steps 3–5, schema v6) — 2026-12-01
+
+Change on top of `main` 934eabd (pack format docs from PR #28): `Packs`, `PackFetch`, `PackInstall`, `PackScreens`, additive migration v6, More → Bot packs. Official store is `Victorious93/victorbots-packs`. No new `uses-permission` (INTERNET already present). No GitHub token is stored.
+
+* Ran: `bash scripts/test-jvm.sh` (30 suites, 2,225 checks, 0 failed), including `PacksTest` (64), `PackFetchTest` (29, fake transport only — no live network), `PackInstallTest` (43) and `MigrationTest` (52, including v5→v6 with bots/chats preserved). `GatewayTest` (145) allow-lists `PackFetch.java` as a non-inference `openConnection`. `ThemeTest` still green (151). `CommsTest` schema version assertion updated to 6. Local `scripts/build-sdk.sh` / Gradle was not run; CI runs the SDK build and assembleDebug.
+* **Not run:** emulator or physical device; live fetch from GitHub; the official store screen; the confirm screen on a phone; installing or uninstalling a pack on a device; applying a pack template on a device. **Never run on a device [Certain].**
+
+
 ## Chat polish follow-ups (team Markdown, mixed closers, link long-press) — 2026-11-30
 
 Change on top of `main` 65e1522: `Markdown` (mixed emphasis closers such as `**bold *it***`, shared `renderable` rule), `MarkdownClicks` (long-press must not open a link), `MarkdownView.LinkTouch`, team-chat rendering and Copy in `TeamScreen`. No schema change. No new permission.
