@@ -1,4 +1,6 @@
 import com.victorious.bots.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
 import java.util.*;
 
 /** Markdown subset: structure, escaping, unclosed constructs, hostile links and bounded work. */
@@ -44,7 +46,7 @@ public final class MarkdownTest {
     return b.toString();
   }
 
-  public static void main(String[] args) {
+  public static void main(String[] args) throws Exception {
     // ---- inline styles
     T.eq("plain text", "P{0:hello world}", f("hello world"));
     T.eq("bold", "P{0:a }{1:bold}{0: b}", f("a **bold** b"));
@@ -53,6 +55,9 @@ public final class MarkdownTest {
     T.eq("italic with underscores", "P{2:it}", f("_it_"));
     T.eq("bold italic", "P{3:both}", f("***both***"));
     T.eq("nested italic in bold", "P{1:bold }{3:and it}{1: more}", f("**bold *and it* more**"));
+    T.eq("mixed closer: bold then italic sharing ***", "P{1:bold }{3:it}", f("**bold *it***"));
+    T.eq("mixed closer: italic then bold sharing ***", "P{2:it }{3:bold}", f("*it **bold***"));
+    T.eq("mixed closer with underscores", "P{1:bold }{3:it}", f("__bold _it___"));
     T.eq("inline code", "P{0:run }{4:ls -la}{0: now}", f("run `ls -la` now"));
     T.eq("code content is not styled", "P{4:**not bold**}", f("`**not bold**`"));
     T.eq("code span with double backticks may hold a backtick", "P{4:a`b}", f("``a`b``"));
@@ -154,6 +159,33 @@ public final class MarkdownTest {
     T.check("deeply nested emphasis does not overflow the stack", Markdown.parse(deep.toString()).size() >= 1);
     T.check("huge input is capped, not rejected", Markdown.parse(repeat("word ", 300000)).size() >= 1);
     T.check("plain text of a block drops markup", Markdown.parse("**a** `b`").get(0).plain().equals("a b"));
+
+    // ---- which messages render as Markdown
+    T.check("done assistant text is renderable", Markdown.renderable("assistant", "done", "text"));
+    T.check("empty kind counts as text", Markdown.renderable("assistant", "done", ""));
+    T.check("null kind counts as text", Markdown.renderable("assistant", "done", null));
+    T.check("user messages stay plain", !Markdown.renderable("user", "done", "text"));
+    T.check("system notices stay plain", !Markdown.renderable("system", "done", "text"));
+    T.check("pending streaming text stays plain", !Markdown.renderable("assistant", "pending", "text"));
+    T.check("errors stay plain", !Markdown.renderable("assistant", "error", "text"));
+    T.check("team notices stay plain", !Markdown.renderable("assistant", "done", "notice"));
+    T.check("non-text kinds stay plain", !Markdown.renderable("assistant", "done", "image"));
+    T.check("null role or status stays plain", !Markdown.renderable(null, "done", "text") && !Markdown.renderable("assistant", null, "text"));
+
+    // ---- long-press on a link must not open it
+    T.check("short tap opens the link", MarkdownClicks.openLinkOnUp(0, 200, 500, false));
+    T.check("held for the long-press timeout does not open", !MarkdownClicks.openLinkOnUp(0, 500, 500, false));
+    T.check("held longer than the timeout does not open", !MarkdownClicks.openLinkOnUp(0, 800, 500, false));
+    T.check("already-handled long-press does not open, even on a short tap", !MarkdownClicks.openLinkOnUp(0, 100, 500, true));
+    T.check("backwards timestamps do not open", !MarkdownClicks.openLinkOnUp(200, 100, 500, false));
+    T.check("negative timeout does not open", !MarkdownClicks.openLinkOnUp(0, 100, -1, false));
+    String viewSrc = new String(Files.readAllBytes(Paths.get("app/src/main/java/com/victorious/bots/MarkdownView.java")), StandardCharsets.UTF_8);
+    T.check("MarkdownView does not use stock LinkMovementMethod.getInstance (it opens the link on long-press)", !viewSrc.contains("LinkMovementMethod.getInstance("));
+    T.check("MarkdownView defers to MarkdownClicks for long-press vs tap", viewSrc.contains("MarkdownClicks.openLinkOnUp"));
+    String teamSrc = new String(Files.readAllBytes(Paths.get("app/src/main/java/com/victorious/bots/TeamScreen.java")), StandardCharsets.UTF_8);
+    T.check("team chats render Markdown on finished bot replies", teamSrc.contains("Markdown.renderable") && teamSrc.contains("markdown.render"));
+    String mainSrc = new String(Files.readAllBytes(Paths.get("app/src/main/java/com/victorious/bots/MainActivity.java")), StandardCharsets.UTF_8);
+    T.check("direct chats use the shared renderable rule", mainSrc.contains("Markdown.renderable"));
 
     T.done();
   }
