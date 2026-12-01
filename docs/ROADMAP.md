@@ -25,27 +25,22 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 
 ---
 
-## 1. Better chat: streaming, markdown, copy, retry — BUILT in the chat-polish PR (not released)
+## 1. Better chat: streaming, markdown, copy, retry — BUILT (not released, never run on a device)
 
-Status: implemented in the "Chat polish" pull request; see `README.md` (Chat row) and `VERIFICATION.md`. The text below is the original plan and the starting-point findings.
+**Built [Certain]** in PR #9, with follow-ups in the chat-polish-2 PR (`Markdown`, `MarkdownView`, `MarkdownClicks`, `ChatHistory`, `TeamScreen`, `MainActivity`):
 
-**Already in the app [Certain]:**
+* Streaming was already in the app (`Provider.readSse`, pending message updates, per-profile `streaming` switch, **Stop** that stops waiting locally).
+* Finished bot replies render a small Markdown subset (paragraphs, bold/italic including mixed closers such as `**bold *it***`, inline code, fenced code, lists, headings, `http`/`https` links). No HTML, no images from the model, no auto-opened links: a tap shows the exact address first.
+* The same rendering applies in **team chats**. The owner's messages, notices, failures and in-flight (streaming) text stay plain.
+* Per-bubble **Copy**, per-code-block **Copy code**, and a long-press menu. A long-press on a link opens the message menu and does not open the address (`MarkdownClicks`). Team-chat long-press offers Copy text and Share to… only (no single bot for memory, jobs or folders).
+* **Retry / Regenerate** and **Edit & resend** in a direct chat, through `Gateway` as a normal `CHAT` request, with the same confirmations. Replaced rows stay on the phone with status `replaced`. Not offered in team rounds (those use a different send path).
+* After a PC failure under "PC first", **Retry with cloud** (`retryOnFallback`) is unchanged.
 
-* Streaming is built. `Provider.readSse` parses server-sent events, `BotApp` writes the partial reply into the pending message as it arrives, the profile has a `streaming` switch (default on), and first-token time is measured. A **Stop** button exists (it stops *waiting locally*; the provider may still finish).
-* Copy exists but is buried: long-press a message → "Use this message" → **Copy text** (`MainActivity.copy`).
-* A retry exists only for one case: after a PC failure under "PC first", you can resend that one request to a cloud fallback after confirming (`retryOnFallback`).
+**Not built:** markdown on the owner's messages, notices, failures or streaming text (plain on purpose); Retry/Edit in team chats; a screen-reader pass; device verification.
 
-**Not built [Certain]:** markdown rendering (replies are plain `TextView` text), a visible copy button per bubble or per code block, a general "regenerate" or "retry same profile", and edit-and-resend.
-
-**Plan:**
-
-1. A small markdown subset (paragraphs, bold/italic, inline code, fenced code, lists, headings) rendered with Android spans. No HTML, no images from the model, no auto-opened links. **[Likely]** a pure-Java parser keeps it JVM-testable like the rest.
-2. Per-bubble **Copy**, and per-code-block **Copy**.
-3. **Retry / Regenerate** on a failed or unsatisfying reply. It must go through `Gateway` as a normal `CHAT` request, show the same "To / Model / Policy" confirmation, and never silently switch destination.
-4. Edit-and-resend the last user message.
-
-**Acceptance:** parser tests (escaping, unclosed fences, 100k-character input, hostile markup); `GatewayTest` unchanged and green; instrumentation: retry on a failed reply creates exactly one new request and keeps the old one visible.
+**Acceptance:** parser tests (escaping, unclosed fences, mixed closers, hostile markup, bounded work); `Markdown.renderable` and long-press-vs-tap rules; `GatewayTest` green; source scan that team chats and direct chats share the renderable rule and that `MarkdownView` does not use stock `LinkMovementMethod.getInstance`.
 **Needs Don?** No.
+**Never run on a device [Certain]** for the follow-up work (PR #9 had an emulator pass against a stub server; this follow-up was not run on an emulator or a phone).
 
 ## 2. Voice — PLANNED
 
@@ -294,7 +289,7 @@ Each is its own PR. Items marked **[Don]** need his decision before work starts.
 
 | # | PR | Acceptance test | Don? |
 |---|---|---|---|
-| 1 | Chat polish: markdown subset, per-bubble copy, retry/regenerate, edit-and-resend | Parser tests; `GatewayTest` green; retry creates exactly one request | No |
+| 1 | Chat polish (PR #9) and follow-ups (team Markdown, mixed closers, link long-press) — **built (not released)** | Parser tests; `GatewayTest` green; retry creates exactly one request | No |
 | 2 | Per-chat provider switch and inheritance wording (item 8a) | Policy tests unchanged; switch never edits the bot | No |
 | 3 | Pack format, validator, local Clone/Edit/Build-on, schema v3 and backup v3 | Validator tests; v2→v3 migration with data kept; no pack field can change policy | **[Don]** schema |
 | 4 | Create `Victorious93/victorbots-packs`, CI validator, 3 starter packs | CI rejects a bad pack; packs contain no executable content | **[Don]** repo, licence, packs |

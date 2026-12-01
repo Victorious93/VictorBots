@@ -515,7 +515,7 @@ public final class MainActivity extends Activity implements Host {
     LinearLayout bubble = ui.card(messages);
     bubble.setBackground((user ? ui.bg(Ui.USER_BUBBLE, 18, Ui.ACCENT2) : ui.bg(Ui.CARD, 18)));
     bubble.addView(ui.text(user ? "YOU" : status.equals("error") ? "NOTICE" : status.equals("pending") ? "WAITING" : bot.optString("name").toUpperCase(Locale.ROOT), 10, status.equals("error") ? Ui.WARN : Ui.ACCENT));
-    boolean rendered = status.equals("done") && !user && m.optString("kind", "text").equals("text");
+    boolean rendered = Markdown.renderable(m.optString("role"), status, m.optString("kind", "text"));
     if (rendered) {
       markdown.render(bubble, raw, new MarkdownView.Actions() {
         @Override
@@ -536,6 +536,10 @@ public final class MainActivity extends Activity implements Host {
     } else {
       TextView content = ui.text(raw, 16, Ui.FG);
       content.setTextIsSelectable(true);
+      content.setOnLongClickListener(v -> {
+        messageMenu(m);
+        return true;
+      });
       bubble.addView(content);
     }
     for (JSONObject a : app.db.rows("SELECT name,kind,size,truncated FROM attachments WHERE message=?", id))
@@ -610,7 +614,7 @@ public final class MainActivity extends Activity implements Host {
     return true;
   }
 
-  private void confirmOpenLink(String url, boolean mismatch) {
+  void confirmOpenLink(String url, boolean mismatch) {
     String safe = Markdown.safeUrl(url);
     if (safe == null) {
       ui.info("Link not opened", "This address is not a plain http or https link.");
@@ -938,7 +942,7 @@ public final class MainActivity extends Activity implements Host {
     copyText(s, "Text");
   }
 
-  private void copyText(String s, String what) {
+  void copyText(String s, String what) {
     ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("VictorBots", s));
     ui.toast(what + " copied to clipboard");
   }
@@ -1039,7 +1043,7 @@ public final class MainActivity extends Activity implements Host {
     share("VictorBots conversation", chatMarkdown());
   }
 
-  private void share(String subject, String text) {
+  void share(String subject, String text) {
     try {
       startActivity(BotFolderAccess.shareText(subject, text));
     } catch (android.content.ActivityNotFoundException e) {

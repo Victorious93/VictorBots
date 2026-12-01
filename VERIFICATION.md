@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Chat polish follow-ups (team Markdown, mixed closers, link long-press) — 2026-11-30
+
+Change on top of `main` 65e1522: `Markdown` (mixed emphasis closers such as `**bold *it***`, shared `renderable` rule), `MarkdownClicks` (long-press must not open a link), `MarkdownView.LinkTouch`, team-chat rendering and Copy in `TeamScreen`. No schema change. No new permission.
+
+* `bash scripts/test-jvm.sh`: all 26 suites pass (1,963 checks, after rebase onto the Quick Settings tile), including `MarkdownTest` additions (mixed closers, `Markdown.renderable`, long-press vs tap, source guards that team chats and direct chats share the rule and that `MarkdownView` does not call `LinkMovementMethod.getInstance`). `GatewayTest` and `ThemeTest` green. `bash scripts/build-sdk.sh` builds and is signed; signer SHA-256 unchanged (`23cefc35…f5b82`).
+* **Not run:** emulator or physical device; screen readers; a real provider or DroidCommand or team-round reply. Copy confirmed only by the existing clipboard path, not by reading a device clipboard. **Never run on a device [Certain].**
+
 ## Quick Settings tile for quick-ask (no schema change) — 2026-11-30
 
 * Ran: `bash scripts/test-jvm.sh` (26 suites, 1,940 checks, 0 failed), including extended `QuickAskTest` (108 checks: previous widget/shortcut/quick-ask coverage plus tile source scan — no Gateway/Provider/network/DB/send/text extras, same `QUICK_ASK` action, `startActivityAndCollapse` with the API 34+ immutable PendingIntent overload, unlock-then-open when locked; manifest: permissions unchanged, `BIND_QUICK_SETTINGS_TILE` is the service permission not a `uses-permission`, exactly two exported components, QS_TILE filter; monochrome `@color/vb_accent` vector icon). `ThemeTest` still green (151). `bash scripts/build-sdk.sh` builds and signs the APK locally with the new tile service; `aapt2 dump permissions` shows only INTERNET and RECEIVE_BOOT_COMPLETED (no added `uses-permission`).

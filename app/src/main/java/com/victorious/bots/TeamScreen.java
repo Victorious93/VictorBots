@@ -12,6 +12,7 @@ final class TeamScreen {
   private final Host h;
   private final Ui ui;
   private final BotApp app;
+  private final MarkdownView markdown;
   private EditText composer;
   private String draft = "";
 
@@ -19,6 +20,7 @@ final class TeamScreen {
     this.h = h;
     this.ui = h.ui();
     this.app = h.app();
+    this.markdown = new MarkdownView(ui);
   }
 
   void list(LinearLayout body) {
@@ -117,23 +119,53 @@ final class TeamScreen {
     for (JSONObject m : app.db.rows("SELECT * FROM messages WHERE chat=? ORDER BY id", chatId)) {
       boolean user = m.optString("role").equals("user");
       boolean notice = m.optString("kind").equals("notice");
+      String status = m.optString("status");
+      String raw = m.optString("body");
       LinearLayout b = ui.card(messages);
       b.setBackground((user ? ui.bg(Ui.USER_BUBBLE, 18, Ui.ACCENT2) : ui.bg(Ui.CARD, 18)));
       long author = m.optLong("author");
       String label = user ? "YOU" : notice ? "NOTICE" : (names.containsKey(author) ? names.get(author).toUpperCase(Locale.ROOT) : "BOT");
-      if (m.optString("status").equals("pending")) label += " · WORKING";
+      if (status.equals("pending")) label += " · WORKING";
       b.addView(ui.text(label, 10, notice ? Ui.WARN : Ui.ACCENT));
-      TextView body = ui.text(m.optString("body"), 15, notice ? Ui.MUTED : Ui.FG);
-      body.setTextIsSelectable(true);
-      b.addView(body);
+      if (Markdown.renderable(m.optString("role"), status, m.optString("kind"))) {
+        markdown.render(b, raw, new MarkdownView.Actions() {
+          @Override
+          public void copy(String text, String what) {
+            ((MainActivity) h.act()).copyText(text, what);
+          }
+
+          @Override
+          public void openLink(String url, boolean mismatch) {
+            ((MainActivity) h.act()).confirmOpenLink(url, mismatch);
+          }
+
+          @Override
+          public void longPress() {
+            teamMessageMenu(m);
+          }
+        });
+      } else {
+        TextView body = ui.text(raw, 15, notice ? Ui.MUTED : Ui.FG);
+        body.setTextIsSelectable(true);
+        body.setOnLongClickListener(v -> {
+          teamMessageMenu(m);
+          return true;
+        });
+        b.addView(body);
+      }
       try {
         JSONObject meta = new JSONObject(m.optString("meta", "{}"));
         if (meta.has("tokens")) b.addView(ui.text("tokens " + meta.optLong("tokens") + (meta.optBoolean("tokens_estimated") ? " (estimate)" : " (reported)") + " · " + meta.optString("model_requested") + (meta.optLong("latency_ms") > 0 ? " · " + meta.optLong("latency_ms") + " ms" : ""), 10, Ui.MUTED));
       } catch (JSONException ignored) {
       }
-      if (!user && !notice && m.optString("status").equals("done"))
-        for (JobProposals.Proposal p : JobProposals.parse(m.optString("body")))
+      if (!user && !notice && status.equals("done"))
+        for (JobProposals.Proposal p : JobProposals.parse(raw))
           b.addView(ui.button("Review proposed job: " + Ui.clip(p.title, 40), () -> ((MainActivity) h.act()).reviewProposal(p, 0, chatId, m.optLong("id")), false));
+      if (!status.equals("pending")) {
+        LinearLayout row = ui.row();
+        row.addView(ui.chip("Copy", "Copy this message", () -> ((MainActivity) h.act()).copyText(raw, "Message")));
+        b.addView(row);
+      }
     }
     ScrollView sv = ui.scroll(messages);
     page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -168,7 +200,18 @@ final class TeamScreen {
     if (composer != null) draft = composer.getText().toString();
   }
 
+  /** Copy or share only: team rounds have no single bot, so memory, jobs and bot folders stay off this menu. */
+  private void teamMessageMenu(JSONObject m) {
+    String text = m.optString("body");
+    MainActivity act = (MainActivity) h.act();
+    ui.choose("Use this message", new String[] {"Copy text", "Share to…"}, w -> {
+      if (w == 0) act.copyText(text, "Message");
+      else act.share("VictorBots message", text);
+    });
+  }
+
   private void menu(JSONObject chat, Teams.Config cfg, List<Mentions.Member> members) {
+
     long id = chat.optLong("id");
     ui.choose("Team chat", new String[] {"Reply mode and limits…", "Mute / unmute a member…", "Add a member…", "Remove a member…", "Delete this chat"}, w -> {
       switch (w) {
