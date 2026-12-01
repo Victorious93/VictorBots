@@ -55,7 +55,8 @@ public final class RoutineService extends JobService {
     final BotApp app = (BotApp) getApplicationContext();
     worker = new Thread(() -> {
       try {
-        Routines.tick(app.db, System.currentTimeMillis(), r -> runOne(app, r));
+        Routines.Tick tick = Routines.tick(app.db, System.currentTimeMillis(), r -> runOne(app, r));
+        for (Routines.Finished f : tick.finished) RoutineAlerts.post(app, f, app.kv);
       } finally {
         jobFinished(params, false);
         app.notifyChanged();

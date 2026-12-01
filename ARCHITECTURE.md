@@ -5,7 +5,7 @@
 ```
 MainActivity + screens (Ui, ProvidersScreen, TeamScreen, JobsScreen, MoreScreens)   Android views, no framework
         │ Host
-BotApp (application scope: executors, recovery, job poller)        RoutineService (JobScheduler, phone routines)
+BotApp (application scope: executors, recovery, job poller)        RoutineService (JobScheduler, phone routines) + RoutineAlerts
         │
 ┌───────┴─────────────── pure Java, no android.* (unit-tested on JVM with real SQLite / real TLS) ───────────────┐
 │ Gateway ──► Policy        every inference request, every purpose, one choke point; usage ledger                 │
@@ -13,9 +13,9 @@ BotApp (application scope: executors, recovery, job poller)        RoutineServic
 │ PromptBuilder ─► Rules.plan (token budget) · Memory (FTS4) · Untrusted · MemoryAssistant                        │
 │ TeamEngine ─► Teams · Mentions · Router                                                                         │
 │ Jobs (state machine) · JobMonitor · RunnerClient · DcaExecCodec · JobProposals                                  │
-│ Routines · Skills · Attachments · Backup · Migrations · Db (interface)                                          │
+│ Routines · RoutineTemplates · RoutineNotice · Skills · Attachments · Backup · Migrations · Db (interface)      │
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-Android adapters: Store (SQLiteOpenHelper) + AndroidDb · SecretStore (Keystore) · PrefsKV · DcaBridge · LegacyMigration
+Android adapters: Store (SQLiteOpenHelper) + AndroidDb · SecretStore (Keystore) · PrefsKV · DcaBridge · LegacyMigration · RoutineAlerts (opt-in POST_NOTIFICATIONS)
 ```
 
 `Db` abstracts SQL so the same schema, migrations and stores run on Android SQLite (instrumentation) and on JDBC SQLite (JVM tests).
@@ -49,6 +49,8 @@ Android adapters: Store (SQLiteOpenHelper) + AndroidDb · SecretStore (Keystore)
 * `CommsClient` (pure Java, JVM-tested) + `MessengerComms` (Android, compiled but never run): the outgoing call to droidcommand-AI's `COMPANION_COMMS` service. **VictorBots exposes nothing**: no manifest change, no exported component. Trust order in `MessengerComms`: the installed droidcommand-AI must carry the single signing certificate the owner pinned (`DcaBridge.verify`) *before* binding; the bind is restricted to that package; a reply counts only if Android stamped it with that package's uid (`Message.sendingUid`). Rules in `CommsClient`: one send per call, never a retry; a fresh nonce for every send; a reply for another request id is discarded; **`not_sent`** (nothing left the app: pin mismatch, not installed, refused bind; a job goes back to a draft) is kept apart from **`no_reply`** (handed over, nothing came back: it may have run, so the job is *Outcome unknown* and is never re-sent). A pre-send failure of any kind is `not_sent`; only a failure after hand-over is `no_reply`. The only caller today is More → DroidCommand → *Check messaging connection* (discovery; sends nothing to anyone). No bot or job flow uses it yet.
 * Tables: `style_profiles`, `style_versions`, `style_prefs`, `style_examples`, `comm_bots`, `comm_assign`, `comm_activity`, `comm_state`.
 * Model text still goes only through `Gateway` for VictorBots' own chat. Reply drafting for communications happens in droidcommand-AI (its `ReplyModel` must be `PolicyInference.ask`); VictorBots makes no model request for it.
+
+* **Routine templates and completion notices** (`RoutineTemplates`, `RoutineNotice`, `RoutineAlerts`; no schema change). Templates are data on top of `Routines.create` (always created off). Completion notices are opt-in via preferences, requested on Android 13+ only at opt-in, and never include the model reply; a notice names the outcome and whether the run was on the phone or the PC. Phone notices are posted from `RoutineService` after `Routines.tick`. PC notices are posted when history is fetched from the runner (no extra poller).
 
 ## Known limits (deliberate)
 Chat history is private app data, not separately encrypted. No background service: job polling and team rounds run while the process is alive; the PC keeps working without the phone. No webhooks. Tool calls are limited to the read-only connector loop below (`ToolLoop`); no write/exec tool is model-callable, those stay Jobs. Unattended work through DroidCommand (`COMPANION_COMMS`, droidcommand-AI) now has an outgoing client and a connection check, but no bot or job flow calls it yet, and VictorBots itself still cannot run a bot-originated job without the owner. Token counts are estimates unless the server reports usage.
