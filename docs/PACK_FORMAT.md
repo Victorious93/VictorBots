@@ -254,7 +254,7 @@ This uninstall policy is a proposal (see open questions).
 * optional routine templates and style profiles are allowed, always inert until the owner applies or enables them
 * integrity is exact-byte SHA-256 plus a pinned commit, not a canonical-JSON self-hash
 
-The formal schema is `docs/pack.schema.json`. An example that must stay valid against it is `docs/examples/pack-example/`.
+The formal schemas are `docs/pack.schema.json` (manifest) and `docs/index.schema.json` (repository index). An example that must stay valid against the pack schema is `docs/examples/pack-example/`.
 
 ## 16. Open questions for Don
 
