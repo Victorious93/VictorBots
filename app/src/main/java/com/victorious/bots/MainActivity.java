@@ -408,6 +408,7 @@ public final class MainActivity extends Activity implements Host {
       String re = reasoning.getText().toString().trim();
       if (!re.matches("[a-z]{0,12}")) throw new IllegalArgumentException("Reasoning effort is a short lowercase word such as low, medium or high.");
       app.db.update("UPDATE bots SET profile=?,model=?,policy=?,project=?,reasoning=? WHERE id=?", pi == 0 ? null : (Object) all.get(pi - 1).id, model.getText().toString().trim(), pol[policy.getSelectedItemPosition()], project.getText().toString().trim(), re, saved);
+      PackInstall.markModified(app.db, saved);
       render();
       return true;
     }, null);
@@ -1189,5 +1190,6 @@ public final class MainActivity extends Activity implements Host {
     }
     bitmap.recycle();
     app.db.update("UPDATE bots SET image=? WHERE id=?", name, id);
+    PackInstall.markModified(app.db, id);
   }
 }

@@ -76,6 +76,7 @@ public final class Store extends SQLiteOpenHelper {
     Db db = db();
     if (id == 0) return db.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES(?,?,?,?,?)", n.trim(), d.trim(), i.trim(), a.isEmpty() ? "✦" : a, Ids.uid());
     db.update("UPDATE bots SET name=?,description=?,instructions=?,avatar=? WHERE id=?", n.trim(), d.trim(), i.trim(), a.isEmpty() ? "✦" : a, id);
+    PackInstall.markModified(db, id);
     return id;
   }
 

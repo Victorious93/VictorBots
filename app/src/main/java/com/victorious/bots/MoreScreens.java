@@ -9,7 +9,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The "More" tab: providers, memory, skills, routines, connectors, tasks, backup, DroidCommand link. */
+/** The "More" tab: providers, memory, skills, routines, packs, connectors, tasks, backup, DroidCommand link. */
 final class MoreScreens {
   interface Attach {
     void accept(String name, String text);
@@ -19,6 +19,7 @@ final class MoreScreens {
   private final Ui ui;
   private final BotApp app;
   private final ProvidersScreen providers;
+  private final PackScreens packs;
   private String memTab = "active", memSearch = "";
   private long pcRunsFor;
   private java.util.List<org.json.JSONObject> pcRuns;
@@ -28,6 +29,7 @@ final class MoreScreens {
     this.ui = h.ui();
     this.app = h.app();
     this.providers = new ProvidersScreen(h);
+    this.packs = new PackScreens(h);
   }
 
   void render(LinearLayout body, String sub, long id) {
@@ -46,6 +48,7 @@ final class MoreScreens {
       case "backup": back(body); backup(body); return;
       case "dca": back(body); dcaLink(body); return;
       case "folders": back(body); folders(body); return;
+      case "packs": back(body); packs.render(body); return;
       default: menu(body);
     }
   }
@@ -67,6 +70,7 @@ final class MoreScreens {
         {"tasks", "Task drafts", "Notes to yourself. Status here is manual."},
         {"backup", "Backup & restore", "Versioned export; restore with preview and conflict handling."},
         {"folders", "Bot folders", "One folder you choose; each bot saves files and chat exports only in its own subfolder."},
+        {"packs", "Bot packs", "Install bots from the official store or a public GitHub repository, after you review the source and instructions."},
         {"dca", "DroidCommand link", "Pairing, pinned certificate, text chat vs execution."},
     };
     for (String[] it : items) {

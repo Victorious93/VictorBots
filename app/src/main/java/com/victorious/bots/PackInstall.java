@@ -165,7 +165,7 @@ public final class PackInstall {
     return pack;
   }
 
-  static void markModified(Db db, long botId) {
+  public static void markModified(Db db, long botId) {
     JSONObject b = db.one("SELECT pack_install FROM bots WHERE id=?", botId);
     if (b != null && b.optLong("pack_install") != 0)
       db.update("UPDATE bots SET pack_modified=1 WHERE id=?", botId);
