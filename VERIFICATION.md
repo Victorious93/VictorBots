@@ -1,5 +1,10 @@
 # Victorious Framework — VictorBots verification
 
+## Quick Settings tile for quick-ask (no schema change) — 2026-11-30
+
+* Ran: `bash scripts/test-jvm.sh` (all suites), including extended `QuickAskTest` (tile source scan: no Gateway/Provider/network/DB/send/text extras, same `QUICK_ASK` action, `startActivityAndCollapse` with the API 34+ immutable PendingIntent overload, unlock-then-open when locked; manifest: permissions unchanged, `BIND_QUICK_SETTINGS_TILE` is the service permission not a `uses-permission`, exactly two exported components, QS_TILE filter; monochrome `@color/vb_accent` vector icon). `ThemeTest` still green. `bash scripts/build-sdk.sh` builds and signs the APK locally with the new tile service (no added `uses-permission`).
+* Not run: a device or emulator, instrumentation tests, Gradle `assembleDebug` locally (CI runs it). Adding the tile, tapping it, collapsing the shade, the locked-device unlock path, the keyboard focus and how the tile looks in Quick Settings were **never exercised**.
+
 ## Reviewed shared media selection — 2026-11-30
 
 * From a shared conversation's folder browser, the owner may select eligible image/audio metadata and prepare an MMS review draft with an optional caption. DroidCommand verifies actual file bytes, permission and destination; VictorSMS requires its separate owner review. No direct file access or background bot sending is added.

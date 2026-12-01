@@ -16,5 +16,11 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/ask_widget_info" />
         </receiver>
         <service android:name=".RoutineService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Exported with BIND_QUICK_SETTINGS_TILE: Android requires this so the system can bind the tile. Not a uses-permission. -->
+        <service android:name=".QuickAskTile" android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:icon="@drawable/ic_qs_ask" android:label="@string/tile_ask_label">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

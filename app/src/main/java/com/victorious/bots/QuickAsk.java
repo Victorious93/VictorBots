@@ -3,7 +3,7 @@ package com.victorious.bots;
 import java.util.List;
 
 /**
- * Pure rules for the home-screen widget, the launcher shortcut and quick-ask (roadmap item 5).
+ * Pure rules for the home-screen widget, the launcher shortcut, the Quick Settings tile and quick-ask (roadmap item 5).
  *
  * <p>Quick-ask is navigation only: it opens the normal chat screen for a bot with the composer focused. It never carries
  * text, never sends anything and never skips the Gateway, the policy or the confirmation dialogs; sending is the
