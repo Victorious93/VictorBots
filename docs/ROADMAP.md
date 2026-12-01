@@ -88,19 +88,18 @@ Status: implemented in the "Chat polish" pull request; see `README.md` (Chat row
 **Acceptance:** a job never reaches COMPLETED without an `executed` receipt (`DcaExecTest` extended); expiry while waiting records *cancelled* and nothing runs; the pin check failing blocks the send.
 **Needs Don?** Yes, for which capabilities DroidCommand should expose first (see PR order).
 
-## 5. Home widget plus quick-ask — BUILT in the widget PR (not released, never run on a device)
+## 5. Home widget plus quick-ask — BUILT (not released, never run on a device)
 
-**Built [Certain]** (`AskWidget`, `QuickAsk`, `MainActivity.handleQuickAsk`, `res/layout/widget_ask.xml`, `res/xml/ask_widget_info.xml`, `res/xml/shortcuts.xml`; 77 checks in `QuickAskTest`):
+**Built [Certain]** (`AskWidget`, `QuickAsk`, `QuickAskTile`, `MainActivity.handleQuickAsk`, `res/layout/widget_ask.xml`, `res/xml/ask_widget_info.xml`, `res/xml/shortcuts.xml`, `res/drawable/ic_qs_ask.xml`; 108 checks in `QuickAskTest`):
 
 * A **home-screen widget** (`AppWidgetProvider`, home screen only, no timer updates) shows the pinned bot's **name**, a name tap that opens the bot chooser, and an **Ask…** button. It renders **no message content** and holds no database access: it reads only the pinned bot's name from app preferences.
-* **Ask…** (and the launcher **long-press shortcut "Ask a bot"**) opens VictorBots on that bot's chat with the composer focused. If the bot's newest conversation is empty it is reused, otherwise a new conversation starts. Sending is the normal **Send** button: `Gateway` (policy first), the "To / Model / Policy" confirmation and the cloud confirm dialog all apply unchanged; there is no second send path.
+* **Ask…**, the launcher **long-press shortcut "Ask a bot"**, and the **Quick Settings tile "Ask a bot"** open VictorBots on that bot's chat with the composer focused. If the bot's newest conversation is empty it is reused, otherwise a new conversation starts. Sending is the normal **Send** button: `Gateway` (policy first), the "To / Model / Policy" confirmation and the cloud confirm dialog all apply unchanged; there is no second send path.
 * The intent carries **no text and no bot id**; the target comes from local preferences, and the pinned bot is used only while it still exists under the same name (otherwise the chooser opens; one bot needs no chooser).
-* No new permission, no new exported component (the widget receiver is not exported), no database change, no third-party library.
+* The **Quick Settings tile** (`QuickAskTile` / `TileService`) launches the same `QUICK_ASK` intent via `startActivityAndCollapse` (API 34+ uses an immutable `PendingIntent`). It is exported with `BIND_QUICK_SETTINGS_TILE` because Android requires that so the system can bind the tile; that permission is not added as a `uses-permission`. If the device is locked the tile asks the user to unlock first. The icon is a monochrome neon-accent vector.
+* No new `uses-permission`, no database change, no third-party library. The only exported components are `MainActivity` and `QuickAskTile` (the widget receiver is not exported).
 
-**Not built:** the optional **Quick Settings tile** (**[Certain]** left out on purpose: another entry point with no extra value over the widget and shortcut; can be added later with the same `QuickAsk` rules).
-
-**Acceptance:** tapping the widget never causes a network request by itself (source-scanned: `AskWidget` has no `Gateway`, `Provider.`, `java.net`, runner or DroidCommand reference); quick-ask under PC-only with no allowed destination shows the refusal (`QuickAskTest` and the existing `ChatProviderTest`); the widget renders no chat text.
-**Never run on a device [Certain]:** pinning the widget, tapping it, the launcher shortcut, the keyboard appearing and the widget's look on a real launcher are unverified.
+**Acceptance:** tapping the widget or the tile never causes a network request by itself (source-scanned: `AskWidget` and `QuickAskTile` have no `Gateway`, `Provider.`, `java.net`, runner or DroidCommand reference); quick-ask under PC-only with no allowed destination shows the refusal (`QuickAskTest` and the existing `ChatProviderTest`); the widget renders no chat text; the tile is exported only with `BIND_QUICK_SETTINGS_TILE`.
+**Never run on a device [Certain]:** pinning the widget, tapping it, the launcher shortcut, adding or tapping the Quick Settings tile, the keyboard appearing and the widget's or tile's look on a real launcher or shade are unverified.
 **Needs Don?** No.
 
 ## 6. Bot pack store (Don's own packs) — PLANNED
@@ -303,7 +302,7 @@ Each is its own PR. Items marked **[Don]** need his decision before work starts.
 | 6 | (droidcommand-AI) COMPANION_ASSIST `models` task and optional `model` / `model_used` | That repo's JVM tests incl. old-client compatibility; excluded apps still refused | **[Don]** contract |
 | 7 | VictorBots DroidCommand model picker with default fallback | Old DroidCommand → picker hidden; `model_used` shown | No (after 6) |
 | 8 | Per-bot SAF folders, folder-safe names, "Share to…" — **built (not released)** | Name-escape tests; revoked grant detected; backup excludes URIs | No |
-| 9 | Widget and quick-ask (tile not built) — **built (not released)** | Widget never sends; quick-ask obeys policy and confirmation | No |
+| 9 | Widget, quick-ask and Quick Settings tile — **built (not released)** | Widget/tile never send; quick-ask obeys policy and confirmation | No |
 | 10 | Voice: system dictation and read-aloud, off by default | No speech API touched while off | Minor [Don] |
 | 11 | Routine templates and completion notifications | `RoutineAttachTest` green; templates start switched off | No |
 | 12 | Tier display and `ActionGate` with no privileged execution; (droidcommand-AI) `discover` reports tiers | Source-scan test; absent tiers → "unavailable", nothing sent | **[Don]** question 1 |

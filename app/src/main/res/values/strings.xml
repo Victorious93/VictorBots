@@ -2,4 +2,6 @@
     <string name="widget_description">Pick a bot and open a chat with it. Shows no messages, and nothing is sent from the widget.</string>
     <string name="shortcut_ask_short">Ask a bot</string>
     <string name="shortcut_ask_long">Ask a bot (opens a chat)</string>
+    <string name="tile_ask_label">Ask a bot</string>
+    <string name="tile_ask_description">Opens a chat. Nothing is sent from here.</string>
 </resources>
