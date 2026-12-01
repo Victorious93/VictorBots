@@ -90,7 +90,7 @@ Status: implemented in the "Chat polish" pull request; see `README.md` (Chat row
 
 ## 5. Home widget plus quick-ask — BUILT (not released, never run on a device)
 
-**Built [Certain]** (`AskWidget`, `QuickAsk`, `QuickAskTile`, `MainActivity.handleQuickAsk`, `res/layout/widget_ask.xml`, `res/xml/ask_widget_info.xml`, `res/xml/shortcuts.xml`, `res/drawable/ic_qs_ask.xml`; checks in `QuickAskTest`):
+**Built [Certain]** (`AskWidget`, `QuickAsk`, `QuickAskTile`, `MainActivity.handleQuickAsk`, `res/layout/widget_ask.xml`, `res/xml/ask_widget_info.xml`, `res/xml/shortcuts.xml`, `res/drawable/ic_qs_ask.xml`; 108 checks in `QuickAskTest`):
 
 * A **home-screen widget** (`AppWidgetProvider`, home screen only, no timer updates) shows the pinned bot's **name**, a name tap that opens the bot chooser, and an **Ask…** button. It renders **no message content** and holds no database access: it reads only the pinned bot's name from app preferences.
 * **Ask…**, the launcher **long-press shortcut "Ask a bot"**, and the **Quick Settings tile "Ask a bot"** open VictorBots on that bot's chat with the composer focused. If the bot's newest conversation is empty it is reused, otherwise a new conversation starts. Sending is the normal **Send** button: `Gateway` (policy first), the "To / Model / Policy" confirmation and the cloud confirm dialog all apply unchanged; there is no second send path.
