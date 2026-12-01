@@ -1,0 +1,166 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://victorious93.github.io/VictorBots/pack.schema.json",
+  "title": "VictorBots bot pack manifest (schemaVersion 1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "description",
+    "version",
+    "author",
+    "license",
+    "minAppVersion",
+    "bots"
+  ],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "$ref": "#/definitions/slug" },
+    "name": { "$ref": "#/definitions/name80" },
+    "description": { "$ref": "#/definitions/text240" },
+    "version": { "$ref": "#/definitions/semver" },
+    "author": { "$ref": "#/definitions/name80" },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-Z0-9][A-Za-Z0-9 .+()/-]{0,63}$",
+      "description": "SPDX license identifier. First-party packs use MIT."
+    },
+    "minAppVersion": { "$ref": "#/definitions/semver" },
+    "bots": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": { "$ref": "#/definitions/bot" }
+    },
+    "routineTemplates": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/definitions/routineTemplate" }
+    },
+    "styleProfiles": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "$ref": "#/definitions/styleProfile" }
+    },
+    "parent": { "$ref": "#/definitions/parent" }
+  },
+  "definitions": {
+    "slug": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "name80": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "text240": { "type": "string", "minLength": 1, "maxLength": 240 },
+    "text300": { "type": "string", "minLength": 0, "maxLength": 300 },
+    "nonEmpty": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000]*$"
+    },
+    "bot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "instructions"],
+      "properties": {
+        "id": { "$ref": "#/definitions/slug" },
+        "name": { "$ref": "#/definitions/name80" },
+        "description": { "type": "string", "maxLength": 240 },
+        "instructions": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "symbol": { "type": "string", "maxLength": 16 },
+        "roleHint": { "type": "string", "maxLength": 300 },
+        "avatar": { "$ref": "#/definitions/avatar" }
+      }
+    },
+    "avatar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "sha256"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*\\.png$"
+        },
+        "sha256": { "$ref": "#/definitions/sha256" }
+      }
+    },
+    "routineTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "blurb", "target", "instruction", "schedule"],
+      "properties": {
+        "id": { "$ref": "#/definitions/slug" },
+        "title": { "$ref": "#/definitions/name80" },
+        "blurb": { "$ref": "#/definitions/text240" },
+        "target": { "type": "string", "enum": ["PHONE", "PC"] },
+        "instruction": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "schedule": { "$ref": "#/definitions/schedule" }
+      }
+    },
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "time"],
+      "properties": {
+        "type": { "type": "string", "enum": ["daily", "weekly"] },
+        "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "days": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 0, "maximum": 6 }
+        }
+      },
+      "if": { "properties": { "type": { "const": "weekly" } }, "required": ["type"] },
+      "then": { "required": ["days"] }
+    },
+    "styleProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "scope"],
+      "properties": {
+        "name": { "$ref": "#/definitions/name80" },
+        "scope": { "type": "string", "enum": ["global"] },
+        "examples": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 2, "maxLength": 300 }
+        }
+      }
+    },
+    "parent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "repository", "commit"],
+      "properties": {
+        "id": { "$ref": "#/definitions/slug" },
+        "version": { "$ref": "#/definitions/semver" },
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-Z0-9_.-]+/[A-Za-Z0-9_.-]+$"
+        },
+        "commit": { "$ref": "#/definitions/commit" }
+      }
+    }
+  }
+}
