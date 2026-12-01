@@ -35,8 +35,29 @@ def sh(cmd, **kw):
     return adb("shell", cmd, **kw)
 
 
+notes = []
+
+
 def dump():
-    """Return a list of (text, desc, (x1,y1,x2,y2)) for every node on screen."""
+    """Nodes on screen, after dismissing ANR dialogs from OTHER packages (emulator noise)."""
+    for _ in range(4):
+        nodes = raw_dump()
+        anr = [n for n in nodes if "isn't responding" in n[0]]
+        if not anr or "VictorBots" in anr[0][0] or PKG in anr[0][0]:
+            return nodes
+        notes.append("dismissed unrelated system dialog: " + anr[0][0])
+        print("note: dismissing unrelated system dialog:", anr[0][0], flush=True)
+        wait = [n for n in nodes if n[0] == "Wait"]
+        if wait:
+            tap(wait[0])
+        else:
+            sh("input keyevent 4", check=False)
+        time.sleep(2)
+    return raw_dump()
+
+
+def raw_dump():
+    """Return a list of (text, desc, (x1,y1,x2,y2), package) for every node on screen."""
     for _ in range(4):
         sh("rm -f /sdcard/vb-ui.xml", check=False)
         out = sh("uiautomator dump /sdcard/vb-ui.xml", check=False, timeout=45)
@@ -108,7 +129,7 @@ def check_screen(name, nodes):
         failures.append("%s: app process is not running (crash?)" % name)
     if any("could not be drawn" in t for t in texts(nodes)):
         failures.append("%s: app showed 'This screen could not be drawn'" % name)
-    if any(("isn't responding" in t or "has stopped" in t or "keeps stopping" in t) for t in texts(nodes)):
+    if any(("isn't responding" in t or "has stopped" in t or "keeps stopping" in t) and "VictorBots" in t for t in texts(nodes)):
         failures.append("%s: system crash/ANR dialog on screen" % name)
     # The uiautomator dump only lists windows on screen: our package must own some of them.
     pkgs = sorted(set(n[3] for n in nodes if n[3]))
@@ -180,6 +201,12 @@ def main():
     sh("settings put global transition_animation_scale 0", check=False)
     sh("settings put global animator_duration_scale 0", check=False)
     sh("input keyevent 82", check=False)  # unlock / wake
+    for _ in range(60):
+        if sh("getprop sys.boot_completed", check=False).strip() == "1":
+            break
+        time.sleep(2)
+    time.sleep(10)  # let first-boot system apps settle
+    dump()  # dismisses any unrelated "isn't responding" dialog
     restart()
 
     i = 1
@@ -248,7 +275,8 @@ def main():
         failures.append("logcat shows a crash/ANR:\n" + excerpt)
     with open(os.path.join(OUT, "summary.txt"), "w") as f:
         f.write("screens captured (%d):\n" % len(captured) + "\n".join(captured) + "\n\n")
-        f.write("failures (%d):\n" % len(failures) + "\n".join(failures) + "\n")
+        f.write("failures (%d):\n" % len(failures) + "\n".join(failures) + "\n\n")
+        f.write("notes (%d):\n" % len(notes) + "\n".join(notes) + "\n")
     print("\n=== %d screenshots; %d failures ===" % (len(captured), len(failures)))
     for fl in failures:
         print("::error::" + fl.splitlines()[0])
