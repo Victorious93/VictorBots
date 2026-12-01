@@ -110,9 +110,10 @@ def check_screen(name, nodes):
         failures.append("%s: app showed 'This screen could not be drawn'" % name)
     if any(("isn't responding" in t or "has stopped" in t or "keeps stopping" in t) for t in texts(nodes)):
         failures.append("%s: system crash/ANR dialog on screen" % name)
-    fg = sh("dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp'", check=False)
-    if PKG not in fg:
-        failures.append("%s: app is not in the foreground (%s)" % (name, fg.strip().replace("\n", " | ")[:200]))
+    # The uiautomator dump only lists windows on screen: our package must own some of them.
+    pkgs = sorted(set(n[3] for n in nodes if n[3]))
+    if PKG not in pkgs:
+        failures.append("%s: app is not in the foreground (on screen: %s)" % (name, ", ".join(pkgs) or "nothing"))
 
 
 def shot(idx, name):
