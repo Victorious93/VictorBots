@@ -17,6 +17,8 @@ public final class BotApp extends Application {
   public Store store;
   public Db db;
   public KV kv;
+  public AuditLog audit;
+  public ActionGate gate;
   public SecretStore secrets;
   public Profiles profiles;
   public Gateway gateway;
@@ -39,6 +41,8 @@ public final class BotApp extends Application {
     db = store.db();
     SharedPreferences prefs = getSharedPreferences("settings", 0);
     kv = new PrefsKV(prefs);
+    audit = new AuditLog(kv, System::currentTimeMillis);
+    gate = new ActionGate(kv, audit, System::currentTimeMillis);
     secrets = new SecretStore(this);
     profiles = new Profiles(db, kv, secrets);
     gateway = new Gateway(db, profiles, secrets, Gateway.LIVE);

@@ -249,6 +249,7 @@ def main():
         ("Skills", "skills", "Reusable instructions"),
         ("Backup & restore", "backup", "Export and restore"),
         ("DroidCommand link", "droidcommand-link", "Same-device link"),
+        ("Capability tiers", "capability-tiers", "What can run, and who runs it"),
     ):
         restart()
         tap_text("More", exact=True)
