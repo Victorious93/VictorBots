@@ -1,0 +1,142 @@
+package com.victorious.bots;
+
+import java.util.*;
+import org.json.JSONObject;
+
+/**
+ * The single choke point for anything VictorBots sends over DroidCommand's COMPANION_EXEC contract.
+ * Nothing else may build an exec request or hand one to the transport ({@code ActionGateTest}
+ * source-scans for that). Every decision is audited.
+ *
+ * <p>Non-privileged capabilities (the allow-list below) are sent exactly as before. Anything else is
+ * treated as privileged or unknown and is NEVER sent by this version: with the tier switch off it is
+ * refused, and with the switch on it is "unavailable". Privileged execution is DroidCommand's job
+ * (its own Allow screen); VictorBots has no Shizuku API, no su and no root code.
+ */
+public final class ActionGate {
+  /** Delivers one request JSON to DroidCommand. Implemented once, in {@code DcaExecSender}. */
+  public interface Sender {
+    void deliver(String requestJson) throws Exception;
+  }
+
+  public enum Verdict {
+    SENT,
+    REFUSED,
+    UNAVAILABLE
+  }
+
+  public static final class Result {
+    public final Verdict verdict;
+    /** The tier the capability needs, or null when VictorBots does not recognise the capability. */
+    public final Policy.Tier tier;
+    public final String reason;
+
+    Result(Verdict v, Policy.Tier t, String r) {
+      verdict = v;
+      tier = t;
+      reason = r;
+    }
+
+    /** True when the request is (or would be) handed to DroidCommand. */
+    public boolean allowed() {
+      return verdict == Verdict.SENT;
+    }
+  }
+
+  /** Capabilities VictorBots knows need no privilege (DroidCommand's own read-only catalogue). */
+  private static final Set<String> NON_PRIVILEGED = new HashSet<>(Collections.singletonList("device.apps.list"));
+
+  private final KV kv;
+  private final AuditLog audit;
+  private final java.util.function.LongSupplier clock;
+
+  public ActionGate(KV kv, AuditLog audit, java.util.function.LongSupplier clock) {
+    this.kv = kv;
+    this.audit = audit;
+    this.clock = clock;
+  }
+
+  /** The tier a capability needs, or null if unknown (unknown is handled as privileged). */
+  public static Policy.Tier tierFor(String capability) {
+    if (capability == null) return null;
+    if (NON_PRIVILEGED.contains(capability)) return Policy.Tier.NON_ROOT;
+    if (capability.startsWith("shizuku.")) return Policy.Tier.SHIZUKU;
+    if (capability.startsWith("root.")) return Policy.Tier.ROOT;
+    return null;
+  }
+
+  /** Decision only: no audit entry, nothing sent. Safe to call to decide what a screen offers. */
+  public Result preview(String capability) {
+    Policy.Tier t = tierFor(capability);
+    if (t == Policy.Tier.NON_ROOT) return new Result(Verdict.SENT, t, "");
+    if (t == null || !Policy.tierSwitchOn(kv, t))
+      return new Result(Verdict.REFUSED, t, t == null
+          ? "VictorBots does not recognise this capability as non-privileged, so it is not sent."
+          : t.label + " actions are switched off in VictorBots. Nothing was sent.");
+    Tiers.Status st = Tiers.load(kv).of(t, clock.getAsLong());
+    if (st != Tiers.Status.AVAILABLE)
+      return new Result(Verdict.UNAVAILABLE, t, t.label + " is " + st.label.toLowerCase(Locale.ROOT) + " according to DroidCommand. Nothing was sent.");
+    return new Result(Verdict.UNAVAILABLE, t, "This version of VictorBots never runs privileged actions; DroidCommand will run them after its own Allow screen in a later version. Nothing was sent.");
+  }
+
+  /** Decides, audits and (only for an allowed, non-privileged capability) sends one execute request. */
+  public Result execute(Sender sender, String requestId, String capability, JSONObject args, String reason) throws Exception {
+    Result r = preview(capability);
+    String tier = r.tier == null ? "unknown" : r.tier.id;
+    String hash = AuditLog.argsHash(args);
+    if (!r.allowed()) {
+      audit.add(capability, hash, tier, r.verdict == Verdict.UNAVAILABLE ? AuditLog.UNAVAILABLE : AuditLog.REFUSED, "not sent", r.reason);
+      return r;
+    }
+    String json;
+    try {
+      json = DcaExecCodec.execute(requestId, capability, args, clock.getAsLong(), reason);
+    } catch (IllegalArgumentException e) {
+      audit.add(capability, hash, tier, AuditLog.REFUSED, "not sent", "Invalid request id.");
+      throw e;
+    }
+    audit.add(capability, hash, tier, AuditLog.SENT, "awaiting receipt", "");
+    deliver(sender, json, capability, hash, tier);
+    return r;
+  }
+
+  /** Asks DroidCommand for the receipt of an earlier request. Read-only. */
+  public void receipt(Sender sender, String requestId, String capability) throws Exception {
+    String json = DcaExecCodec.receipt(requestId);
+    audit.add(capability, "", String.valueOf(tierOrUnknown(capability)), AuditLog.SENT, "receipt requested", "");
+    deliver(sender, json, capability, "", String.valueOf(tierOrUnknown(capability)));
+  }
+
+  /** Asks DroidCommand what it offers and which tiers it reports. Read-only; sends no action. */
+  public void discover(Sender sender, String requestId) throws Exception {
+    String json = DcaExecCodec.discover(requestId);
+    audit.add("discover", "", "non_root", AuditLog.DISCOVER, "requested", "");
+    deliver(sender, json, "discover", "", "non_root");
+  }
+
+  /** Records what DroidCommand answered. Only outcome "executed" is ever shown as success. */
+  public void recordReceipt(String capability, String outcome, String note) {
+    audit.add(capability, "", String.valueOf(tierOrUnknown(capability)), AuditLog.RECEIPT, outcome, note);
+  }
+
+  /** Records the answer to a discover request and stores any tier report. */
+  public void recordDiscover(DcaExecCodec.Reply reply) {
+    Tiers.Report rep = Tiers.fromReply(reply, clock.getAsLong());
+    if (rep != null) Tiers.store(kv, rep);
+    audit.add("discover", "", "non_root", AuditLog.DISCOVER, rep == null ? "no usable reply" : reply.hasTiers ? "tiers reported" : "no tier info", rep == null && reply != null ? reply.error : "");
+  }
+
+  private static String tierOrUnknown(String capability) {
+    Policy.Tier t = tierFor(capability);
+    return t == null ? "unknown" : t.id;
+  }
+
+  private void deliver(Sender sender, String json, String capability, String hash, String tier) throws Exception {
+    try {
+      sender.deliver(json);
+    } catch (Exception e) {
+      audit.add(capability, hash, tier, AuditLog.SEND_FAILED, "not sent", "DroidCommand's execution interface could not be opened.");
+      throw e;
+    }
+  }
+}

@@ -30,6 +30,9 @@ public final class DcaExecCodec {
     public boolean ok, known;
     public String error = "", outcome = "", detail = "", output = "", requestId = "";
     public List<String> capabilities = new ArrayList<>();
+    /** True only when the reply carried a {@code tiers} object. Values are available/unavailable/unknown. */
+    public boolean hasTiers;
+    public Map<String, String> tiers = new HashMap<>();
   }
 
   public static Reply parse(String raw) {
@@ -56,6 +59,11 @@ public final class DcaExecCodec {
       r.requestId = o.optString("request_id");
       JSONArray caps = o.optJSONArray("capabilities");
       if (caps != null) for (int i = 0; i < caps.length(); i++) r.capabilities.add(caps.getJSONObject(i).optString("id"));
+      JSONObject t = o.optJSONObject("tiers");
+      if (t != null) {
+        r.hasTiers = true;
+        for (String k : new String[] {"shizuku", "root"}) r.tiers.put(k, t.has(k) ? Tiers.normalise(t.opt(k)) : "unknown");
+      }
     } catch (JSONException e) {
       r.ok = false;
       r.error = "DroidCommand sent a malformed reply.";

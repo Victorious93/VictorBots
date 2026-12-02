@@ -70,6 +70,42 @@ public final class Policy {
     }
   }
 
+  /**
+   * Capability tiers for actions DroidCommand may run. VictorBots itself never runs anything
+   * privileged: a tier switch here only says whether the owner is willing to let {@link ActionGate}
+   * even consider an action that needs that tier. Optional tiers are OFF by default, and this
+   * version of ActionGate still refuses every privileged action whatever the switches say.
+   */
+  public enum Tier {
+    NON_ROOT("non_root", "Non-root", false),
+    SHIZUKU("shizuku", "Shizuku / ShizukuV", true),
+    ROOT("root", "Root", true);
+
+    public final String id, label;
+    /** True when the owner has to opt in (the switch is off until they do). */
+    public final boolean optional;
+
+    Tier(String i, String l, boolean o) {
+      id = i;
+      label = l;
+      optional = o;
+    }
+
+    public static Tier parse(String s) {
+      for (Tier t : values()) if (t.id.equals(s)) return t;
+      return null;
+    }
+  }
+
+  /** Owner switch for a tier. Non-root is always on; every optional tier defaults to off. */
+  public static boolean tierSwitchOn(KV kv, Tier t) {
+    return !t.optional || kv.bool("tier_switch_" + t.id, false);
+  }
+
+  public static void setTierSwitch(KV kv, Tier t, boolean on) {
+    if (t.optional) kv.put("tier_switch_" + t.id, on ? "1" : "0");
+  }
+
   public static final class Decision {
     public final boolean allowed;
     public final String reason;
