@@ -1,6 +1,5 @@
 package com.victorious.bots;
 
-import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -20,7 +19,6 @@ final class JobsScreen {
   private final Host h;
   private final Ui ui;
   private final BotApp app;
-  private static final String DCA_PACKAGE = "ai.droidcommand.app", DCA_ACTIVITY = "ai.droidcommand.app.companionassist.CompanionExecActivity";
   private JSONObject caps;
   private long capsProfile;
 
@@ -263,8 +261,8 @@ final class JobsScreen {
   private void checkStatus(Jobs.Job j) {
     if (j.backend.equals("DCA")) {
       try {
-        h.startForResult(dcaIntent(DcaExecCodec.receipt(j.requestId)), MainActivity.DCA_EXEC);
         h.act().getSharedPreferences("settings", 0).edit().putLong("dca_exec_job", j.id).putBoolean("dca_exec_check", true).commit();
+        app.gate.receipt(new DcaExecSender(h), j.requestId, j.tool);
       } catch (Exception e) {
         h.error(e);
       }
@@ -277,19 +275,31 @@ final class JobsScreen {
   }
 
   // ------------------------------------------------------------------ DroidCommand execution
-  private Intent dcaIntent(String json) {
-    return new Intent(DcaExecCodec.ACTION).setComponent(new ComponentName(DCA_PACKAGE, DCA_ACTIVITY)).putExtra(DcaBridge.REQUEST, json);
-  }
-
   private void runDca(Jobs.Job j) {
     try {
       DcaBridge.verify(h.act(), h.act().getSharedPreferences("settings", 0).getString("pin", DcaBridge.DEBUG_PIN));
-      String json = DcaExecCodec.execute(j.requestId, j.tool, new JSONObject(j.args), System.currentTimeMillis(), "VictorBots job: " + j.title);
+      ActionGate.Result pre = app.gate.preview(j.tool);
+      if (!pre.allowed()) {
+        // Records the refusal in the audit log; nothing is sent.
+        app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title);
+        ui.info("Not sent", pre.reason);
+        return;
+      }
       ui.confirm("Ask DroidCommand to run this?", "VictorBots sends capability “" + j.tool + "” (request " + j.requestId.substring(0, 8) + "…) to DroidCommand. DroidCommand shows you the exact request and runs it only if you tap Allow there. The request expires in 2 minutes. If DroidCommand has no execution contract installed, it refuses and nothing runs.", "Send", () -> {
+        android.content.SharedPreferences sp = h.act().getSharedPreferences("settings", 0);
         try {
           app.jobs.markSubmitting(j.id);
-          h.act().getSharedPreferences("settings", 0).edit().putLong("dca_exec_job", j.id).putBoolean("dca_exec_check", false).commit();
-          h.startForResult(dcaIntent(json), MainActivity.DCA_EXEC);
+          sp.edit().putLong("dca_exec_job", j.id).putBoolean("dca_exec_check", false).commit();
+          ActionGate.Result res = app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title);
+          if (!res.allowed()) {
+            sp.edit().remove("dca_exec_job").remove("dca_exec_check").commit();
+            app.jobs.markNotSent(j.id, res.reason);
+            ui.info("Not sent", res.reason);
+          }
+        } catch (IllegalArgumentException e) {
+          sp.edit().remove("dca_exec_job").remove("dca_exec_check").commit();
+          app.jobs.markNotSent(j.id, "The request was invalid. Nothing ran.");
+          h.error(e);
         } catch (Exception e) {
           app.jobs.markNotSent(j.id, "DroidCommand's execution interface could not be opened.");
           h.error(new IllegalStateException("DroidCommand's execution interface could not be opened. Install a DroidCommand build that includes COMPANION_EXEC. Nothing ran."));
@@ -305,22 +315,39 @@ final class JobsScreen {
     android.content.SharedPreferences p = h.act().getSharedPreferences("settings", 0);
     long jobId = p.getLong("dca_exec_job", 0);
     boolean check = p.getBoolean("dca_exec_check", false);
-    p.edit().remove("dca_exec_job").remove("dca_exec_check").apply();
+    boolean discover = p.getBoolean("dca_exec_discover", false);
+    p.edit().remove("dca_exec_job").remove("dca_exec_check").remove("dca_exec_discover").apply();
+    if (discover) {
+      DcaExecCodec.Reply r = result == android.app.Activity.RESULT_OK && data != null ? DcaExecCodec.parse(data.getStringExtra(DcaBridge.RESULT)) : null;
+      try {
+        DcaBridge.verify(h.act(), p.getString("pin", DcaBridge.DEBUG_PIN));
+      } catch (Exception e) {
+        r = null;
+      }
+      app.gate.recordDiscover(r);
+      h.refresh();
+      return;
+    }
     if (jobId == 0 || app.jobs.get(jobId) == null) return;
+    String tool = app.jobs.get(jobId).tool;
     try {
       DcaBridge.verify(h.act(), p.getString("pin", DcaBridge.DEBUG_PIN));
       if (result == android.app.Activity.RESULT_OK && data != null) {
         DcaExecCodec.Reply r = DcaExecCodec.parse(data.getStringExtra(DcaBridge.RESULT));
         if (!r.ok) {
+          app.gate.recordReceipt(tool, "unknown", "DroidCommand refused or could not process the request: " + r.error);
           app.jobs.markUnknown(jobId, "DroidCommand refused or could not process the request: " + r.error);
           return;
         }
+        app.gate.recordReceipt(tool, r.known ? r.outcome : "unknown", r.detail);
         if (!DcaExecCodec.apply(app.jobs, jobId, r) && !check) app.jobs.markUnknown(jobId, "DroidCommand answered without a usable receipt.");
         if (check && !r.known) app.jobs.markUnknown(jobId, "DroidCommand has no record of this request. It did not run.");
-      } else if (!check) {
-        app.jobs.markUnknown(jobId, "DroidCommand returned no receipt (cancelled, refused, or not installed). Use Check status.");
+      } else {
+        app.gate.recordReceipt(tool, "no receipt", check ? "Check status returned nothing." : "No reply from DroidCommand.");
+        if (!check) app.jobs.markUnknown(jobId, "DroidCommand returned no receipt (cancelled, refused, or not installed). Use Check status.");
       }
     } catch (Exception e) {
+      app.gate.recordReceipt(tool, "unknown", "Receipt could not be verified.");
       app.jobs.markUnknown(jobId, "Receipt could not be verified: " + e.getMessage());
     }
   }

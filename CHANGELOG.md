@@ -2,6 +2,13 @@
 
 ## Unreleased (schema v6)
 
+### Added (capability tiers, roadmap step 12; VictorBots side)
+- Decision (Don, Dec 2, 2026), question 1 option A: **only DroidCommand runs privileged actions** (Shizuku/ShizukuV/root). VictorBots has no Shizuku API, no `su`, no root code and no new library; it proposes, shows the tiers and keeps the audit trail.
+- `Tiers` + More → **Capability tiers**: non-root (always available), Shizuku and root, each Available / Unavailable / Unknown. They are read only from a `tiers` field in DroidCommand's `discover` reply; **no DroidCommand build reports it yet**, so Shizuku and root show "Unavailable" and nothing is sent. "Ask DroidCommand which tiers it reports" is an explicit, read-only discover request. A stored report older than 24 h shows "Unknown". The screen explains that privileged actions run in DroidCommand after its own Allow screen.
+- `ActionGate`: the single choke point for COMPANION_EXEC. Driven by owner switches in `Policy` (tier switches, optional tiers **off by default**). Known non-privileged capabilities (`device.apps.list`) are sent exactly as before; every other capability is treated as privileged or unknown and is **never sent in this version** (refused with the switch off, "unavailable" with it on). The existing job send, check-status and the new discover request all go through it; `DcaExecSender` is the only transport.
+- `AuditLog`: a local, bounded (200 entries, 64 KB), redacted entry for every gate decision (capability, args hash, tier, decision, outcome). Arguments are never stored. Only a receipt DroidCommand reports as `executed` counts as success. Stored in settings, not a table: **no schema change** (still v6), not in backups.
+- New JVM checks: `ActionGateTest` (absent tiers → unavailable, nothing sent; source scan that fails if anything but `ActionGate` reaches the COMPANION_EXEC sender, builds an exec request, or uses Shizuku/`su`/process execution; no Shizuku in the build files) and `AuditLogTest` (bounds, redaction, receipts). The emulator smoke test also opens the tiers screen. **Never run on a device; no paired DroidCommand reply was observed.**
+
 ### Fixed
 - Narrow-screen cosmetics from the emulator smoke test (320×640, API 30). Bottom-bar labels stay on one line: "Teams" no longer wraps to "Team / s" (`Ui.navButton`: single line, no default Button min-width, slightly smaller text and padding, same neon colours). The chat header no longer repeats the provider name when it already matches the kind, so the built-in DroidCommand profile reads "DroidCommand AI · no model set · Cloud allowed" instead of "DroidCommand AI · DroidCommand AI · …" (`Profile.describe`, `Gateway.Plan.header`). New JVM checks in `ChatHeaderTest`. No schema change, no new permission.
 
