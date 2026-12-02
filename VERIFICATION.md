@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Pack Clone / Build on / Edit / Publish as PR (schema v7) — 2026-12-02
+
+Change on top of `main` 38fc3be: `PackLineage`, `PackScreens` clone/publish screens, third-party warning on the review screen, additive migration v7 (`bots.lineage`), schema regex fix (`A-Za-Z` → `A-Za-z` in `docs/pack.schema.json` and `docs/index.schema.json`; the app's own patterns were already correct).
+
+* Ran: `bash scripts/test-jvm.sh` (34 suites, 2,450 checks, 0 failed, after merging main with capability tiers #32), including the new `PackLineageTest` (97 checks: clone/build-on lineage and copied fields, edit marks edited, uninstall keeps edited bots, their chats and lineage, clones survive uninstall, export validates and carries `parent`, no policy/project/model/uid in the export, key and executable-link refusal, index entry digest matches the bytes, GitHub URLs), `PackFetchTest` (third-party warning) and `MigrationTest` (v6→v7 with a pack install, an edited bot and a chat kept).
+* Ran: `javac` of all Android sources against `android-35` (compile only). CI runs the full SDK build and the emulator smoke test, which now opens the clone screen and clones QA Auditor.
+* **Not run:** a physical device; GitHub's new-file page opened from a phone; a real fork or pull request made from the app's export; installing, cloning or publishing a pack on a device. **Never run on a device [Certain].**
+
 ## Narrow-screen cosmetics (Teams wrap, duplicate chat header) — 2026-12-01
 
 Change on top of `main` e4a3fe6 (emulator smoke test, PR #30). `Ui.navButton` for the bottom bar; `Profile.describe` skips a kind label that already equals the profile name; `Gateway.Plan.header` is the chat header string. No schema change. No new permission. Neon theme unchanged.

@@ -26,7 +26,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 64,
-      "pattern": "^[A-Za-Z0-9][A-Za-Z0-9 .+()/-]{0,63}$",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 .+()/-]{0,63}$",
       "description": "SPDX license identifier. First-party packs use MIT."
     },
     "minAppVersion": { "$ref": "#/definitions/semver" },
@@ -157,7 +157,7 @@
         "version": { "$ref": "#/definitions/semver" },
         "repository": {
           "type": "string",
-          "pattern": "^[A-Za-Z0-9_.-]+/[A-Za-Z0-9_.-]+$"
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
         },
         "commit": { "$ref": "#/definitions/commit" }
       }

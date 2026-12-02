@@ -69,7 +69,7 @@ public final class AuditLogTest {
     T.eq("and recovers", 1, b.list().size());
 
     // No schema change was needed.
-    T.eq("schema is still v6 (no table needed)", 6, Migrations.VERSION);
+    T.eq("schema is v7 (pack lineage only; the audit log needs no table)", 7, Migrations.VERSION);
     T.done();
   }
 }
