@@ -256,7 +256,15 @@ This uninstall policy is a proposal (see open questions).
 
 The formal schemas are `docs/pack.schema.json` (manifest) and `docs/index.schema.json` (repository index). An example that must stay valid against the pack schema is `docs/examples/pack-example/`.
 
-## 16. Open questions for Don
+## 16. Decisions (Don, 2026-12-01)
+
+Don chose the recommended answer to every question below: avatars allowed as small PNGs (256 KB, 512×512); at most 8 bots per pack; install from any public GitHub repository, with a warning on the review screen when it is not the official store; routine templates and writing styles allowed, inert until applied; any SPDX open-source license, shown at install; uninstall removes unchanged bots and keeps edited bots and all chats. `Victorious93/victorbots-packs` enforces these in CI (`scripts/validate.py`).
+
+## 17. Lineage, Clone and Publish (app side)
+
+Not part of the file format. The app records lineage for a cloned, built-on or kept-after-uninstall bot in `bots.lineage` (schema v7): pack id, version, SHA-256 of the exact `pack.json` bytes, repository, commit and pack-local bot id. Publish as PR writes that pack as the manifest's `parent` (id, version, repository, commit). Exported manifests use only the fields in §§4–5, and the app re-validates them before showing them.
+
+## 18. Original open questions
 
 1. Allow avatars in packs? This draft allows an optional PNG (max 256 KB, max 512×512) per bot; say if you want packs to be text-only instead.
 2. What is the maximum number of bots per pack? This draft proposes 8.

@@ -58,7 +58,7 @@ public final class MigrationTest {
     JdbcDb up = new JdbcDb("jdbc:sqlite::memory:");
     up.exec("PRAGMA foreign_keys=OFF");
     up.tx(() -> { Migrations.upgrade(up, 0); return null; });
-    T.eq("schema version", 6, Migrations.VERSION);
+    T.eq("schema version", 7, Migrations.VERSION);
     long ub = up.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES('B','d','i','x','u')");
     up.exec("INSERT INTO bot_connectors(bot,connector,profile,tools) VALUES(" + ub + ",'repo',1,'[\"read_text_file\"]')");
     T.eq("new connector rows default to auto=0", 0L, up.one("SELECT auto FROM bot_connectors").optLong("auto"));
@@ -139,6 +139,24 @@ public final class MigrationTest {
     T.check("fresh install has pack_installs", fresh.count("SELECT COUNT(*) n FROM sqlite_master WHERE name='pack_installs'") == 1);
     T.check("fresh bots have pack_install", fresh.rows("PRAGMA table_info(bots)").stream().anyMatch(r -> r.optString("name").equals("pack_install")));
     T.eq("upgrade and fresh install give bots the same columns", fresh.rows("PRAGMA table_info(bots)").size(), v5db.rows("PRAGMA table_info(bots)").size());
+
+    // v7: a schema-v6 database with a pack install keeps its bots, provenance and chats; lineage defaults to empty.
+    JdbcDb v6db = new JdbcDb("jdbc:sqlite::memory:");
+    v6db.exec("PRAGMA foreign_keys=OFF");
+    v6db.tx(() -> { Migrations.run(v6db, Migrations.v1()); Migrations.run(v6db, Migrations.v2()); Migrations.run(v6db, Migrations.v3()); Migrations.run(v6db, Migrations.v4()); Migrations.run(v6db, Migrations.v5()); Migrations.run(v6db, Migrations.v6()); return null; });
+    long inst6 = v6db.insert("INSERT INTO pack_installs(pack_id,pack_version,repository,commit_sha,sha256,manifest,installed) VALUES('p','1.0.0','o/r','0123456789abcdef0123456789abcdef01234567','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','{}',1)");
+    long b6 = v6db.insert("INSERT INTO bots(name,description,instructions,avatar,uid,pack_install,pack_bot_id,pack_modified) VALUES('B6','d','keep v6','x','u6',?,'pb',1)", inst6);
+    long c6 = v6db.insert("INSERT INTO chats(bot,title,created,uid) VALUES(?,?,?,?)", b6, "V6 chat", 12L, "c6");
+    v6db.tx(() -> { Migrations.upgrade(v6db, 6); return null; });
+    v6db.exec("PRAGMA foreign_keys=ON");
+    T.eq("v6 bot preserved", "keep v6", v6db.one("SELECT instructions i FROM bots WHERE id=?", b6).optString("i"));
+    T.eq("v6 pack provenance preserved", inst6, v6db.one("SELECT pack_install p FROM bots WHERE id=?", b6).optLong("p"));
+    T.eq("v6 edited flag preserved", 1L, v6db.one("SELECT pack_modified p FROM bots WHERE id=?", b6).optLong("p"));
+    T.eq("v6 chat preserved", "V6 chat", v6db.one("SELECT title t FROM chats WHERE id=?", c6).optString("t"));
+    T.eq("v6 bot gains empty lineage", "", v6db.one("SELECT lineage l FROM bots WHERE id=?", b6).optString("l"));
+    T.eq("v7 foreign_key_check clean", 0, v6db.rows("PRAGMA foreign_key_check").size());
+    T.eq("v7 upgrade and fresh install give bots the same columns", fresh.rows("PRAGMA table_info(bots)").size(), v6db.rows("PRAGMA table_info(bots)").size());
+    T.check("fresh bots have lineage", fresh.rows("PRAGMA table_info(bots)").stream().anyMatch(r -> r.optString("name").equals("lineage")));
 
     // FTS4 is usable (memory search depends on it).
     fresh.insert("INSERT INTO memory_fts(docid,body) VALUES(?,?)", 1L, "prefers kotlin coroutines for android work");

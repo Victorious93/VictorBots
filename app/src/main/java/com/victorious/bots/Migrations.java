@@ -10,7 +10,7 @@ import java.util.List;
  * foreign_key_check afterwards.
  */
 public final class Migrations {
-  public static final int VERSION = 6;
+  public static final int VERSION = 7;
 
   /** The schema shipped in VictorBots 0.1.0 (database version 1), unchanged. */
   public static List<String> v1() {
@@ -225,6 +225,17 @@ public final class Migrations {
     return s;
   }
 
+  /**
+   * 0.6.x: pack lineage. One additive column holding a small JSON object (see {@link PackLineage})
+   * that records which pack, version and SHA-256 a cloned, built-on or kept-after-uninstall bot
+   * came from. Empty means no lineage, so every existing bot is unchanged.
+   */
+  public static List<String> v7() {
+    List<String> s = new ArrayList<>();
+    s.add("ALTER TABLE bots ADD COLUMN lineage TEXT NOT NULL DEFAULT ''");
+    return s;
+  }
+
   public static void run(Db db, List<String> sql) {
     for (String s : sql) db.exec(s);
   }
@@ -237,6 +248,7 @@ public final class Migrations {
     if (from < 4) run(db, v4());
     if (from < 5) run(db, v5());
     if (from < 6) run(db, v6());
+    if (from < 7) run(db, v7());
   }
 
   private Migrations() {}

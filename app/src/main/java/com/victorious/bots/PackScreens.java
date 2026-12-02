@@ -1,15 +1,24 @@
 package com.victorious.bots;
 
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.Collections;
 import java.util.List;
 import java.util.TimeZone;
 import org.json.JSONObject;
 
 /**
  * More → Bot packs: official store index, install from a GitHub repository, confirm screen,
- * uninstall. Neon theme via {@link Ui}. English only. Nothing is installed until Install is tapped.
+ * uninstall, and per bot Clone / Build on / Edit / Publish as PR ({@link PackLineage}). Neon theme
+ * via {@link Ui}. English only. Nothing is installed until Install is tapped. Publishing opens
+ * GitHub in the browser; the app sends nothing and stores no GitHub token.
  */
 final class PackScreens {
   private final Host h;
@@ -24,6 +33,11 @@ final class PackScreens {
   private String repoInput = Packs.STORE_OWNER + "/" + Packs.STORE_REPO;
   private String refInput = "main";
   private String packIdInput = "";
+  /** Bot shown on the Clone / Edit / Publish screen, or 0. */
+  private long botView;
+  /** Exported pack.json waiting on the Publish screen, or null. */
+  private String publishJson;
+  private String publishId = "";
 
   PackScreens(Host h) {
     this.h = h;
@@ -35,6 +49,17 @@ final class PackScreens {
     if (review != null) {
       confirm(body);
       return;
+    }
+    if (publishJson != null) {
+      publishScreen(body);
+      return;
+    }
+    if (botView != 0) {
+      if (app.db.one("SELECT id FROM bots WHERE id=?", botView) != null) {
+        botScreen(body);
+        return;
+      }
+      botView = 0;
     }
     body.addView(ui.text("BOT PACKS", 11, Ui.ACCENT));
     body.addView(ui.heading("Install bots from a repository.", 28));
@@ -76,6 +101,11 @@ final class PackScreens {
       reviewFromRepo(repoInput, refInput, packIdInput);
     }, true));
 
+    LinearLayout mine = ui.card(body);
+    mine.addView(ui.heading("Clone, edit or publish a bot", 17));
+    mine.addView(ui.text("Copy a bot to change it safely, build a new bot on it, or share it as a pack. Publishing opens GitHub in your browser so you can propose it to the store as a pull request.", 12, Ui.MUTED));
+    mine.addView(ui.button("Choose a bot…", () -> pickBot("Which bot?", app.db.rows("SELECT id,name FROM bots ORDER BY id")), false));
+
     body.addView(ui.text("INSTALLED", 11, Ui.ACCENT));
     List<JSONObject> installed = app.db.rows("SELECT * FROM pack_installs ORDER BY installed DESC");
     if (installed.isEmpty()) body.addView(ui.text("No packs installed on this phone yet.", 13, Ui.MUTED));
@@ -114,6 +144,7 @@ final class PackScreens {
         if (b.optLong("pack_modified") == 1) names.append(" (edited)");
       }
       c.addView(ui.text("Bots: " + names, 12, Ui.FG));
+      c.addView(ui.button("Clone, edit or publish a bot…", () -> pickBot("Which bot from this pack?", app.db.rows("SELECT id,name FROM bots WHERE pack_install=? ORDER BY id", id)), false));
     }
     try {
       Packs.Pack pack = PackInstall.installedPack(app.db, id);
@@ -157,6 +188,150 @@ final class PackScreens {
           h.error(e);
         }
       });
+    });
+  }
+
+  // ---------------------------------------------------------------- clone / edit / publish
+
+  private void pickBot(String title, List<JSONObject> bots) {
+    if (bots.isEmpty()) {
+      ui.info("No bots", "Install a pack or create a bot first.");
+      return;
+    }
+    String[] names = new String[bots.size()];
+    for (int i = 0; i < names.length; i++) names[i] = bots.get(i).optString("name");
+    ui.choose(title, names, w -> {
+      botView = bots.get(w).optLong("id");
+      h.refresh();
+    });
+  }
+
+  private void botScreen(LinearLayout body) {
+    JSONObject b = app.db.one("SELECT * FROM bots WHERE id=?", botView);
+    PackLineage.Lineage l = PackLineage.of(app.db, botView);
+    body.addView(ui.text("PACK BOT", 11, Ui.ACCENT));
+    body.addView(ui.heading("Clone, edit or publish", 28));
+    LinearLayout c = ui.card(body);
+    c.addView(ui.heading(b.optString("avatar", "✦") + "  " + b.optString("name"), 17));
+    if (!b.optString("description").isEmpty()) c.addView(ui.text(b.optString("description"), 12, Ui.MUTED));
+    c.addView(ui.text(l == null ? "Not from a pack. Publishing it makes a new pack." : l.describe(), 12, l == null ? Ui.MUTED : Ui.FG));
+
+    body.addView(ui.text("Clone makes an independent copy with a new id that remembers which pack it came from. Uninstalling the pack never removes a copy. Chats, memories, connectors, the project and the avatar image are not copied.", 12, Ui.MUTED));
+    body.addView(ui.button("Clone", () -> copy(PackLineage.KIND_CLONE), true));
+    body.addView(ui.text("Build on starts a new bot from this one and opens it for editing. When you publish it, the pack names this one as its parent.", 12, Ui.MUTED));
+    body.addView(ui.button("Build on", () -> copy(PackLineage.KIND_BUILD_ON), false));
+    body.addView(ui.text(b.optLong("pack_install") != 0
+        ? "Edit changes this bot. It then counts as edited, so uninstalling the pack keeps it."
+        : "Edit changes this bot's name, description, symbol, role hint and instructions.", 12, Ui.MUTED));
+    body.addView(ui.button("Edit", () -> edit(botView), false));
+    body.addView(ui.text("Publish as PR exports a pack.json and opens GitHub in your browser, where you can fork the store and open a pull request. VictorBots sends nothing and stores no GitHub token.", 12, Ui.MUTED));
+    body.addView(ui.button("Publish as PR…", () -> publishForm(botView), false));
+    body.addView(ui.button("Back to Bot packs", () -> { botView = 0; h.refresh(); }, false));
+  }
+
+  private void copy(String kind) {
+    try {
+      long id = PackLineage.copy(app.db, botView, kind);
+      botView = id;
+      h.refresh();
+      if (PackLineage.KIND_BUILD_ON.equals(kind)) edit(id);
+      else ui.toast("Cloned. You are now looking at the copy.");
+    } catch (Exception e) {
+      h.error(e);
+    }
+  }
+
+  private void edit(long id) {
+    JSONObject b = app.db.one("SELECT * FROM bots WHERE id=?", id);
+    if (b == null) return;
+    LinearLayout form = ui.column();
+    form.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    EditText name = ui.field(form, "Name", b.optString("name"), false);
+    EditText description = ui.field(form, "Description", b.optString("description"), false);
+    EditText symbol = ui.field(form, "Avatar symbol", b.optString("avatar", "✦"), false);
+    EditText hint = ui.field(form, "Role hint (words that help pick this bot)", b.optString("role_hint"), false);
+    EditText instructions = ui.field(form, "Instructions", b.optString("instructions"), true);
+    instructions.setMinLines(6);
+    ui.form("Edit bot", form, "Save", () -> {
+      PackLineage.edit(app.db, id, name.getText().toString(), description.getText().toString(), instructions.getText().toString(), symbol.getText().toString(), hint.getText().toString());
+      h.refresh();
+      return true;
+    }, null);
+  }
+
+  private void publishForm(long id) {
+    List<Long> ids = Collections.singletonList(id);
+    PackLineage.Meta m;
+    try {
+      m = PackLineage.suggestMeta(app.db, ids);
+    } catch (Exception e) {
+      h.error(e);
+      return;
+    }
+    LinearLayout form = ui.column();
+    form.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    form.addView(ui.text("Only the bot's name, description, symbol, role hint and instructions go into the pack. Your providers, models, policy, project, memories and chats never do.", 12, Ui.MUTED));
+    EditText pid = ui.field(form, "Pack id (kebab-case, becomes the folder name)", m.id, false);
+    EditText pname = ui.field(form, "Pack name", m.name, false);
+    EditText pdesc = ui.field(form, "Pack description", m.description, false);
+    EditText pver = ui.field(form, "Version (MAJOR.MINOR.PATCH)", m.version, false);
+    EditText pauthor = ui.field(form, "Author (your name or GitHub user name)", m.author, false);
+    EditText plicense = ui.field(form, "License (SPDX id, for example MIT or Apache-2.0)", m.license, false);
+    ui.form("Publish as PR", form, "Export", () -> {
+      PackLineage.Meta meta = new PackLineage.Meta(pid.getText().toString(), pname.getText().toString(), pdesc.getText().toString(),
+          pver.getText().toString(), pauthor.getText().toString(), plicense.getText().toString());
+      publishJson = PackLineage.export(app.db, ids, meta);
+      publishId = meta.id;
+      h.refresh();
+      return true;
+    }, null);
+  }
+
+  private void publishScreen(LinearLayout body) {
+    String url = PackLineage.newFileUrl(publishId, publishJson);
+    boolean pre = PackLineage.prefilled(url);
+    String entry = PackLineage.indexEntry(publishJson);
+    body.addView(ui.text("PUBLISH AS PR", 11, Ui.ACCENT));
+    body.addView(ui.heading("Propose this pack on GitHub.", 28));
+    LinearLayout c = ui.card(body);
+    c.addView(ui.text(PackLineage.steps(publishId, pre), 13, Ui.FG));
+    body.addView(ui.button("Copy pack.json", () -> copyText("pack.json", publishJson), true));
+    body.addView(ui.button("Open GitHub", () -> openBrowser(url), true));
+    body.addView(ui.button("Open the fork page instead", () -> openBrowser(PackLineage.forkUrl()), false));
+    body.addView(ui.text("PACK.JSON", 11, Ui.ACCENT));
+    LinearLayout j = ui.card(body);
+    TextView jt = ui.text(publishJson, 12, Ui.FG);
+    jt.setTextIsSelectable(true);
+    jt.setTypeface(android.graphics.Typeface.MONOSPACE);
+    j.addView(jt);
+    body.addView(ui.text("INDEX.JSON ENTRY", 11, Ui.ACCENT));
+    LinearLayout ie = ui.card(body);
+    TextView et = ui.text(entry, 12, Ui.FG);
+    et.setTextIsSelectable(true);
+    et.setTypeface(android.graphics.Typeface.MONOSPACE);
+    ie.addView(et);
+    ie.addView(ui.text("The SHA-256 is of the exact text above. If GitHub changes line endings, a maintainer can refresh it with scripts/validate.py --update-digests.", 12, Ui.MUTED));
+    body.addView(ui.button("Copy index.json entry", () -> copyText("index.json entry", entry), false));
+    body.addView(ui.button("Done", () -> { publishJson = null; h.refresh(); }, false));
+  }
+
+  private void copyText(String label, String text) {
+    ClipboardManager cm = (ClipboardManager) h.act().getSystemService(Context.CLIPBOARD_SERVICE);
+    if (cm == null) {
+      ui.toast("Clipboard unavailable. Select the text and copy it instead.");
+      return;
+    }
+    cm.setPrimaryClip(ClipData.newPlainText("VictorBots " + label, text));
+    ui.toast("Copied " + label + ".");
+  }
+
+  private void openBrowser(String url) {
+    ui.confirm("Open GitHub?", (url.length() > 160 ? url.substring(0, 160) + "…" : url) + "\n\nIt opens in your browser. VictorBots sends nothing to GitHub.", "Open", () -> {
+      try {
+        h.act().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));
+      } catch (ActivityNotFoundException e) {
+        ui.toast("No browser found to open GitHub.");
+      }
     });
   }
 

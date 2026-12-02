@@ -58,9 +58,14 @@ public final class PackFetch {
       this.files = files;
     }
 
+    public static final String THIRD_PARTY_WARNING =
+        "Warning: this pack is not from the official store (" + Packs.STORE_OWNER + "/" + Packs.STORE_REPO
+            + "). Anyone can publish a GitHub repository, and this one has not been reviewed for the official store. Read every instruction below before you install.";
+
     /** English confirm-screen text: source, commit, license, digests and full instructions. */
     public String text() {
       StringBuilder b = new StringBuilder();
+      if (!Packs.isOfficial(source)) b.append(THIRD_PARTY_WARNING).append("\n\n");
       b.append("Source: ").append(source.slug()).append('\n');
       b.append("Commit: ").append(commit).append('\n');
       b.append("Pack: ").append(pack.name).append(" (").append(pack.id).append(") ").append(pack.version).append('\n');
