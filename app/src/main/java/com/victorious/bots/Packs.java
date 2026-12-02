@@ -519,6 +519,11 @@ public final class Packs {
     return new int[] {w, h};
   }
 
+  /** True for the official store, {@code Victorious93/victorbots-packs} (GitHub names are case-insensitive). */
+  public static boolean isOfficial(Source src) {
+    return src != null && STORE_OWNER.equalsIgnoreCase(src.owner) && STORE_REPO.equalsIgnoreCase(src.repo);
+  }
+
   public static boolean isSlug(String id) {
     return id != null && id.length() >= 2 && id.length() <= 64 && SLUG.matcher(id).matches();
   }

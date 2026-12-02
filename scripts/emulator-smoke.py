@@ -257,6 +257,14 @@ def main():
         i += 1
         if open_more_card(heading):
             step(i, name, expect)
+            if name == "bot-packs":
+                # Clone screen for a built-in bot (no network, no pack install needed).
+                i += 1
+                if tap_text("Choose a bot", scroll=6) and tap_text("QA Auditor", exact=True):
+                    step(i, "pack-bot", "PACK BOT")
+                    i += 1
+                    if tap_text("Clone", exact=True):
+                        step(i, "pack-bot-cloned", "QA Auditor (copy)")
             if name == "routines":
                 i += 1
                 if tap_text("Use a template", scroll=4):

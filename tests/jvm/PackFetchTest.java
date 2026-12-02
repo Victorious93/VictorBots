@@ -73,6 +73,17 @@ public final class PackFetchTest {
     T.check("confirm text includes full instructions", review.text().contains(review.pack.bots.get(0).instructions));
     T.check("confirm text states no tools", review.text().toLowerCase(Locale.ROOT).contains("no tools"));
     T.check("confirm text states policy still applies", review.text().contains("Your policy still applies"));
+    T.check("official store review has no third-party warning", !review.text().contains(PackFetch.Review.THIRD_PARTY_WARNING));
+    Packs.Source other = Packs.parseRepo("someone-else/my-packs");
+    MapTransport t3 = new MapTransport()
+        .put(Packs.rawUrl(other, sha, "index.json"), 200, null, utf(indexJson))
+        .put(Packs.rawUrl(other, sha, "packs/qa-auditor-starter/pack.json"), 200, null, packBytes);
+    Packs.Errors oerr = Packs.errors();
+    Packs.Index oindex = PackFetch.fetchIndex(t3, other, sha, oerr);
+    PackFetch.Review third = PackFetch.fetchPack(t3, other, sha, "qa-auditor-starter", oindex, "0.2.0", oerr);
+    T.check("third-party pack fetched: " + oerr.errors, oerr.ok() && third != null);
+    T.check("third-party review starts with the warning", third.text().startsWith(PackFetch.Review.THIRD_PARTY_WARNING));
+    T.check("third-party review shows the license", third.text().contains("License: MIT"));
 
     MapTransport off = new MapTransport().put("https://evil.example/index.json", 200, null, utf(indexJson));
     T.throwsIae("off-host fetch refused", () -> PackFetch.get(off, "https://evil.example/index.json", 1000, null));

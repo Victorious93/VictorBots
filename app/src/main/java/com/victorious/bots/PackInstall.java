@@ -135,6 +135,7 @@ public final class PackInstall {
           boolean modified = b.optLong("pack_modified") == 1;
           long chats = db.count("SELECT COUNT(*) n FROM chats WHERE bot=?", id);
           if (modified || (chats > 0 && !deleteBotsWithChats)) {
+            PackLineage.keepAfterUninstall(db, id);
             db.update("UPDATE bots SET pack_install=0 WHERE id=?", id);
           } else {
             db.update("DELETE FROM bots WHERE id=?", id);

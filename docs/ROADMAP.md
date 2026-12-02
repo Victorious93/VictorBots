@@ -151,6 +151,9 @@ One file per pack, `packs/<id>/pack.json`, UTF-8, at most 64 KB:
 
 ### In-app: Clone, Edit, Build-on, Publish back as a PR
 
+**Built [Certain] in the clone/publish PR (not released, never run on a phone; the CI emulator smoke test opens the clone screen).** `PackLineage` + More → Bot packs → *Clone, edit or publish a bot*. Lineage lives in `bots.lineage` (schema v7). Publish opens GitHub's new-file page in the browser with the file name, and the text when short enough; no token, no network write from the app.
+
+
 * **Clone** makes an independent local copy (new uid) and records where it came from.
 * **Edit** changes a local bot; if it came from a pack, the edit is marked "modified" and the original digest is kept for comparison.
 * **Build-on** creates a new bot whose `parent` points at the pack and version it was built on. The parent reference is kept on export and publish.
@@ -159,7 +162,7 @@ One file per pack, `packs/<id>/pack.json`, UTF-8, at most 64 KB:
 **Acceptance:** validator tests (oversized, unknown fields, bad digest, bad avatar, hostile Unicode, duplicate id); migration test from a real v2 database with data preserved; install of a tampered pack is refused; no pack field can change policy or profile (negative tests); `Gateway` untouched.
 **Needs Don?** Yes: create the repository, choose the pack licence, approve the schema.
 
-### Proposed starter set (original, first-party, to be written)
+### Proposed starter set (original, first-party) — **written** in `Victorious93/victorbots-packs` PR #1, with a CI validator
 
 Each is a *text-only* helper. None claims it can act on a device or a PC. None targets an excluded fleet app. Only the facts verified in this review are used (DroidCommand's consent model, VictorFiles' features, VictorLinux as a PC profile, ShizukuV's description).
 
@@ -302,7 +305,7 @@ Each is its own PR. Items marked **[Don]** need his decision before work starts.
 |---|---|---|---|
 | 1 | Chat polish (PR #9) and follow-ups (team Markdown, mixed closers, link long-press) — **built (not released)** | Parser tests; `GatewayTest` green; retry creates exactly one request | No |
 | 2 | Per-chat provider switch and inheritance wording (item 8a) | Policy tests unchanged; switch never edits the bot | No |
-| 3 | Pack format, validator, additive schema v6 — **built (not released)** (`docs/PACK_FORMAT.md`); Clone/Edit/Build-on and publish-as-PR are still later | Validator tests; v5→v6 migration with data kept; no pack field can change policy | Open questions in `docs/PACK_FORMAT.md` |
+| 3 | Pack format, validator, additive schema v6 — **built (not released)** (`docs/PACK_FORMAT.md`); Clone/Edit/Build-on and publish-as-PR **built (not released)** with additive schema v7 (`bots.lineage`) | Validator tests; v5→v6 migration with data kept; no pack field can change policy | Open questions in `docs/PACK_FORMAT.md` |
 | 4 | Create `Victorious93/victorbots-packs` — **repo created (public, MIT)** with the QA Auditor example pack; CI validator and further starter packs still later | Packs contain no executable content; official index is fetched over HTTPS | Repo created |
 | 5 | Pack install over HTTPS with the review screen and official store UI — **built (not released)**; publish-as-PR browser hand-off still later | Tampered pack refused; nothing installs without the Install tap; no token stored | No |
 | 6 | (droidcommand-AI) COMPANION_ASSIST `models` task and optional `model` / `model_used` | That repo's JVM tests incl. old-client compatibility; excluded apps still refused | **[Don]** contract |
