@@ -1,6 +1,11 @@
 # VictorBots changelog — Victorious Framework
 
-## Unreleased (schema v6)
+## Unreleased (schema v7)
+
+### Added
+- Bot packs: **Clone, Build on, Edit and Publish as PR** (roadmap §6). More → Bot packs → *Clone, edit or publish a bot* (or the same button on an installed pack). Clone makes an independent copy (new uid, not part of the install, so uninstall never removes it); Build on does the same and opens the editor; both record lineage: pack id, version, SHA-256 of the exact `pack.json` bytes, repository, commit and pack-local bot id. Edit marks a pack bot as edited, so uninstall keeps it, and a kept pack bot now keeps its lineage. Publish as PR exports a `pack.json` that passes the app's own validator (no provider, model, policy, project, memories or chats; refused if the text looks like a key or links to a program/archive), shows the matching `index.json` entry, copies either to the clipboard, and opens GitHub's new-file page (or fork page) for `Victorious93/victorbots-packs` **in the browser**. No GitHub token, no network write from the app. Additive schema **v7** (`bots.lineage`, empty for existing bots). `PackLineage` (pure Java) + `PackScreens`. New `PackLineageTest`; `MigrationTest` covers v6→v7 with data kept.
+- Review screen warns when a pack is not from the official store (Don's rule: any public GitHub repo, with a warning).
+- Emulator smoke test also opens the clone screen for a built-in bot and clones it.
 
 ### Fixed
 - Narrow-screen cosmetics from the emulator smoke test (320×640, API 30). Bottom-bar labels stay on one line: "Teams" no longer wraps to "Team / s" (`Ui.navButton`: single line, no default Button min-width, slightly smaller text and padding, same neon colours). The chat header no longer repeats the provider name when it already matches the kind, so the built-in DroidCommand profile reads "DroidCommand AI · no model set · Cloud allowed" instead of "DroidCommand AI · DroidCommand AI · …" (`Profile.describe`, `Gateway.Plan.header`). New JVM checks in `ChatHeaderTest`. No schema change, no new permission.
