@@ -47,6 +47,7 @@ final class MoreScreens {
       case "tasks": back(body); tasks(body); return;
       case "backup": back(body); backup(body); return;
       case "dca": back(body); dcaLink(body); return;
+      case "tiers": back(body); tiers(body); return;
       case "folders": back(body); folders(body); return;
       case "packs": back(body); packs.render(body); return;
       default: menu(body);
@@ -72,6 +73,7 @@ final class MoreScreens {
         {"folders", "Bot folders", "One folder you choose; each bot saves files and chat exports only in its own subfolder."},
         {"packs", "Bot packs", "Install bots from the official store or a public GitHub repository, after you review the source and instructions."},
         {"dca", "DroidCommand link", "Pairing, pinned certificate, text chat vs execution."},
+        {"tiers", "Capability tiers", "Non-root, Shizuku and root: what DroidCommand reports, your switches and the audit log. VictorBots never runs privileged actions."},
     };
     for (String[] it : items) {
       LinearLayout c = ui.card(body);
@@ -685,6 +687,56 @@ final class MoreScreens {
     h.refresh();
   }
 
+  // ------------------------------------------------------------------ capability tiers
+  private void tiers(LinearLayout body) {
+    long now = System.currentTimeMillis();
+    Tiers.Report rep = Tiers.load(app.kv);
+    body.addView(ui.text("CAPABILITY TIERS", 11, Ui.ACCENT));
+    body.addView(ui.heading("What can run, and who runs it.", 28));
+    LinearLayout why = ui.card(body);
+    why.addView(ui.text("VictorBots never runs anything privileged. It has no Shizuku code, no root code and no shell. Privileged actions, if you ever use them, run in DroidCommand AI, which shows its own Allow screen for every action. VictorBots only proposes, shows you the tier an action needs, and keeps an audit log. Two independent approvals, no standing grants.", 13, Ui.MUTED));
+    for (Policy.Tier t : Policy.Tier.values()) {
+      LinearLayout c = ui.card(body);
+      Tiers.Status st = rep.of(t, now);
+      c.addView(ui.text("TIER " + t.ordinal() + " · " + t.label.toUpperCase(Locale.ROOT), 10, Ui.ACCENT));
+      c.addView(ui.heading(st.label, 20));
+      if (t == Policy.Tier.NON_ROOT) {
+        c.addView(ui.text("Always on. Everything VictorBots does needs no privileges. DroidCommand's read-only capabilities (for example listing apps) are sent only after you tap Allow in DroidCommand.", 12, Ui.MUTED));
+      } else {
+        c.addView(ui.text(st == Tiers.Status.AVAILABLE ? "DroidCommand reports this tier as available." : st == Tiers.Status.UNKNOWN ? "The last report is old or unclear. Ask DroidCommand again." : "DroidCommand does not report this tier as available, so actions needing it show as unavailable and nothing is sent.", 12, Ui.MUTED));
+        Switch sw = ui.toggle(c, "Let VictorBots consider actions that need " + t.label + " (off by default)", Policy.tierSwitchOn(app.kv, t));
+        sw.setOnCheckedChangeListener((b, on) -> Policy.setTierSwitch(app.kv, t, on));
+        c.addView(ui.text("Even when this is on, this version of VictorBots does not send privileged actions. The switch only records your choice for the future.", 11, Ui.WARN));
+      }
+    }
+    LinearLayout ask = ui.card(body);
+    ask.addView(ui.text(rep.checkedAt == 0 ? "Not asked yet. Shizuku and root show as unavailable until DroidCommand reports them." : "Last asked " + new Date(rep.checkedAt) + ". " + rep.source, 12, Ui.MUTED));
+    ask.addView(ui.text("Asking is read-only: it sends no action. A DroidCommand build without tier reporting leaves both optional tiers unavailable.", 11, Ui.MUTED));
+    ask.addView(ui.button("Ask DroidCommand which tiers it reports", () -> askTiers(), false));
+    body.addView(ui.text("AUDIT LOG", 11, Ui.ACCENT));
+    body.addView(ui.text("Every decision about sending an action to DroidCommand, newest first. It keeps the last " + AuditLog.MAX_ENTRIES + " entries on this phone, stores a short hash instead of arguments, and is not part of backups. Only a receipt marked executed counts as success.", 12, Ui.MUTED));
+    List<AuditLog.Entry> entries = app.audit.list();
+    if (entries.isEmpty()) body.addView(ui.text("Nothing yet.", 13, Ui.MUTED));
+    for (int i = 0; i < Math.min(30, entries.size()); i++) {
+      AuditLog.Entry e = entries.get(i);
+      LinearLayout c = ui.card(body);
+      c.addView(ui.text(e.label(), 13, e.isSuccess() ? Ui.ACCENT : Ui.WARN));
+      c.addView(ui.text(e.capability + " · tier " + e.tier + (e.argsHash.isEmpty() ? "" : " · args #" + e.argsHash) + "\n" + new Date(e.time) + (e.note.isEmpty() ? "" : "\n" + e.note), 11, Ui.MUTED));
+    }
+  }
+
+  private void askTiers() {
+    try {
+      android.content.SharedPreferences sp = h.act().getSharedPreferences("settings", 0);
+      DcaBridge.verify(h.act(), sp.getString("pin", DcaBridge.DEBUG_PIN));
+      sp.edit().remove("dca_exec_job").remove("dca_exec_check").putBoolean("dca_exec_discover", true).commit();
+      app.gate.discover(new DcaExecSender(h), Ids.uid());
+    } catch (Exception e) {
+      h.act().getSharedPreferences("settings", 0).edit().remove("dca_exec_discover").commit();
+      h.error(e);
+    }
+  }
+
   // ------------------------------------------------------------------ DroidCommand
   private void dcaLink(LinearLayout body) {
     android.content.SharedPreferences prefs = h.act().getSharedPreferences("settings", 0);
@@ -700,6 +752,7 @@ final class MoreScreens {
       status.addView(ui.text("Certificate not trusted · requests blocked", 14, Ui.WARN));
     }
     status.addView(ui.text("Text chat (COMPANION_ASSIST): " + (prefs.getBoolean("dca_verified", false) ? "a reply was received before" : "not verified yet") + ". A matching certificate alone does not prove registration.\nExecution (COMPANION_EXEC): separate contract, needs a DroidCommand build that includes it. Discovery/receipt/Allow all happen in DroidCommand; VictorBots has no approve button of its own.", 12, Ui.MUTED));
+    status.addView(ui.button("Capability tiers and audit log", () -> h.go("More", "tiers", 0), false));
     status.addView(ui.button("Show installed fingerprint", () -> { try { ui.info("DroidCommand SHA-256", DcaBridge.fingerprint(h.act())); } catch (Exception e) { h.error(e); } }, false));
     LinearLayout comms = ui.card(body);
     comms.addView(ui.text("Messaging (COMPANION_COMMS)", 14, Ui.ACCENT));
