@@ -253,6 +253,12 @@ That change belongs in `Victorious93/droidcommand-AI`, must follow its instructi
 
 All tiers are opt-in, detected at runtime and degrade gracefully: if a tier disappears (Shizuku stops, root revoked), actions that need it show "unavailable" and stay un-run; the app and all lower tiers keep working. **[Certain]** `COMPANION_EXEC` v1 today reports no tier information, so the detection above needs a small additive field in droidcommand-AI.
 
+### Built in VictorBots (step 12) and what still needs droidcommand-AI
+
+**[Certain]** Built, not released, never run on a device: the tier model (`Tiers`), More → Capability tiers, `ActionGate` with `DcaExecSender` as its only transport, owner tier switches in `Policy` (off by default), and a local `AuditLog` (settings store, no schema change). `ActionGateTest` source-scans that nothing else reaches the sender.
+
+**Proposed, not built, in droidcommand-AI (additive, protocol v1 unchanged):** the `discover` reply may add an optional object `"tiers":{"shizuku":"available|unavailable","root":"available|unavailable"}` (booleans or `{"available":true}` are also read). VictorBots treats a missing object as "unavailable", a missing or unrecognised value as "unknown", and a report older than 24 h as "unknown". A report never enables anything: this version of `ActionGate` refuses every privileged action whatever DroidCommand says.
+
 ### Proposed features per tier (all PLANNED)
 
 **Tier 0, non-root:** everything in this roadmap that needs no privileges (items 1–8); DroidCommand's own non-privileged read-only capabilities (starting with `device.apps.list`).
@@ -305,13 +311,13 @@ Each is its own PR. Items marked **[Don]** need his decision before work starts.
 | 9 | Widget, quick-ask and Quick Settings tile — **built (not released)** | Widget/tile never send; quick-ask obeys policy and confirmation | No |
 | 10 | Voice: system dictation and read-aloud, off by default | No speech API touched while off | Minor [Don] |
 | 11 | Routine templates and completion notifications — **built (not released)** | `RoutineAttachTest` green; templates start switched off | No |
-| 12 | Tier display and `ActionGate` with no privileged execution; (droidcommand-AI) `discover` reports tiers | Source-scan test; absent tiers → "unavailable", nothing sent | **[Don]** question 1 |
+| 12 | Tier display and `ActionGate` with no privileged execution — **VictorBots side built (not released)**; (droidcommand-AI) `discover` reports tiers — **not built** | Source-scan test; absent tiers → "unavailable", nothing sent | Decided: question 1 = A |
 | 13 | (droidcommand-AI) first privileged named capabilities; VictorBots proposal flow with two OK screens and audit entries | Receipt mapping; denied/expired never success; audit entries written | **[Don]** capability list |
 
 Items 6, 12 (DroidCommand part) and 13 are changes to **droidcommand-AI**, which has its own repository, instructions and security docs; VictorBots' side waits for them.
 
 ## 11. Top 3 open questions for Don
 
-1. **Who runs privileged actions (Shizuku/ShizukuV/root)?** (A, recommended) DroidCommand only; VictorBots proposes, displays tiers and keeps the audit trail, with no Shizuku or `su` code in VictorBots. (B) VictorBots integrates the Shizuku API itself (needs `AGENTS.md` and the "no third-party libraries" claim changed, adds an MIT dependency to credit). (C) No privileged tiers for now.
+1. **Who runs privileged actions (Shizuku/ShizukuV/root)?** **DECIDED by Don on Dec 2, 2026: option A, DroidCommand only.** VictorBots has no Shizuku or root code and adds no library; it proposes, shows the tiers and keeps the audit trail. Built in VictorBots (step 12): the tier screen, `ActionGate` and the audit log. Options as offered: (A, recommended) DroidCommand only; VictorBots proposes, displays tiers and keeps the audit trail, with no Shizuku or `su` code in VictorBots. (B) VictorBots integrates the Shizuku API itself (needs `AGENTS.md` and the "no third-party libraries" claim changed, adds an MIT dependency to credit). (C) No privileged tiers for now.
 2. **How should DroidCommand bots pick a model?** (A, recommended) Add the additive `models` task and optional `model` / `model_used` to `COMPANION_ASSIST` in droidcommand-AI, with VictorBots falling back to DroidCommand's default. (B) Leave it as is; VictorBots only says "DroidCommand chooses the model". (C) Carry model choice through `COMPANION_EXEC` instead.
 3. **Where do bot packs live, and under what licence?** (A, recommended) A new public `Victorious93/victorbots-packs` repo, pinned-tag HTTPS install, pull-request publishing through the browser, and an MIT licence for the packs (your call on the licence). (B) Bundle the starter packs inside the APK only, no network install yet. (C) Defer packs and do chat polish, folders and widget first.
