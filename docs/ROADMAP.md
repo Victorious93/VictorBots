@@ -100,7 +100,7 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 **Never run on a device [Certain]:** pinning the widget, tapping it, the launcher shortcut, adding or tapping the Quick Settings tile, the keyboard appearing and the widget's or tile's look on a real launcher or shade are unverified.
 **Needs Don?** No.
 
-## 6. Bot pack store (Don's own packs) — PLANNED
+## 6. Bot pack store (Don's own packs) — BUILT (not released, never run on a device)
 
 **Built [Certain] in the pack format + install/store PRs (not released, never run on a device).** The formal v1 specification, JSON Schema and an example pack are in `docs/PACK_FORMAT.md`, `docs/pack.schema.json`, `docs/index.schema.json` and `docs/examples/pack-example/`. Open questions for Don remain at the end of `docs/PACK_FORMAT.md`. More → Bot packs loads the official store (`Victorious93/victorbots-packs`, now a public MIT repo) or installs from a public GitHub repository, pinned to a commit, after a confirm screen. Additive schema v6. The sketch below is the earlier proposal; where it disagrees, the formal document and the shipped code win.
 
@@ -240,7 +240,7 @@ That change belongs in `Victorious93/droidcommand-AI`, must follow its instructi
 **Acceptance (VictorBots side):** old DroidCommand (no `models` support) → picker hidden, chat unchanged; new DroidCommand → picker lists returned models, the chosen id is sent, `model_used` is shown, mismatch is displayed not hidden; the signer pin check still runs first.
 **Needs Don?** Yes (approve the contract; see the questions).
 
-## 9. Capability tiers (non-root, Shizuku, root) — PLANNED
+## 9. Capability tiers (non-root, Shizuku, root) — display, ActionGate and audit BUILT; privileged proposals PLANNED
 
 ### Who owns what [Certain]
 
