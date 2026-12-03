@@ -158,6 +158,10 @@ Draft rules (whether avatars are allowed at all is an open question):
 
 Workspace backups still do not export avatar image bytes. **[Certain]** A pack is a separate installation path, not a backup.
 
+**Install behaviour (app 0.2.0, schema v7).** The app fetches each avatar from the same pinned commit and hosts as `pack.json`, with no redirect off those hosts and a 256 KB cap, then checks the size, the PNG signature and header, the 512 px limit, and the SHA-256 from the manifest. The confirm screen shows the verified image before Install. If any of that fails the bot keeps its symbol and the owner sees a note; an avatar problem never fails the install. Uninstall deletes the image of a bot it deletes, and keeps the image of an edited bot.
+
+**Publish behaviour.** *Publish as PR* can include the bot's avatar (shrunk to the limits and re-encoded, with its digest), routine templates and writing styles, each chosen by a checkbox that starts unticked. Routines become templates only (`PHONE`, daily or weekly, no tool, no schedule state, time zone or arguments); styles keep only the name, `global` scope and acceptable examples. The browser cannot prefill a PNG, so the app saves the PNG for the owner to upload to the same branch; the index entry lists every file with its digest.
+
 ## 9. Explicit exclusions
 
 A pack, its index entry, and any file in the pack folder must not contain:
