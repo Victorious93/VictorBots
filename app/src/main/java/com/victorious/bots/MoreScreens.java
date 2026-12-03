@@ -49,6 +49,7 @@ final class MoreScreens {
       case "dca": back(body); dcaLink(body); return;
       case "tiers": back(body); tiers(body); return;
       case "folders": back(body); folders(body); return;
+      case "voice": back(body); voice(body); return;
       case "packs": back(body); packs.render(body); return;
       default: menu(body);
     }
@@ -71,6 +72,7 @@ final class MoreScreens {
         {"tasks", "Task drafts", "Notes to yourself. Status here is manual."},
         {"backup", "Backup & restore", "Versioned export; restore with preview and conflict handling."},
         {"folders", "Bot folders", "One folder you choose; each bot saves files and chat exports only in its own subfolder."},
+        {"voice", "Voice", "Dictation into the message box and read-aloud of a reply. Both off until you turn them on."},
         {"packs", "Bot packs", "Install bots from the official store or a public GitHub repository, after you review the source and instructions."},
         {"dca", "DroidCommand link", "Pairing, pinned certificate, text chat vs execution."},
         {"tiers", "Capability tiers", "Non-root, Shizuku and root: what DroidCommand reports, your switches and the audit log. VictorBots never runs privileged actions."},
@@ -82,6 +84,23 @@ final class MoreScreens {
       c.addView(ui.button("Open", () -> h.go("More", it[0], 0), false));
     }
     body.addView(ui.text("VictorBots 0.2.0 · development build signed with a public development key. See MANUAL.md for setup, security and troubleshooting.", 11, Ui.MUTED));
+  }
+
+  // ------------------------------------------------------------------ voice
+  private void voice(LinearLayout body) {
+    body.addView(ui.text("VOICE", 11, Ui.ACCENT));
+    body.addView(ui.heading("Speak and listen.", 28));
+    body.addView(ui.text("Off by default. VictorBots has no microphone permission and never records you. There is no wake word and nothing listens in the background.", 13, Ui.MUTED));
+    voiceCard(body, "Dictation", Voice.dictationOn(app.kv), Voice.DISCLOSURE_DICTATION, "Turn on dictation", "Turn off dictation", on -> Voice.setDictation(app.kv, on));
+    voiceCard(body, "Read aloud", Voice.readAloudOn(app.kv), Voice.DISCLOSURE_READ_ALOUD, "Turn on read aloud", "Turn off read aloud", on -> Voice.setReadAloud(app.kv, on));
+  }
+
+  private void voiceCard(LinearLayout body, String title, boolean on, String disclosure, String onLabel, String offLabel, java.util.function.Consumer<Boolean> set) {
+    LinearLayout c = ui.card(body);
+    c.addView(ui.heading(title + (on ? " — on" : " — off"), 17));
+    c.addView(ui.text(disclosure, 12, Ui.MUTED));
+    if (on) c.addView(ui.button(offLabel, () -> { set.accept(false); h.refresh(); }, false));
+    else c.addView(ui.button(onLabel + "…", () -> ui.confirm(onLabel + "?", disclosure, "Turn on", () -> { set.accept(true); h.refresh(); }), false));
   }
 
   // ------------------------------------------------------------------ memory
