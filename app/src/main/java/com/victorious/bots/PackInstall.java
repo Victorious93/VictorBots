@@ -32,6 +32,10 @@ public final class PackInstall {
     public final long installId;
     public final List<Long> botIds;
     public final List<Long> styleIds;
+    /** Avatars that were not installed, and why. Never empty text. The bots keep their symbol. */
+    public final List<String> notes = new ArrayList<>();
+    /** Local bot ids whose pack avatar image was stored. */
+    public final List<Long> avatarBotIds = new ArrayList<>();
 
     Result(long installId, List<Long> botIds, List<Long> styleIds) {
       this.installId = installId;
@@ -46,6 +50,18 @@ public final class PackInstall {
    * after the owner picks a bot and a time zone.
    */
   public static Result apply(Db db, String manifestText, Provenance prov, String appVersion) {
+    return apply(db, manifestText, prov, appVersion, null, null);
+  }
+
+  /**
+   * As above, and also stores each bot's pack avatar. {@code files} maps file name to the bytes
+   * fetched from the pinned commit. Every avatar is checked again here (size, PNG signature and
+   * header, pixel size, SHA-256 from the manifest). An avatar that fails, or any failure of the
+   * store, leaves the bot on its symbol and adds a note to the result; it never fails the install.
+   * Avatars are written after the database transaction commits.
+   */
+  public static Result apply(Db db, String manifestText, Provenance prov, String appVersion,
+      java.util.Map<String, byte[]> files, PackAvatar.Store store) {
     if (prov == null) throw new IllegalArgumentException("A source and commit are required.");
     Packs.Errors err = Packs.errors();
     Packs.Pack pack = Packs.parseManifest(manifestText, err);
@@ -53,15 +69,43 @@ public final class PackInstall {
     byte[] bytes = manifestText.getBytes(StandardCharsets.UTF_8);
     if (!Packs.sha256(bytes).equals(prov.sha256))
       throw new IllegalArgumentException("The pack digest does not match the pinned SHA-256.");
-    Packs.verifyBytes(pack, bytes, null, null, err);
+    // Avatar problems are notes, not errors: handled per bot below.
+    Packs.verifyBytes(pack, bytes, files, null, err, new ArrayList<String>());
     Packs.appNewEnough(pack.minAppVersion, appVersion, err);
     if (!err.ok()) throw new IllegalArgumentException(first(err));
     try {
-      return db.tx(() -> write(db, pack, manifestText, prov));
+      Result result = db.tx(() -> write(db, pack, manifestText, prov));
+      installAvatars(db, pack, result, files, store);
+      return result;
     } catch (Exception e) {
       if (e instanceof IllegalArgumentException) throw (IllegalArgumentException) e;
       if (e instanceof RuntimeException) throw (RuntimeException) e;
       throw new IllegalArgumentException(e.getMessage() == null ? "Could not install the pack." : e.getMessage());
+    }
+  }
+
+  private static void installAvatars(Db db, Packs.Pack pack, Result result, java.util.Map<String, byte[]> files, PackAvatar.Store store) {
+    for (int i = 0; i < pack.bots.size() && i < result.botIds.size(); i++) {
+      Packs.Bot b = pack.bots.get(i);
+      if (b.avatar == null) continue;
+      long id = result.botIds.get(i);
+      String why;
+      byte[] body = files == null ? null : files.get(b.avatar.file);
+      if (store == null) why = "avatar images are not available here";
+      else if (files == null) why = "the image was not downloaded";
+      else why = PackAvatar.problem(b.avatar, body);
+      if (why == null) {
+        try {
+          String name = store.save(id, body);
+          if (name == null || name.isEmpty() || name.contains("/") || name.contains("..")) throw new IllegalStateException("bad stored name");
+          db.update("UPDATE bots SET image=? WHERE id=?", name, id);
+          result.avatarBotIds.add(id);
+          continue;
+        } catch (Exception e) {
+          why = "the image could not be saved";
+        }
+      }
+      result.notes.add("The avatar for " + b.name + " was not installed: " + why + ". It uses its symbol instead.");
     }
   }
 
@@ -126,11 +170,17 @@ public final class PackInstall {
    * Style profiles are left in place.
    */
   public static void uninstall(Db db, long installId, boolean deleteBotsWithChats) {
+    uninstall(db, installId, deleteBotsWithChats, null);
+  }
+
+  /** As above; also removes the stored avatar image of each bot that is deleted (never of a bot that stays). */
+  public static void uninstall(Db db, long installId, boolean deleteBotsWithChats, PackAvatar.Store store) {
+    final List<String> orphaned = new ArrayList<>();
     JSONObject row = db.one("SELECT id FROM pack_installs WHERE id=?", installId);
     if (row == null) throw new IllegalArgumentException("That pack is not installed.");
     try {
       db.tx(() -> {
-        for (JSONObject b : db.rows("SELECT id,pack_modified FROM bots WHERE pack_install=?", installId)) {
+        for (JSONObject b : db.rows("SELECT id,pack_modified,image FROM bots WHERE pack_install=?", installId)) {
           long id = b.optLong("id");
           boolean modified = b.optLong("pack_modified") == 1;
           long chats = db.count("SELECT COUNT(*) n FROM chats WHERE bot=?", id);
@@ -138,6 +188,8 @@ public final class PackInstall {
             PackLineage.keepAfterUninstall(db, id);
             db.update("UPDATE bots SET pack_install=0 WHERE id=?", id);
           } else {
+            String img = b.optString("image");
+            if (PackAvatar.isStoredName(img)) orphaned.add(img);
             db.update("DELETE FROM bots WHERE id=?", id);
           }
         }
@@ -150,6 +202,15 @@ public final class PackInstall {
         db.update("DELETE FROM pack_installs WHERE id=?", installId);
         return null;
       });
+      if (store != null) {
+        for (String img : orphaned) {
+          try {
+            store.delete(img);
+          } catch (RuntimeException ignored) {
+            // best effort; the bot is already gone
+          }
+        }
+      }
     } catch (Exception e) {
       if (e instanceof IllegalArgumentException) throw (IllegalArgumentException) e;
       if (e instanceof RuntimeException) throw (RuntimeException) e;

@@ -307,6 +307,16 @@ public final class Packs {
    * the index entry. Avatar image decode/size is left to the installer (needs a PNG decoder).
    */
   public static void verifyBytes(Pack pack, byte[] packJson, Map<String, byte[]> files, IndexEntry entry, Errors err) {
+    verifyBytes(pack, packJson, files, entry, err, null);
+  }
+
+  /**
+   * Like {@link #verifyBytes(Pack, byte[], Map, IndexEntry, Errors)}, but when {@code avatarNotes}
+   * is non-null a problem with an avatar image (missing, too big, not a PNG, wrong digest, not
+   * listed in the index) is added there as a plain-English note instead of failing the pack. The
+   * bot then keeps its symbol. Everything else is still a hard error.
+   */
+  public static void verifyBytes(Pack pack, byte[] packJson, Map<String, byte[]> files, IndexEntry entry, Errors err, List<String> avatarNotes) {
     if (pack == null) {
       err.add("No pack to verify.");
       return;
@@ -342,28 +352,40 @@ public final class Packs {
           if (!packDigest.equals(f.sha256)) err.add("Index files sha256 for pack.json does not match the bytes.");
         } else {
           byte[] body = all.get(f.path);
-          if (body == null) err.add("Listed file “" + f.path + "” is missing.");
-          else if (!sha256(body).equals(f.sha256)) err.add("SHA-256 of “" + f.path + "” does not match the index.");
+          boolean soft = avatarNotes != null && isAvatarFile(pack, f.path);
+          if (body == null) {
+            if (!soft) err.add("Listed file “" + f.path + "” is missing.");
+          } else if (!sha256(body).equals(f.sha256)) {
+            if (soft) avatarNotes.add("The avatar “" + f.path + "” does not match the index digest, so it was not used.");
+            else err.add("SHA-256 of “" + f.path + "” does not match the index.");
+          }
         }
       }
       if (!sawPack) err.add("Index files must include pack.json.");
     }
     for (Bot b : pack.bots) {
       if (b.avatar == null) continue;
+      Errors ae = avatarNotes == null ? err : errors();
       byte[] body = all.get(b.avatar.file);
       if (body == null) {
-        err.add("Avatar “" + b.avatar.file + "” is missing.");
+        ae.add("Avatar “" + b.avatar.file + "” is missing.");
         continue;
       }
-      if (body.length > MAX_AVATAR_BYTES) err.add("Avatar “" + b.avatar.file + "” is larger than 256 KB.");
-      if (!sha256(body).equals(b.avatar.sha256)) err.add("SHA-256 of “" + b.avatar.file + "” does not match the manifest.");
-      pngSize(body, "Avatar “" + b.avatar.file + "”", err);
+      if (body.length > MAX_AVATAR_BYTES) ae.add("Avatar “" + b.avatar.file + "” is larger than 256 KB.");
+      if (!sha256(body).equals(b.avatar.sha256)) ae.add("SHA-256 of “" + b.avatar.file + "” does not match the manifest.");
+      pngSize(body, "Avatar “" + b.avatar.file + "”", ae);
       if (entry != null) {
         boolean listed = false;
         for (FileHash f : entry.files) if (f.path.equals(b.avatar.file)) listed = true;
-        if (!listed) err.add("Avatar “" + b.avatar.file + "” is not listed in the index.");
+        if (!listed) ae.add("Avatar “" + b.avatar.file + "” is not listed in the index.");
       }
+      if (avatarNotes != null) for (String m : ae.errors) avatarNotes.add(m + " " + b.name + " keeps its symbol.");
     }
+  }
+
+  private static boolean isAvatarFile(Pack pack, String path) {
+    for (Bot b : pack.bots) if (b.avatar != null && b.avatar.file.equals(path)) return true;
+    return false;
   }
 
   /** True when the running app version is at least {@code minAppVersion}. */
