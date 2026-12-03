@@ -46,7 +46,7 @@ VictorBots owns bot profiles, conversations, team coordination, memory controls 
 | **Backup** | Versioned export (v2); restore with preview, conflict handling (keep mine / add copies), validation, one transaction, integrity check. Never exports keys, avatars, logs or policy. Reads 0.1.0 (v1) backups. |
 | **Routines** | Opt-in, created switched off. Ready-made templates (Morning brief, Evening wrap-up, Weekly review) pre-fill a phone routine that stays off until you switch it on. PC routines run on the PC runner's clock (continue when the phone is offline). Phone routines use Android's inexact JobScheduler (≈15 min at best) and the same policy. A run is *succeeded* only after its work finished. Optional completion notifications (off until you accept them) name the outcome and whether the run was on this phone or your PC; they do not include the model's reply. Each routine has a summary beyond the run history. On Android 13+ the app asks for `POST_NOTIFICATIONS` only when you opt in, never at launch. *Unit-tested only, never run on a device.* |
 | **Connectors** | Read-only access through MCP servers *your PC runner is configured to expose*, enabled per bot, revocable. Owner-driven attach, or (opt-in per bot, workspace chosen by you) the bot's model can call the allow-listed read-only tools itself, bounded and listed under each reply. No write/exec tools. VictorBots installs nothing. *Model-driven calls: unit-tested only, not run on a device or with a real model.* |
-| **Communication agents (preview)** | Writing-style profiles from your own messages (versions, rollback, corrections that never learn from unapproved AI text), per-conversation bot assignment, Approval-mode default, and the `COMPANION_COMMS` client codec. **JVM-tested only: no screen, no service, never run on a device.** See `ARCHITECTURE.md`, `MANUAL.md` §10, `VERIFICATION.md`. |
+| **Communication agents (preview)** | Writing-style profiles from your own messages (versions, rollback, corrections that never learn from unapproved AI text), per-conversation bot assignment, Approval-mode default, and the `COMPANION_COMMS` client (More → DroidCommand AI: connection check, conversation list, review-only draft picker, shared-folder browser). **JVM-tested only; the screens were never run on a device or against a live droidcommand-AI.** Style and communication tables are not in the backup yet. See `ARCHITECTURE.md`, `MANUAL.md` §10, `VERIFICATION.md`. |
 
 ## Screenshots
 
@@ -108,14 +108,16 @@ How-to: [MANUAL.md](MANUAL.md) (setup, security, backup and troubleshooting). Wh
 
 ## Roadmap
 
-**Planned, not built.** The items below are not in the app yet (the parentheses note what already exists); the full proposal, with what is already built, the open questions and the suggested pull-request order, is in **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+The full proposal, with what is built, the open questions and the suggested pull-request order, is in **[docs/ROADMAP.md](docs/ROADMAP.md)**. "Built" below means implemented and JVM-tested (some also emulator smoke-tested in CI); **nothing here has been run on a physical device**, see [VERIFICATION.md](VERIFICATION.md).
 
-- Voice: dictation and read-aloud, off by default.
-- DroidCommand phone actions, only through DroidCommand's own `COMPANION_EXEC` contract and its Allow screen, never automatic.
-- Bot packs: first-party packs in a planned `Victorious93/victorbots-packs` repository, plain JSON with no executable code, installed over HTTPS after a review screen.
-- Per-bot folders (Storage Access Framework) that a file manager such as VictorFiles can browse.
-- Per-bot chat models, including a model choice for DroidCommand bots that needs a new contract in droidcommand-AI (today `COMPANION_ASSIST` cannot carry or list models).
-- Optional capability tiers (non-root default; Shizuku/ShizukuV and root only through DroidCommand, opt-in, with an OK for every action).
+**Planned, not built:**
+
+- Voice: dictation (system recognizer) and read-aloud, off by default.
+- DroidCommand phone actions with two OKs (VictorBots confirmation, then DroidCommand's Allow screen). `ActionGate` exists but refuses every privileged action; this needs new named capabilities in droidcommand-AI first.
+- Retry/Edit in team chats, a screen-reader pass, and sharing artifact files (text only today).
+- Style and communication tables in the backup format.
+
+**Built, not released, never run on a device:** bot packs (official store, GitHub install, clone/publish as PR, avatars), per-bot folders and Share to…, per-chat provider switch, per-bot DroidCommand model picker (written against droidcommand-AI PR #397, **unmerged**), capability tiers display, `ActionGate` and the audit log, widget / launcher shortcut / Quick Settings tile, routine templates and notifications.
 
 ## Victorious fleet
 
