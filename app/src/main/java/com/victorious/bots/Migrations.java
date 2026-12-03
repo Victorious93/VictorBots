@@ -10,7 +10,7 @@ import java.util.List;
  * foreign_key_check afterwards.
  */
 public final class Migrations {
-  public static final int VERSION = 7;
+  public static final int VERSION = 8;
 
   /** The schema shipped in VictorBots 0.1.0 (database version 1), unchanged. */
   public static List<String> v1() {
@@ -236,6 +236,16 @@ public final class Migrations {
     return s;
   }
 
+  /**
+   * 0.7.x: per-bot DroidCommand model. One additive column holding DroidCommand's opaque model id (or
+   * empty for "DroidCommand default"). It is an id only: no key, endpoint or label.
+   */
+  public static List<String> v8() {
+    List<String> s = new ArrayList<>();
+    s.add("ALTER TABLE bots ADD COLUMN dca_model TEXT NOT NULL DEFAULT ''");
+    return s;
+  }
+
   public static void run(Db db, List<String> sql) {
     for (String s : sql) db.exec(s);
   }
@@ -249,6 +259,7 @@ public final class Migrations {
     if (from < 5) run(db, v5());
     if (from < 6) run(db, v6());
     if (from < 7) run(db, v7());
+    if (from < 8) run(db, v8());
   }
 
   private Migrations() {}

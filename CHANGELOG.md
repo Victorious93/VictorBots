@@ -1,6 +1,15 @@
 # VictorBots changelog — Victorious Framework
 
-## Unreleased (schema v7)
+## Unreleased (schema v8)
+
+### Added (per-bot DroidCommand model, roadmap 8b and steps 6-7)
+- **Built against droidcommand-AI PR #397, which is unmerged; not device-tested; no paired DroidCommand reply was ever observed.** Bot editor → **DroidCommand model**: a picker with **DroidCommand default** first, filled from a cached list. **Load models from DroidCommand** is owner-initiated, sends only `{"v":1,"task":"models"}` (no chat text), needs DroidCommand's Allow tap and counts as the one outstanding DroidCommand request (a chat reply, a job request or another load blocks it). The list is cached with its load time (ids, labels and providers only).
+- Assist requests add `"model"` only when the bot has one. The chat header shows the model only when DroidCommand reported `model_used` (label from the cache, else the raw id); with none it says **DroidCommand chose the model**, and an unconfirmed choice reads "Model requested". Older DroidCommand (cancelled, ignored task, no models), a reply without `model_used`, or a routed policy all fall back to that wording and the default path.
+- `unknown_model` shows a clear error and offers *Reload models* or *Clear the choice*; `model_selection_disabled_by_policy` explains and offers *Clear the choice*. Neither retries or switches to another model.
+- Defensive parsing (`DcaModels`, pure Java): reply ≤ 100,000 characters, ≤ 64 models, ids 1–160 characters with no control characters and matched exactly, labels cleaned and cut at 120, `default_id` kept only if listed, a damaged cache is treated as empty.
+- Additive schema **v8**: `bots.dca_model` (empty = default). Workspace export carries the id only; an invalid id in a backup is dropped. `DcaModelsTest`; `MigrationTest` covers v7→v8 with data kept. The emulator smoke test opens the bot editor's model picker. No new permission.
+
+## Unreleased, earlier entries (schema v7)
 
 ### Added
 - Bot packs: **Clone, Build on, Edit and Publish as PR** (roadmap §6). More → Bot packs → *Clone, edit or publish a bot* (or the same button on an installed pack). Clone makes an independent copy (new uid, not part of the install, so uninstall never removes it); Build on does the same and opens the editor; both record lineage: pack id, version, SHA-256 of the exact `pack.json` bytes, repository, commit and pack-local bot id. Edit marks a pack bot as edited, so uninstall keeps it, and a kept pack bot now keeps its lineage. Publish as PR exports a `pack.json` that passes the app's own validator (no provider, model, policy, project, memories or chats; refused if the text looks like a key or links to a program/archive), shows the matching `index.json` entry, copies either to the clipboard, and opens GitHub's new-file page (or fork page) for `Victorious93/victorbots-packs` **in the browser**. No GitHub token, no network write from the app. Additive schema **v7** (`bots.lineage`, empty for existing bots). `PackLineage` (pure Java) + `PackScreens`. New `PackLineageTest`; `MigrationTest` covers v6→v7 with data kept.

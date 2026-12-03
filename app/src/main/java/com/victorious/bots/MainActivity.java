@@ -24,7 +24,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity implements Host {
-  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47;
+  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47, DCA_MODELS = 48;
   private BotApp app;
   private Ui ui;
   private SharedPreferences prefs;
@@ -392,6 +392,8 @@ public final class MainActivity extends Activity implements Host {
     provider.setSelection(sel);
     form.addView(provider);
     EditText model = ui.field(form, "Model override (blank = the profile's model)", b.optString("model"), false);
+    final String[] dcaPick = {b.optString("dca_model")};
+    addDcaModelPicker(form, id, dcaPick);
     String[] pol = {"", "pc_only", "pc_preferred"};
     String[] poln = {"Inherit the owner's policy", "Stricter: PC only for this bot", "Stricter: PC first, cloud only if I confirm"};
     form.addView(ui.text("Policy for this bot (can only be stricter than your global policy)", 12, Ui.ACCENT));
@@ -407,11 +409,124 @@ public final class MainActivity extends Activity implements Host {
       int pi = provider.getSelectedItemPosition();
       String re = reasoning.getText().toString().trim();
       if (!re.matches("[a-z]{0,12}")) throw new IllegalArgumentException("Reasoning effort is a short lowercase word such as low, medium or high.");
-      app.db.update("UPDATE bots SET profile=?,model=?,policy=?,project=?,reasoning=? WHERE id=?", pi == 0 ? null : (Object) all.get(pi - 1).id, model.getText().toString().trim(), pol[policy.getSelectedItemPosition()], project.getText().toString().trim(), re, saved);
+      app.db.update("UPDATE bots SET profile=?,model=?,policy=?,project=?,reasoning=?,dca_model=? WHERE id=?", pi == 0 ? null : (Object) all.get(pi - 1).id, model.getText().toString().trim(), pol[policy.getSelectedItemPosition()], project.getText().toString().trim(), re, dcaPick[0], saved);
       PackInstall.markModified(app.db, saved);
       render();
       return true;
     }, null);
+  }
+
+
+  // ---------------------------------------------------------------- DroidCommand model choice
+  private static final long MODELS_PENDING_MS = 5 * 60 * 1000L;
+
+  DcaModels.Cache dcaCache() {
+    return DcaModels.cacheFromJson(prefs.getString("dca_models_cache", ""));
+  }
+
+  /** True while a chat reply, a job request or a model-list request to DroidCommand is waiting. */
+  private boolean dcaBusy() {
+    long since = prefs.getLong("dca_models_pending", 0);
+    return prefs.getLong("dca_reply", 0) != 0 || prefs.getLong("dca_exec_job", 0) != 0 || (since != 0 && System.currentTimeMillis() - since < MODELS_PENDING_MS);
+  }
+
+  /** The bot editor's "DroidCommand model" section: a picker over the cached list and an owner-initiated load. */
+  private void addDcaModelPicker(LinearLayout form, long botIdForEdit, String[] pick) {
+    DcaModels.Cache cache = dcaCache();
+    form.addView(ui.text("DroidCommand model (used only when this bot's provider is DroidCommand AI)", 12, Ui.ACCENT));
+    List<String> ids = new ArrayList<>(), names = new ArrayList<>();
+    ids.add("");
+    names.add(DcaModels.DEFAULT_LABEL + (cache.defaultId == null ? "" : " (now: " + cache.labelOrId(cache.defaultId) + ")"));
+    for (DcaModels.Model m : cache.models) {
+      ids.add(m.id);
+      names.add(m.label + (m.provider.isEmpty() ? "" : " · " + m.provider));
+    }
+    if (!pick[0].isEmpty() && !cache.has(pick[0])) {
+      ids.add(pick[0]);
+      names.add(pick[0] + " (saved; not in the last list)");
+    }
+    Spinner sp = new Spinner(this);
+    sp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
+    sp.setSelection(Math.max(0, ids.indexOf(pick[0])));
+    sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+      @Override public void onItemSelected(AdapterView<?> p, View v, int position, long rowId) { pick[0] = ids.get(position); }
+      @Override public void onNothingSelected(AdapterView<?> p) {}
+    });
+    form.addView(sp);
+    form.addView(ui.text(cache.loadedAt == 0 ? "No model list loaded yet. DroidCommand picks the model until you choose one." : "List loaded " + new java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.US).format(new java.util.Date(cache.loadedAt)) + " · " + cache.models.size() + " model(s)", 11, Ui.MUTED));
+    if (botIdForEdit == 0) {
+      form.addView(ui.text("Save the bot first to load DroidCommand's models.", 11, Ui.MUTED));
+      return;
+    }
+    form.addView(ui.button("Load models from DroidCommand", () -> loadDcaModels(botIdForEdit), false));
+    form.addView(ui.text("Loading opens DroidCommand and asks you to Allow. Nothing from any chat is sent. Unsaved edits in this form are not kept.", 11, Ui.MUTED));
+  }
+
+  /** Owner-initiated. One DroidCommand request at a time. */
+  private void loadDcaModels(long editBotId) {
+    try {
+      if (dcaBusy()) throw new IllegalStateException("A DroidCommand request is already pending. Finish it first.");
+      DcaBridge.verify(this, prefs.getString("pin", DcaBridge.DEBUG_PIN));
+      Intent request = DcaBridge.modelsRequest();
+      prefs.edit().putLong("dca_models_pending", System.currentTimeMillis()).putLong("dca_models_bot", editBotId).commit();
+      try {
+        startActivityForResult(request, DCA_MODELS);
+      } catch (Exception e) {
+        prefs.edit().remove("dca_models_pending").remove("dca_models_bot").apply();
+        throw new IllegalStateException("DroidCommand companion interface could not be opened. Install a compatible build.");
+      }
+    } catch (Exception e) {
+      error(e);
+    }
+  }
+
+  private void onDcaModels(int result, Intent data) {
+    long editBot = prefs.getLong("dca_models_bot", 0);
+    prefs.edit().remove("dca_models_pending").remove("dca_models_bot").apply();
+    DcaModels.Listing l;
+    if (result == RESULT_OK) {
+      try {
+        DcaBridge.verify(this, prefs.getString("pin", DcaBridge.DEBUG_PIN));
+        l = DcaBridge.modelsResult(data);
+      } catch (Exception e) {
+        error(e);
+        return;
+      }
+    } else {
+      l = DcaModels.parseList(null);
+      ui.toast("DroidCommand cancelled or does not support model choice. Chats keep using " + DcaModels.DEFAULT_LABEL + ".");
+    }
+    if (l.supported) {
+      prefs.edit().putString("dca_models_cache", DcaModels.cacheFrom(l, System.currentTimeMillis()).toJson()).apply();
+      ui.toast(l.models.size() + " model(s) loaded" + (l.truncated ? " (list cut at " + DcaModels.MAX_MODELS + ")" : ""));
+    } else if (result == RESULT_OK) {
+      ui.info("No model list", l.note);
+    }
+    if (editBot != 0) {
+      try { editBot(editBot); } catch (Exception e) { error(e); }
+    }
+  }
+
+  /** After unknown_model or a policy refusal: say so plainly and offer reload or clear. Never retries. */
+  private void offerDcaModelFix(DcaModels.Kind kind) {
+    final long bid = botId;
+    String clear = "Clear the choice (" + DcaModels.DEFAULT_LABEL + ")";
+    if (kind == DcaModels.Kind.UNKNOWN_MODEL) {
+      ui.choose("Model not available", new String[] {"Reload models from DroidCommand", clear, "Keep the choice"}, which -> {
+        if (which == 0) loadDcaModels(bid);
+        else if (which == 1) clearDcaModel(bid);
+      });
+    } else {
+      ui.choose("Model choice is switched off", new String[] {clear, "Keep the choice"}, which -> {
+        if (which == 0) clearDcaModel(bid);
+      });
+    }
+  }
+
+  private void clearDcaModel(long bid) {
+    app.db.update("UPDATE bots SET dca_model='' WHERE id=?", bid);
+    ui.toast("DroidCommand will pick the model for this bot");
+    render();
   }
 
   // ---------------------------------------------------------------- DM chat
@@ -431,7 +546,10 @@ public final class MainActivity extends Activity implements Host {
     LinearLayout title = ui.column();
     title.setPadding(ui.dp(12), 0, ui.dp(8), 0);
     title.addView(ui.heading(bot.optString("name"), 18));
-    title.addView(ui.text(plan.header(), 11, plan.decision.allowed ? Ui.ACCENT : Ui.WARN));
+    String headerLine = plan.profile != null && plan.profile.kind == Policy.Kind.DROIDCOMMAND
+        ? plan.header(DcaModels.headerPart(bot.optString("dca_model"), DcaModels.last(app.db, chatId), dcaCache()))
+        : plan.header();
+    title.addView(ui.text(headerLine, 11, plan.decision.allowed ? Ui.ACCENT : Ui.WARN));
     title.addView(ui.text(eff.describe(), 10, eff.source == ChatProvider.Source.CHAT ? Ui.ACCENT : Ui.MUTED));
     head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
     head.addView(ui.button("⇄", this::chatProviderMenu, false), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
@@ -932,11 +1050,13 @@ public final class MainActivity extends Activity implements Host {
 
   /** DroidCommand answers only after its own consent screen; it is never used for unattended work. */
   private void sendViaDroidCommand(JSONObject bot, JSONObject chatRow, String text, String input, Gateway.Plan plan, ChatHistory.Replacement replace) throws Exception {
-    if (prefs.getLong("dca_reply", 0) != 0) throw new IllegalStateException("A DroidCommand request is already pending. Finish it or stop waiting in its conversation first.");
+    if (dcaBusy()) throw new IllegalStateException("A DroidCommand request is already pending. Finish it or stop waiting in its conversation first.");
     DcaBridge.verify(this, prefs.getString("pin", DcaBridge.DEBUG_PIN));
+    final String asked = bot.optString("dca_model");
     List<Rules.Turn> turns = Rules.context(app.store.history(chatId, replace == null ? null : replace.ids), bot.optString("instructions") + Memory.block(app.memory.retrieve(botId, bot.optString("project"), text, app.memory.budgetTokens(), 3.0)), text);
-    Intent request = DcaBridge.request(turns);
-    ui.confirm("Send to DroidCommand AI?", "This sends the bot instructions, approved memory and recent chat (character-budgeted, up to 60,000 characters; DroidCommand reports no token counts) to DroidCommand. DroidCommand then asks you to Allow, and decides which model and where text goes. VictorBots cannot verify that destination.\n\nPolicy: " + plan.mode.label, "Send", () -> {
+    Intent request = DcaBridge.request(turns, asked);
+    String modelLine = asked.isEmpty() ? "DroidCommand decides which model and where text goes." : "This bot asks DroidCommand for the model “" + dcaCache().labelOrId(asked) + "”; DroidCommand decides where text goes and may refuse.";
+    ui.confirm("Send to DroidCommand AI?", "This sends the bot instructions, approved memory and recent chat (character-budgeted, up to 60,000 characters; DroidCommand reports no token counts) to DroidCommand. DroidCommand then asks you to Allow. " + modelLine + " VictorBots cannot verify that destination.\n\nPolicy: " + plan.mode.label, "Send", () -> {
       try {
         if (app.store.pending(chatId)) return;
         if (replace != null) {
@@ -947,7 +1067,7 @@ public final class MainActivity extends Activity implements Host {
         app.db.update("UPDATE chats SET title=? WHERE id=? AND title='New conversation'", Ui.clip(input, 65), chatId);
         long reply = app.store.message(chatId, "system", "Waiting for DroidCommand consent…", "pending");
         draft = "";
-        prefs.edit().putLong("dca_reply", reply).putLong("dca_chat", chatId).commit();
+        prefs.edit().putLong("dca_reply", reply).putLong("dca_chat", chatId).putString("dca_asked", asked).commit();
         try {
           startActivityForResult(request, DCA);
         } catch (Exception e) {
@@ -978,14 +1098,22 @@ public final class MainActivity extends Activity implements Host {
     try {
       if (request == DCA) {
         long reply = prefs.getLong("dca_reply", 0);
-        prefs.edit().remove("dca_reply").remove("dca_chat").apply();
+        String asked = prefs.getString("dca_asked", "");
+        prefs.edit().remove("dca_reply").remove("dca_chat").remove("dca_asked").apply();
         if (reply != 0) {
           if (result == RESULT_OK) {
             try {
               DcaBridge.verify(this, prefs.getString("pin", DcaBridge.DEBUG_PIN));
-              app.store.finish(reply, DcaBridge.result(data), true);
-              app.gateway.logDroidCommand(botId, Policy.Purpose.CHAT, true, "");
-              prefs.edit().putBoolean("dca_verified", true).apply();
+              DcaModels.Assist a = DcaBridge.reply(data);
+              if (a.kind == DcaModels.Kind.OK) {
+                app.store.finish(reply, a.text, true, DcaModels.replyMeta(asked, a.modelUsed));
+                app.gateway.logDroidCommand(botId, Policy.Purpose.CHAT, true, "");
+                prefs.edit().putBoolean("dca_verified", true).apply();
+              } else {
+                app.store.finish(reply, a.message, false);
+                app.gateway.logDroidCommand(botId, Policy.Purpose.CHAT, false, a.kind == DcaModels.Kind.UNKNOWN_MODEL ? "unknown model" : a.kind == DcaModels.Kind.POLICY ? "model choice off by policy" : "bad reply");
+                if (a.kind == DcaModels.Kind.UNKNOWN_MODEL || a.kind == DcaModels.Kind.POLICY) offerDcaModelFix(a.kind);
+              }
             } catch (Exception e) {
               app.store.finish(reply, e.getMessage(), false);
               app.gateway.logDroidCommand(botId, Policy.Purpose.CHAT, false, "bad reply");
@@ -995,7 +1123,8 @@ public final class MainActivity extends Activity implements Host {
             app.gateway.logDroidCommand(botId, Policy.Purpose.CHAT, false, "cancelled");
           }
         }
-      } else if (request == DCA_EXEC) jobsScreen.onDcaResult(result, data);
+      } else if (request == DCA_MODELS) onDcaModels(result, data);
+      else if (request == DCA_EXEC) jobsScreen.onDcaResult(result, data);
       else if (result == RESULT_OK && data != null) {
         if (request == EXPORT && data.getData() != null) {
           try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
