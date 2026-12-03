@@ -35,6 +35,11 @@ public final class DcaBridge {
   }
 
   public static Intent request(List<Rules.Turn> turns) throws JSONException {
+    return request(turns, null);
+  }
+
+  /** {@code model} is DroidCommand's opaque id; it is added only when the bot has one set. */
+  public static Intent request(List<Rules.Turn> turns, String model) throws JSONException {
     StringBuilder transcript = new StringBuilder();
     for (Rules.Turn t : turns) {
       transcript
@@ -45,14 +50,18 @@ public final class DcaBridge {
     }
     if (transcript.length() > 60000)
       throw new IllegalArgumentException("DroidCommand prompt exceeds 60,000 characters.");
-    String json =
+    JSONObject req =
         new JSONObject()
             .put("v", 1)
             .put("task", "assist")
             .put("capability", "companion.assist")
             .put("prompt", transcript.toString())
-            .put("destructive", false)
-            .toString();
+            .put("destructive", false);
+    if (model != null && !model.isEmpty()) {
+      if (!DcaModels.validId(model)) throw new IllegalArgumentException("The saved DroidCommand model id is not valid. Choose again.");
+      req.put("model", model);
+    }
+    String json = req.toString();
     return new Intent(ACTION)
         .setComponent(
             new ComponentName(
@@ -60,20 +69,27 @@ public final class DcaBridge {
         .putExtra(REQUEST, json);
   }
 
+  /** Request for the model list: {@code {"v":1,"task":"models"}} and nothing from any chat. */
+  public static Intent modelsRequest() {
+    return new Intent(ACTION)
+        .setComponent(
+            new ComponentName(
+                PACKAGE, "ai.droidcommand.app.companionassist.CompanionAssistActivity"))
+        .putExtra(REQUEST, DcaModels.listRequest());
+  }
+
+  public static DcaModels.Listing modelsResult(Intent data) {
+    return DcaModels.parseList(data == null ? null : data.getStringExtra(RESULT));
+  }
+
+  public static DcaModels.Assist reply(Intent data) {
+    return DcaModels.parseAssist(data == null ? null : data.getStringExtra(RESULT));
+  }
+
   public static String result(Intent data) throws Exception {
-    String raw = data == null ? null : data.getStringExtra(RESULT);
-    if (raw == null || raw.length() > 600000)
-      throw new IllegalArgumentException("Missing or oversized DroidCommand reply.");
-    JSONObject o = new JSONObject(raw);
-    if (o.optInt("v", -1) != 1 || !(o.opt("ok") instanceof Boolean))
-      throw new IllegalArgumentException("Unsupported DroidCommand reply.");
-    if (!o.getBoolean("ok"))
-      throw new IllegalArgumentException(
-          "DroidCommand could not complete the request. Check its provider configuration.");
-    Object t = o.opt("text");
-    if (!(t instanceof String) || ((String) t).isEmpty())
-      throw new IllegalArgumentException("DroidCommand returned no text.");
-    return (String) t;
+    DcaModels.Assist a = reply(data);
+    if (a.kind != DcaModels.Kind.OK) throw new IllegalArgumentException(a.message);
+    return a.text;
   }
 
   private DcaBridge() {}

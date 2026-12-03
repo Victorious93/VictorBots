@@ -227,6 +227,12 @@ def main():
     i += 1
     if tap_text("Open conversation"):
         step(i, "chat-chief-of-staff", "Chief of Staff")
+        # Bot editor: the per-bot DroidCommand model picker (nothing is loaded; DroidCommand is not installed in CI).
+        i += 1
+        if tap_text("⋮", exact=True) and tap_text("Edit bot (provider, model, policy)"):
+            step(i, "bot-editor-dca-model", "DroidCommand model", scroll=6)
+            sh("input keyevent 4")  # dismiss the editor without saving
+            time.sleep(1)
     sh("input keyevent 4")  # back to the list (MainActivity.onBackPressed)
     time.sleep(1.5)
     i += 1

@@ -203,7 +203,7 @@ Each is a *text-only* helper. None claims it can act on a device or a PC. None t
 **Acceptance:** with no folder chosen nothing is written; revoking the grant in Android settings is detected and the UI says so; a bot name with path separators cannot escape its folder (tests on the name-to-folder function); backup export never includes the tree URI.
 **Needs Don?** No.
 
-## 8. Per-bot chat models — PLANNED (part a mostly built, part b needs a contract)
+## 8. Per-bot chat models — part a built, part b BUILT against droidcommand-AI PR #397 (unmerged; not device-tested)
 
 ### (a) Each bot picks its own provider, with a workspace default — largely built
 
@@ -213,7 +213,13 @@ Each is a *text-only* helper. None claims it can act on a device or a PC. None t
 
 **BUILT in the per-chat provider PR (not released, never run on a device):** `ChatProvider` and the chat header's **⇄** picker. It needed one additive column after all (`chats.profile`, schema v5) so the choice persists per chat. Policy tests are unchanged and `ChatProviderTest` checks that the switch never edits the bot.
 
-### (b) DroidCommand bots choose a specific model — NOT possible today
+### (b) DroidCommand bots choose a specific model — BUILT in VictorBots against droidcommand-AI PR #397 (unmerged, not device-tested)
+
+**BUILT [Certain] (not released; JVM-tested and emulator-smoke-tested only; never run against a real DroidCommand).** Built against PR #397's real code and `docs/ENTRY_POINTS.md` (`models` list with `{id,label,provider}` and optional `default_id`; optional `model` on assist; `unknown_model`; `model_selection_disabled_by_policy`; optional `model_used`, omitted under a routed policy). The final contract differs from the proposal below (the list uses `provider`, not `where`; `default_id`, not `default`). In VictorBots: bot editor → **DroidCommand model** picker, filled by an owner-initiated **Load models from DroidCommand** (one DroidCommand request at a time; it needs DroidCommand's Allow tap; nothing from any chat is sent). The list is cached with its load time and the default choice is **DroidCommand default** (no `model` sent). `model` is sent only when the bot has one. The chat header names the model only from `model_used` (label from the cache, else the raw id); with none it says **DroidCommand chose the model**, and a choice that was never confirmed reads "Model requested". `unknown_model` and the policy refusal show a clear message, offer *reload* or *clear the choice*, and never retry or switch models. Older DroidCommand (cancelled, ignored task, no models) means the default path unchanged. Per-bot id stored in `bots.dca_model` (additive schema **v8**) and exported as an id only. Code: `DcaModels` (pure Java codec), `DcaBridge`, `MainActivity`; tests: `DcaModelsTest`, `MigrationTest`. Safe to ship before #397 merges [Likely]: today's DroidCommand answers the list request with a cancel or ignores it, and everything falls back. **Not done:** nothing is verified against a device or a paired reply, and the picker is shown (with only the default) on older DroidCommand rather than hidden, so the owner can always try loading.
+
+The sections below are the original analysis and proposal, kept for history.
+
+### (b, original) DroidCommand bots choose a specific model — was NOT possible before PR #397
 
 **Finding [Certain]** (read from `core-security/.../InboundEntryPoints.kt` and `CompanionAssistActivity.kt` in droidcommand-AI `main`, plus `DcaBridge.java` here):
 
@@ -308,8 +314,8 @@ Each is its own PR. Items marked **[Don]** need his decision before work starts.
 | 3 | Pack format, validator, additive schema v6 — **built (not released)** (`docs/PACK_FORMAT.md`); Clone/Edit/Build-on and publish-as-PR **built (not released)** with additive schema v7 (`bots.lineage`) | Validator tests; v5→v6 migration with data kept; no pack field can change policy | Open questions in `docs/PACK_FORMAT.md` |
 | 4 | Create `Victorious93/victorbots-packs` — **repo created (public, MIT)** with the QA Auditor example pack; CI validator and further starter packs still later | Packs contain no executable content; official index is fetched over HTTPS | Repo created |
 | 5 | Pack install over HTTPS with the review screen and official store UI — **built (not released)**; publish-as-PR browser hand-off still later | Tampered pack refused; nothing installs without the Install tap; no token stored | No |
-| 6 | (droidcommand-AI) COMPANION_ASSIST `models` task and optional `model` / `model_used` | That repo's JVM tests incl. old-client compatibility; excluded apps still refused | **[Don]** contract |
-| 7 | VictorBots DroidCommand model picker with default fallback | Old DroidCommand → picker hidden; `model_used` shown | No (after 6) |
+| 6 | (droidcommand-AI) COMPANION_ASSIST `models` task and optional `model` / `model_used` — **PR #397 open, unmerged, not device-tested** | That repo's JVM tests incl. old-client compatibility; excluded apps still refused | **[Don]** contract |
+| 7 | VictorBots DroidCommand model picker with default fallback — **built (not released) against PR #397, not device-tested** (additive schema v8, `bots.dca_model`) | Old DroidCommand → "DroidCommand chose the model", nothing breaks; `model_used` shown; `DcaModelsTest` | No |
 | 8 | Per-bot SAF folders, folder-safe names, "Share to…" — **built (not released)** | Name-escape tests; revoked grant detected; backup excludes URIs | No |
 | 9 | Widget, quick-ask and Quick Settings tile — **built (not released)** | Widget/tile never send; quick-ask obeys policy and confirmation | No |
 | 10 | Voice: system dictation and read-aloud, off by default | No speech API touched while off | Minor [Don] |
