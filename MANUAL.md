@@ -77,6 +77,10 @@ Jobs tab. Create a draft (PC runner tool, DroidCommand capability, or manual not
 
 **Bot packs.** More → Bot packs. **Load official store** lists packs in [Victorious93/victorbots-packs](https://github.com/Victorious93/victorbots-packs) at the current `main` commit (the commit SHA is shown). Or enter a public `github.com` repository, a branch, tag or full commit SHA, and a pack id, then **Review this pack…**. The review screen shows the repository, the full commit, the license, file digests and every bot's full instructions. Nothing is installed until you tap **Install**. A pack cannot include API keys or executable code, does not change your policy, and does not grant tools. Installed bots start in Approval mode. A pack routine template is added only if you apply it, and the routine stays off until you switch it on. Uninstall removes unmodified pack bots that have no chats; edited bots and chats are left. VictorBots stores no GitHub token. The format is in `docs/PACK_FORMAT.md`. *Not yet tried on a device.*
 
+### Voice (More → Voice)
+
+Off until you turn it on, each part separately, after a screen that explains the privacy trade-off. **Dictation** shows a 🎤 button beside the paperclip; it opens your phone's own speech recognizer, and the words it returns appear in the message box for you to correct. VictorBots has no microphone permission and never records you. Nothing is sent until you press Send, and then your usual policy and confirmations apply. **Read aloud** adds a button to each finished reply and speaks it when you tap it. If the button reports no recognizer or no voice, install or enable one in Android settings. Team chats do not have these buttons yet.
+
 ## 9. Troubleshooting
 
 | Symptom | Likely cause / action |
