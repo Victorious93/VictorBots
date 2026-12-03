@@ -257,12 +257,24 @@ def publish_walk(i):
     if not tap_ci("Continue", exact=True):
         return i
     i += 1
-    nodes = step(i, "publish-form", "ALSO INCLUDE FOR")
+    nodes = step(i, "publish-form", "Pack id (kebab-case")
+    # author is required; its field shows the hint when empty
+    if tap_ci("Your name or GitHub user name", exact=True, scroll=6):
+        sh("input text SmokeTester")
+        time.sleep(1)
+        if ime_shown():
+            sh("input keyevent 111", check=False)  # ESCAPE hides the keyboard without closing the dialog
+            time.sleep(1)
+            if ime_shown():
+                sh("input keyevent 4", check=False)
+                time.sleep(1)
     # tick every extra the form offers (avatar image, routine templates, writing styles)
     ticked = []
     prefixes = ("Avatar image (PNG", "Routine template:", "Writing style:")
+    seen_inc = set()
     for _ in range(14):
         nodes = dump()
+        seen_inc |= set(t for t in texts(nodes) if t.startswith("ALSO INCLUDE FOR"))
         new = [n for n in nodes if n[0].startswith(prefixes) and n[0] not in ticked]
         if new:
             tap(new[0])
@@ -277,16 +289,9 @@ def publish_walk(i):
             break
     print("publish form: ticked %d extra box(es): %s" % (len(ticked), ticked), flush=True)
     notes.append("publish form ticked extras: %d" % len(ticked))
-    # author is required; its field shows the hint when empty
-    if tap_ci("Your name or GitHub user name", scroll=6):
-        sh("input text SmokeTester")
-        time.sleep(1)
-        if ime_shown():
-            sh("input keyevent 111", check=False)  # ESCAPE hides the keyboard without closing the dialog
-            time.sleep(1)
-            if ime_shown():
-                sh("input keyevent 4", check=False)
-                time.sleep(1)
+    print("publish form sections:", sorted(seen_inc), flush=True)
+    if len(seen_inc) < 2:
+        failures.append("publish-form: expected an 'ALSO INCLUDE FOR' section for each of the two bots, saw %s" % sorted(seen_inc))
     i += 1
     shot(i, "publish-form-filled")
     if not tap_ci("Export", exact=True, scroll=4):
@@ -322,15 +327,14 @@ def avatar_install(i):
     why = ""
     while time.time() < end:
         nodes = dump()
-        if find(nodes, lambda t: t == "Review\u2026"):
+        if find(nodes, lambda t: "at commit " in t and t.startswith("Lists packs in")):
             loaded = True
             break
-        err = [t for t in texts(nodes) if any(k in t.lower() for k in ("could not", "unable", "timed out", "timeout", "failed", "unknown host", "network", "resolve"))]
-        if err and find(nodes, lambda t: t == "Reload official store" or t == "Load official store"):
-            why = err[0]
-            time.sleep(3)
-            if find(dump(), lambda t: t == "Review\u2026"):
-                loaded = True
+        # a failed load shows its reason in the Official store card next to the Reload button
+        card = [t for t in texts(nodes) if t.startswith("Lists packs in")]
+        status = [n[0] for n in nodes if n[0] and n[0] != "Loading\u2026" and any(k in n[0].lower() for k in ("could not", "unable", "timed out", "timeout", "failed", "unknown host", "network", "resolve", "refused", "http"))]
+        if card and status and not find(nodes, lambda t: t == "Loading\u2026"):
+            why = status[0]
             break
         time.sleep(2)
     i += 1
@@ -353,12 +357,14 @@ def avatar_install(i):
     if not head:
         failures.append("avatar-install: DroidCommand Coach is not listed in the official store")
         return i
-    below = [n for n in nodes if n[0] == "Review\u2026" and n[2][1] >= head[2][3]]
-    if not below:
+    below = []
+    for _ in range(4):
+        below = [n for n in nodes if n[0] == "Review\u2026" and head and n[2][1] >= head[2][3]]
+        if below:
+            break
         scroll_down()
         nodes = dump()
         head = find(nodes, lambda t: t == "DroidCommand Coach")
-        below = [n for n in nodes if n[0] == "Review\u2026" and head and n[2][1] >= head[2][3]]
     if not below:
         failures.append("avatar-install: no Review button under DroidCommand Coach")
         return i
