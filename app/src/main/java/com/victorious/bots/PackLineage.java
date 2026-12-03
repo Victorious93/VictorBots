@@ -674,16 +674,35 @@ public final class PackLineage {
     return "https://github.com/" + Packs.STORE_OWNER + "/" + Packs.STORE_REPO + "/fork";
   }
 
+  /** GitHub's upload page for the pack folder, where avatar PNGs are added in the same pull request. */
+  public static String uploadUrl(String packId) {
+    if (!Packs.isSlug(packId)) throw new IllegalArgumentException("The pack id must be kebab-case.");
+    return "https://github.com/" + Packs.STORE_OWNER + "/" + Packs.STORE_REPO + "/upload/main/packs/" + packId;
+  }
+
   /** Step-by-step text shown with the Publish buttons. */
   public static String steps(String packId, boolean prefilled) {
-    return "1. Tap Copy pack.json.\n"
-        + "2. Tap Open GitHub. Sign in there if asked. If you cannot write to " + Packs.STORE_OWNER + "/" + Packs.STORE_REPO
-        + ", GitHub offers to fork it for you; accept.\n"
-        + "3. The new file is packs/" + packId + "/pack.json. "
-        + (prefilled ? "Its text is already filled in; check it matches." : "Paste the copied text into the file.") + "\n"
-        + "4. Tap Commit changes (or Propose changes), then Create pull request.\n"
-        + "5. In the pull request, add the index.json entry shown below (or ask a maintainer to). The repository's Validate packs check must pass before it can be merged.\n\n"
-        + "VictorBots does not send anything to GitHub and stores no GitHub token. Everything happens in your browser.";
+    return steps(packId, prefilled, null);
+  }
+
+  /** As above; with avatar files it adds the save-and-upload steps (the browser cannot prefill a PNG). */
+  public static String steps(String packId, boolean prefilled, List<String> avatarFiles) {
+    boolean img = avatarFiles != null && !avatarFiles.isEmpty();
+    StringBuilder b = new StringBuilder();
+    b.append("1. Tap Copy pack.json.\n");
+    b.append("2. Tap Open GitHub. Sign in there if asked. If you cannot write to " + Packs.STORE_OWNER + "/" + Packs.STORE_REPO
+        + ", GitHub offers to fork it for you; accept.\n");
+    b.append("3. The new file is packs/" + packId + "/pack.json. "
+        + (prefilled ? "Its text is already filled in; check it matches." : "Paste the copied text into the file.") + "\n");
+    b.append("4. Tap Commit changes (or Propose changes). Do not open the pull request yet if you have images to add.\n");
+    int n = 5;
+    if (img) {
+      b.append(n++ + ". Tap Save for each image (" + String.join(", ", avatarFiles) + ") and keep the file name. Then tap Open the GitHub upload page, drop the saved PNGs into packs/" + packId + "/ on the same branch, and commit.\n");
+    }
+    b.append(n++ + ". Create the pull request.\n");
+    b.append(n + ". In the pull request, add the index.json entry shown below (or ask a maintainer to). The entry lists every file with its SHA-256. The repository's Validate packs check must pass before it can be merged.\n\n");
+    b.append("VictorBots does not send anything to GitHub and stores no GitHub token. Everything happens in your browser.");
+    return b.toString();
   }
 
   // ---------------------------------------------------------------- internals
