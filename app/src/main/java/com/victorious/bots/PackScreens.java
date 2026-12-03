@@ -259,8 +259,8 @@ final class PackScreens {
         ? "Edit changes this bot. It then counts as edited, so uninstalling the pack keeps it."
         : "Edit changes this bot's name, description, symbol, role hint and instructions.", 12, Ui.MUTED));
     body.addView(ui.button("Edit", () -> edit(botView), false));
-    body.addView(ui.text("Publish as PR exports a pack.json and opens GitHub in your browser, where you can fork the store and open a pull request. VictorBots sends nothing and stores no GitHub token.", 12, Ui.MUTED));
-    body.addView(ui.button("Publish as PR…", () -> publishForm(botView), false));
+    body.addView(ui.text("Publish as PR exports a pack.json (one to eight bots) and opens GitHub in your browser, where you can fork the store and open a pull request. VictorBots sends nothing and stores no GitHub token.", 12, Ui.MUTED));
+    body.addView(ui.button("Publish as PR…", () -> publishPick(botView), false));
     body.addView(ui.button("Back to Bot packs", () -> { botView = 0; h.refresh(); }, false));
   }
 
@@ -294,66 +294,94 @@ final class PackScreens {
     }, null);
   }
 
-  private void publishForm(long id) {
-    List<Long> ids = Collections.singletonList(id);
+  /** First step of Publish as PR: choose 1 to 8 bots for the pack. The bot you came from is ticked. */
+  private void publishPick(long current) {
+    List<JSONObject> all = app.db.rows("SELECT id,name FROM bots ORDER BY id");
+    LinearLayout form = ui.column();
+    form.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    form.addView(ui.text("Choose which bots go into the pack: 1 to " + Packs.MAX_BOTS + ". Nothing is shared yet; the next step lets you choose extras per bot.", 12, Ui.MUTED));
+    List<CheckBox> boxes = new ArrayList<>();
+    for (JSONObject b : all) {
+      CheckBox cb = check(form, b.optString("name"));
+      cb.setChecked(b.optLong("id") == current);
+      boxes.add(cb);
+    }
+    ui.form("Choose bots to publish", form, "Continue", () -> {
+      List<Long> ids = new ArrayList<>();
+      for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) ids.add(all.get(i).optLong("id"));
+      List<Long> checked = PackLineage.checkSelection(app.db, ids);
+      publishForm(checked);
+      return true;
+    }, null);
+  }
+
+  private void publishForm(List<Long> ids) {
     PackLineage.Meta m;
-    PackLineage.Candidates cand;
+    List<PackLineage.Candidates> cands = new ArrayList<>();
     try {
       m = PackLineage.suggestMeta(app.db, ids);
-      cand = PackLineage.candidates(app.db, id, avatarFiles);
+      for (long id : ids) cands.add(PackLineage.candidates(app.db, id, avatarFiles));
     } catch (Exception e) {
       h.error(e);
       return;
     }
     LinearLayout form = ui.column();
     form.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
-    form.addView(ui.text("The bot's name, description, symbol, role hint and instructions always go into the pack. Your providers, models, policy, project, memories and chats never do. Tick anything else you want to include; nothing extra is included unless you tick it.", 12, Ui.MUTED));
+    form.addView(ui.text("Each bot's name, description, symbol, role hint and instructions always go into the pack. Your providers, models, policy, project, memories and chats never do. Tick anything else you want to include; nothing extra is included unless you tick it.", 12, Ui.MUTED));
     EditText pid = ui.field(form, "Pack id (kebab-case, becomes the folder name)", m.id, false);
     EditText pname = ui.field(form, "Pack name", m.name, false);
     EditText pdesc = ui.field(form, "Pack description", m.description, false);
     EditText pver = ui.field(form, "Version (MAJOR.MINOR.PATCH)", m.version, false);
     EditText pauthor = ui.field(form, "Author (your name or GitHub user name)", m.author, false);
+    pauthor.setHint("Your name or GitHub user name");
     EditText plicense = ui.field(form, "License (SPDX id, for example MIT or Apache-2.0)", m.license, false);
 
-    form.addView(ui.text("ALSO INCLUDE", 11, Ui.ACCENT));
-    CheckBox avatarBox = null;
-    if (cand.hasAvatar && cand.avatarProblem == null) {
-      avatarBox = check(form, "Avatar image (PNG, shrunk to at most 512 px and 256 KB, with its SHA-256)");
-    } else if (cand.hasAvatar) {
-      form.addView(ui.text("Avatar image: cannot be included (" + cand.avatarProblem + "). The symbol is included instead.", 12, Ui.MUTED));
-    } else {
-      form.addView(ui.text("Avatar image: this bot has none; only its symbol is included.", 12, Ui.MUTED));
-    }
+    List<CheckBox> avatarBoxes = new ArrayList<>();
+    List<Long> avatarBots = new ArrayList<>();
     List<CheckBox> routineBoxes = new ArrayList<>();
     List<PackLineage.Candidate> routines = new ArrayList<>();
-    for (PackLineage.Candidate c : cand.routines) {
-      if (c.exportable()) {
-        routineBoxes.add(check(form, "Routine template: " + c.label));
-        routines.add(c);
-      } else form.addView(ui.text("Routine “" + c.label + "”: cannot be included (" + c.problem + ").", 12, Ui.MUTED));
+    List<CheckBox> styleBoxes = new ArrayList<>();
+    List<PackLineage.Candidate> styles = new ArrayList<>();
+    for (int k = 0; k < ids.size(); k++) {
+      long id = ids.get(k);
+      PackLineage.Candidates cand = cands.get(k);
+      JSONObject b = app.db.one("SELECT name FROM bots WHERE id=?", id);
+      form.addView(ui.text("ALSO INCLUDE FOR " + b.optString("name").toUpperCase(java.util.Locale.ROOT), 11, Ui.ACCENT));
+      if (cand.hasAvatar && cand.avatarProblem == null) {
+        avatarBoxes.add(check(form, "Avatar image (PNG, shrunk to at most 512 px and 256 KB, with its SHA-256)"));
+        avatarBots.add(id);
+      } else if (cand.hasAvatar) {
+        form.addView(ui.text("Avatar image: cannot be included (" + cand.avatarProblem + "). The symbol is included instead.", 12, Ui.MUTED));
+      } else {
+        form.addView(ui.text("Avatar image: this bot has none; only its symbol is included.", 12, Ui.MUTED));
+      }
+      for (PackLineage.Candidate c : cand.routines) {
+        if (c.exportable()) {
+          routineBoxes.add(check(form, "Routine template: " + c.label));
+          routines.add(c);
+        } else form.addView(ui.text("Routine “" + c.label + "”: cannot be included (" + c.problem + ").", 12, Ui.MUTED));
+      }
+      for (PackLineage.Candidate c : cand.styles) {
+        if (c.exportable()) {
+          styleBoxes.add(check(form, "Writing style: " + c.label));
+          styles.add(c);
+        } else form.addView(ui.text("Writing style “" + c.label + "”: cannot be included (" + c.problem + ").", 12, Ui.MUTED));
+      }
     }
     if (!routines.isEmpty())
       form.addView(ui.text("Routines are published as templates only: title, instruction and a daily or weekly time. They arrive switched off, with no time zone, run history, tool or arguments.", 12, Ui.MUTED));
-    List<CheckBox> styleBoxes = new ArrayList<>();
-    List<PackLineage.Candidate> styles = new ArrayList<>();
-    for (PackLineage.Candidate c : cand.styles) {
-      if (c.exportable()) {
-        styleBoxes.add(check(form, "Writing style: " + c.label));
-        styles.add(c);
-      } else form.addView(ui.text("Writing style “" + c.label + "”: cannot be included (" + c.problem + ").", 12, Ui.MUTED));
-    }
     if (!styles.isEmpty())
       form.addView(ui.text("Writing styles keep only the name and short examples without links, emails or numbers. No contacts.", 12, Ui.MUTED));
-    final CheckBox avBox = avatarBox;
     ui.form("Publish as PR", form, "Export", () -> {
       PackLineage.Meta meta = new PackLineage.Meta(pid.getText().toString(), pname.getText().toString(), pdesc.getText().toString(),
           pver.getText().toString(), pauthor.getText().toString(), plicense.getText().toString());
+      Set<Long> avs = new LinkedHashSet<>();
+      for (int i = 0; i < avatarBoxes.size(); i++) if (avatarBoxes.get(i).isChecked()) avs.add(avatarBots.get(i));
       Set<Long> rids = new LinkedHashSet<>();
       for (int i = 0; i < routines.size(); i++) if (routineBoxes.get(i).isChecked()) rids.add(routines.get(i).id);
       Set<Long> sids = new LinkedHashSet<>();
       for (int i = 0; i < styles.size(); i++) if (styleBoxes.get(i).isChecked()) sids.add(styles.get(i).id);
-      PackLineage.Options opts = new PackLineage.Options(avBox != null && avBox.isChecked(), rids, sids);
-      PackLineage.Bundle bundle = PackLineage.exportBundle(app.db, ids, meta, opts, avatarFiles);
+      PackLineage.Bundle bundle = PackLineage.exportBundle(app.db, ids, meta, PackLineage.Options.perBot(avs, rids, sids), avatarFiles);
       publishBundle = bundle;
       publishJson = bundle.packJson;
       publishId = meta.id;
