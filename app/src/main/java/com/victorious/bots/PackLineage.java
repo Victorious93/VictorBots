@@ -4,9 +4,11 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.json.JSONException;
@@ -236,17 +238,123 @@ public final class PackLineage {
     return new Meta(id, first.optString("name"), desc.length() > 240 ? desc.substring(0, 240) : desc, version, "", "MIT");
   }
 
+  /** What to add to the pack besides the bots' text. Nothing is included unless chosen. */
+  public static final class Options {
+    public final boolean avatars;
+    public final Set<Long> routineIds, styleIds;
+
+    public Options(boolean avatars, Set<Long> routineIds, Set<Long> styleIds) {
+      this.avatars = avatars;
+      this.routineIds = routineIds == null ? new LinkedHashSet<Long>() : new LinkedHashSet<>(routineIds);
+      this.styleIds = styleIds == null ? new LinkedHashSet<Long>() : new LinkedHashSet<>(styleIds);
+    }
+
+    public static Options none() {
+      return new Options(false, null, null);
+    }
+  }
+
+  /** One routine or writing style the owner may tick for publishing. */
+  public static final class Candidate {
+    public final long id;
+    public final String label;
+    /** Null when it can be exported; otherwise why it cannot (shown, never exported). */
+    public final String problem;
+
+    Candidate(long id, String label, String problem) {
+      this.id = id;
+      this.label = label;
+      this.problem = problem;
+    }
+
+    public boolean exportable() {
+      return problem == null;
+    }
+  }
+
+  /** What could be added for one bot. */
+  public static final class Candidates {
+    public final boolean hasAvatar;
+    public final String avatarProblem;
+    public final List<Candidate> routines = new ArrayList<>();
+    public final List<Candidate> styles = new ArrayList<>();
+
+    Candidates(boolean hasAvatar, String avatarProblem) {
+      this.hasAvatar = hasAvatar;
+      this.avatarProblem = avatarProblem;
+    }
+  }
+
+  /** The result of an export: pack.json, any avatar files, and notes about what was left out. */
+  public static final class Bundle {
+    public final String packJson;
+    /** File name (next to pack.json) to PNG bytes. Empty without avatars. */
+    public final Map<String, byte[]> files;
+    public final List<String> notes;
+    public final int routines, styles;
+
+    Bundle(String packJson, Map<String, byte[]> files, List<String> notes, int routines, int styles) {
+      this.packJson = packJson;
+      this.files = files;
+      this.notes = notes;
+      this.routines = routines;
+      this.styles = styles;
+    }
+
+    /** Names the pack folder holds: pack.json then the avatars. */
+    public List<String> fileNames() {
+      List<String> n = new ArrayList<>();
+      n.add("pack.json");
+      n.addAll(files.keySet());
+      return n;
+    }
+  }
+
+  /** The routines and writing styles attached to a bot, and whether its avatar image can be published. */
+  public static Candidates candidates(Db db, long botId, PackAvatar.Source images) {
+    JSONObject b = db.one("SELECT uid,image FROM bots WHERE id=?", botId);
+    if (b == null) throw new IllegalArgumentException("That bot no longer exists.");
+    String image = b.optString("image");
+    boolean has = !image.isEmpty();
+    String why = null;
+    if (has) why = avatarProblem(images, image, null);
+    Candidates c = new Candidates(has, why);
+    for (JSONObject r : db.rows("SELECT id,name,target,tool,instruction,schedule FROM routines WHERE bot=? ORDER BY id", botId)) {
+      String label = t(r.optString("name")) + " (" + r.optString("target") + ", " + safeSchedule(r.optString("schedule")) + ")";
+      c.routines.add(new Candidate(r.optLong("id"), label, routineProblem(r)));
+    }
+    for (JSONObject p : styleRows(db, botId, b.optString("uid"))) {
+      c.styles.add(new Candidate(p.optLong("id"), t(p.optString("name")), styleProblem(p)));
+    }
+    return c;
+  }
+
   /**
-   * Builds a schemaVersion 1 {@code pack.json} from local bots. Only safe bot fields are written;
-   * no provider, model, policy, project, connectors or memories. A {@code parent} is added from the
-   * first bot with pack lineage. The result is re-validated with {@link Packs#parseManifest}, and
-   * refused if any text looks like a credential or links to a program or archive.
+   * Builds a schemaVersion 1 {@code pack.json} from local bots, bots only. Only safe bot fields are
+   * written; no provider, model, policy, project, connectors or memories. See
+   * {@link #exportBundle} for avatars, routine templates and writing styles.
    */
   public static String export(Db db, List<Long> botIds, Meta meta) {
+    return exportBundle(db, botIds, meta, Options.none(), null).packJson;
+  }
+
+  /**
+   * Builds the pack for the chosen bots plus whatever {@code opts} adds. Avatars are PNGs (at most
+   * 256 KB and 512 px, shrunk by {@code images}) with their SHA-256 in the manifest. Routines become
+   * templates only: title, blurb, PHONE target, instruction and a daily or weekly time. They carry no
+   * enabled state, time zone, next run, arguments, tool or other id, so installing one never switches
+   * anything on. Writing styles carry only a name, the global scope and acceptable examples. The
+   * result is re-validated with {@link Packs#parseManifest} and {@link Packs#verifyBytes} against an
+   * index entry, refused if any text looks like a credential or links to a program or archive.
+   */
+  public static Bundle exportBundle(Db db, List<Long> botIds, Meta meta, Options opts, PackAvatar.Source images) {
     if (botIds == null || botIds.isEmpty()) throw new IllegalArgumentException("Choose at least one bot.");
     if (botIds.size() > Packs.MAX_BOTS) throw new IllegalArgumentException("A pack holds at most " + Packs.MAX_BOTS + " bots.");
     if (meta == null) throw new IllegalArgumentException("Fill in the pack details.");
     if (meta.author.isEmpty()) throw new IllegalArgumentException("Enter an author name (yours or a GitHub user name).");
+    if (opts == null) opts = Options.none();
+    List<String> notes = new ArrayList<>();
+    Map<String, byte[]> files = new LinkedHashMap<>();
     StringBuilder j = new StringBuilder();
     j.append("{\n");
     field(j, "schemaVersion", 1);
@@ -260,6 +368,8 @@ public final class PackLineage {
     Lineage parent = null;
     Set<String> ids = new LinkedHashSet<>();
     List<String> bots = new ArrayList<>();
+    List<String> botUids = new ArrayList<>();
+    List<Long> botRowIds = new ArrayList<>();
     for (long id : botIds) {
       JSONObject b = db.one("SELECT * FROM bots WHERE id=?", id);
       if (b == null) throw new IllegalArgumentException("A chosen bot no longer exists.");
@@ -268,6 +378,8 @@ public final class PackLineage {
       String bid = l != null && Packs.isSlug(l.packBotId) && KIND_INSTALLED.equals(l.kind) ? l.packBotId : suggestId(b.optString("name"));
       String base = bid;
       for (int n = 2; !ids.add(bid); n++) bid = trimId(base, "-" + n);
+      botUids.add(b.optString("uid"));
+      botRowIds.add(id);
       StringBuilder o = new StringBuilder("    {\n");
       field(o, "id", bid, "      ");
       field(o, "name", t(b.optString("name")), "      ");
@@ -275,6 +387,16 @@ public final class PackLineage {
       field(o, "instructions", t(b.optString("instructions")), "      ");
       if (!t(b.optString("avatar")).isEmpty()) field(o, "symbol", t(b.optString("avatar")), "      ");
       if (!t(b.optString("role_hint")).isEmpty()) field(o, "roleHint", t(b.optString("role_hint")), "      ");
+      if (opts.avatars && !b.optString("image").isEmpty()) {
+        byte[][] out = new byte[1][];
+        String why = avatarProblem(images, b.optString("image"), out);
+        if (why != null) notes.add("The avatar image of " + t(b.optString("name")) + " was left out: " + why + ". Its symbol is still included.");
+        else {
+          String file = bid + ".png";
+          files.put(file, out[0]);
+          o.append("      \"avatar\": { \"file\": ").append(quote(file)).append(", \"sha256\": ").append(quote(Packs.sha256(out[0]))).append(" },\n");
+        }
+      }
       trimComma(o);
       o.append("    }");
       bots.add(o.toString());
@@ -282,6 +404,95 @@ public final class PackLineage {
     j.append("  \"bots\": [\n");
     for (int i = 0; i < bots.size(); i++) j.append(bots.get(i)).append(i + 1 < bots.size() ? ",\n" : "\n");
     j.append("  ],\n");
+
+    // Routine templates: templates only, off until applied, no schedule state or credentials.
+    List<String> templates = new ArrayList<>();
+    Set<String> tids = new LinkedHashSet<>();
+    for (long rid : opts.routineIds) {
+      JSONObject r = db.one("SELECT id,bot,name,target,tool,instruction,schedule FROM routines WHERE id=?", rid);
+      if (r == null || !botRowIds.contains(r.optLong("bot"))) {
+        notes.add("A chosen routine does not belong to these bots and was left out.");
+        continue;
+      }
+      String why = routineProblem(r);
+      if (why != null) {
+        notes.add("The routine “" + t(r.optString("name")) + "” was left out: " + why + ".");
+        continue;
+      }
+      if (templates.size() >= Packs.MAX_TEMPLATES) {
+        notes.add("A pack holds at most " + Packs.MAX_TEMPLATES + " routine templates; “" + t(r.optString("name")) + "” was left out.");
+        continue;
+      }
+      String tid = suggestId(r.optString("name"));
+      String tbase = tid;
+      for (int n = 2; !tids.add(tid); n++) tid = trimId(tbase, "-" + n);
+      JSONObject sch = scheduleOf(r.optString("schedule"));
+      StringBuilder o = new StringBuilder("    {\n");
+      field(o, "id", tid, "      ");
+      field(o, "title", t(r.optString("name")), "      ");
+      String blurb = "A " + describeSchedule(sch) + " routine template.";
+      field(o, "blurb", blurb, "      ");
+      field(o, "target", "PHONE", "      ");
+      field(o, "instruction", t(r.optString("instruction")), "      ");
+      o.append("      \"schedule\": { \"type\": ").append(quote(sch.optString("type"))).append(", \"time\": ").append(quote(sch.optString("time")));
+      if ("weekly".equals(sch.optString("type"))) o.append(", \"days\": ").append(daysJson(sch.optJSONArray("days")));
+      o.append(" }\n    }");
+      templates.add(o.toString());
+    }
+    if (!templates.isEmpty()) {
+      j.append("  \"routineTemplates\": [\n");
+      for (int i = 0; i < templates.size(); i++) j.append(templates.get(i)).append(i + 1 < templates.size() ? ",\n" : "\n");
+      j.append("  ],\n");
+    }
+
+    // Writing styles: name, global scope and acceptable examples only.
+    List<String> styles = new ArrayList<>();
+    if (!opts.styleIds.isEmpty()) {
+      StyleProfiles sp = new StyleProfiles(db);
+      for (long sid : opts.styleIds) {
+        JSONObject p = db.one("SELECT id,uid,name,scope,bot_uid FROM style_profiles WHERE id=?", sid);
+        boolean mine = false;
+        if (p != null) {
+          for (int i = 0; i < botRowIds.size(); i++) {
+            for (JSONObject q : styleRows(db, botRowIds.get(i), botUids.get(i))) if (q.optLong("id") == sid) mine = true;
+          }
+        }
+        if (p == null || !mine) {
+          notes.add("A chosen writing style does not belong to these bots and was left out.");
+          continue;
+        }
+        String why = styleProblem(p);
+        if (why != null) {
+          notes.add("The writing style “" + t(p.optString("name")) + "” was left out: " + why + ".");
+          continue;
+        }
+        if (styles.size() >= Packs.MAX_STYLES) {
+          notes.add("A pack holds at most " + Packs.MAX_STYLES + " writing styles; “" + t(p.optString("name")) + "” was left out.");
+          continue;
+        }
+        List<String> ex = new ArrayList<>();
+        int dropped = 0;
+        for (JSONObject e : sp.examples(sid)) {
+          String text = t(e.optString("text"));
+          if (text.length() >= 2 && text.length() <= 300 && StyleProfiles.acceptable(text) && ex.size() < 50 && !ex.contains(text)) ex.add(text);
+          else dropped++;
+        }
+        if (dropped > 0) notes.add(dropped + " example" + (dropped == 1 ? "" : "s") + " of the style “" + t(p.optString("name")) + "” did not meet the pack rules and " + (dropped == 1 ? "was" : "were") + " left out.");
+        StringBuilder o = new StringBuilder("    {\n");
+        field(o, "name", t(p.optString("name")), "      ");
+        field(o, "scope", "global", "      ");
+        o.append("      \"examples\": [");
+        for (int i = 0; i < ex.size(); i++) o.append(i == 0 ? "\n        " : ",\n        ").append(quote(ex.get(i)));
+        o.append(ex.isEmpty() ? "]\n    }" : "\n      ]\n    }");
+        styles.add(o.toString());
+      }
+    }
+    if (!styles.isEmpty()) {
+      j.append("  \"styleProfiles\": [\n");
+      for (int i = 0; i < styles.size(); i++) j.append(styles.get(i)).append(i + 1 < styles.size() ? ",\n" : "\n");
+      j.append("  ],\n");
+    }
+
     if (parent != null) {
       j.append("  \"parent\": {\n");
       field(j, "id", parent.packId, "    ");
@@ -296,17 +507,127 @@ public final class PackLineage {
     String text = j.toString();
     for (Pattern p : SECRETS)
       if (p.matcher(text).find())
-        throw new IllegalArgumentException("A bot's text looks like it contains a key or token. Remove it before publishing.");
+        throw new IllegalArgumentException("Some text in the pack looks like it contains a key or token. Remove it before publishing.");
     if (EXEC_URL.matcher(text).find())
-      throw new IllegalArgumentException("A bot's text links to a program or archive. Packs cannot include those links.");
+      throw new IllegalArgumentException("Some text in the pack links to a program or archive. Packs cannot include those links.");
     Packs.Errors err = Packs.errors();
-    if (Packs.parseManifest(text, err) == null || !err.ok())
+    Packs.Pack parsed = Packs.parseManifest(text, err);
+    if (parsed == null || !err.ok())
       throw new IllegalArgumentException(err.errors.isEmpty() ? "The exported pack is not valid." : err.errors.get(0));
-    return text;
+    // Round trip: the index entry a maintainer would add must verify against these exact bytes.
+    Packs.Errors ierr = Packs.errors();
+    Packs.Index idx = Packs.parseIndex("{\"schemaVersion\":1,\"packs\":[" + indexEntry(text, files) + "]}", ierr);
+    if (idx == null || idx.get(parsed.id) == null || !ierr.ok())
+      throw new IllegalArgumentException(ierr.errors.isEmpty() ? "The index entry is not valid." : ierr.errors.get(0));
+    Packs.verifyBytes(parsed, text.getBytes(java.nio.charset.StandardCharsets.UTF_8), files, idx.get(parsed.id), ierr);
+    if (!ierr.ok()) throw new IllegalArgumentException(ierr.errors.get(0));
+    return new Bundle(text, java.util.Collections.unmodifiableMap(files), notes, parsed.routineTemplates.size(), parsed.styleProfiles.size());
   }
 
-  /** The index.json entry a maintainer adds for this exact pack.json text. */
+  // ---- what may be exported
+
+  private static String avatarProblem(PackAvatar.Source images, String storedName, byte[][] out) {
+    if (images == null) return "avatar images are not available here";
+    if (!PackAvatar.isStoredName(storedName)) return "its image file name is not recognised";
+    try {
+      byte[] png = images.pngFor(storedName);
+      if (png == null) return "the image could not be read";
+      String why = PackAvatar.problemRaw(png);
+      if (why != null) return why;
+      if (out != null) out[0] = png;
+      return null;
+    } catch (Exception e) {
+      return "the image could not be read";
+    }
+  }
+
+  /** Why this routine cannot be a pack template, or null. Only phone, tool-free, daily or weekly routines can. */
+  static String routineProblem(JSONObject r) {
+    if (!"PHONE".equals(r.optString("target"))) return "only phone routines can be pack templates";
+    if (!t(r.optString("tool")).isEmpty()) return "it runs a tool, and packs cannot carry tool calls";
+    String name = t(r.optString("name"));
+    if (name.isEmpty() || name.length() > 80) return "its name must be 1 to 80 characters";
+    String ins = t(r.optString("instruction"));
+    if (ins.isEmpty() || ins.length() > 4000) return "its instruction must be 1 to 4000 characters";
+    JSONObject s = scheduleOf(r.optString("schedule"));
+    if (s == null) return "only daily or weekly schedules can be pack templates";
+    return null;
+  }
+
+  /** Daily or weekly schedule reduced to type, time and days, or null. Everything else is dropped. */
+  static JSONObject scheduleOf(String raw) {
+    try {
+      JSONObject s = new JSONObject(raw);
+      String type = s.optString("type");
+      String time = s.optString("time");
+      if (!time.matches("([01]\\d|2[0-3]):[0-5]\\d")) return null;
+      JSONObject o = new JSONObject().put("type", type).put("time", time);
+      if ("daily".equals(type)) return o;
+      if (!"weekly".equals(type)) return null;
+      org.json.JSONArray d = s.optJSONArray("days");
+      if (d == null || d.length() == 0 || d.length() > 7) return null;
+      Set<Integer> seen = new LinkedHashSet<>();
+      for (int i = 0; i < d.length(); i++) {
+        int v = d.optInt(i, -1);
+        if (v < 0 || v > 6 || !seen.add(v)) return null;
+      }
+      return o.put("days", new org.json.JSONArray(seen));
+    } catch (JSONException e) {
+      return null;
+    }
+  }
+
+  private static String safeSchedule(String raw) {
+    JSONObject s = scheduleOf(raw);
+    return s == null ? "not a daily or weekly schedule" : describeSchedule(s);
+  }
+
+  private static String describeSchedule(JSONObject s) {
+    if ("daily".equals(s.optString("type"))) return "daily at " + s.optString("time");
+    String[] names = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+    StringBuilder d = new StringBuilder();
+    org.json.JSONArray a = s.optJSONArray("days");
+    for (int i = 0; a != null && i < a.length(); i++) d.append(d.length() == 0 ? "" : ", ").append(names[a.optInt(i)]);
+    return "weekly on " + d + " at " + s.optString("time");
+  }
+
+  private static String daysJson(org.json.JSONArray a) {
+    StringBuilder d = new StringBuilder("[");
+    for (int i = 0; a != null && i < a.length(); i++) d.append(i == 0 ? "" : ", ").append(a.optInt(i));
+    return d.append("]").toString();
+  }
+
+  /** Style profiles attached to this bot: its own, or the one its communications setting uses. */
+  private static List<JSONObject> styleRows(Db db, long botId, String botUid) {
+    List<JSONObject> out = new ArrayList<>();
+    Set<Long> seen = new LinkedHashSet<>();
+    String uid = botUid == null ? "" : botUid;
+    if (!uid.isEmpty())
+      for (JSONObject p : db.rows("SELECT id,uid,name,scope,bot_uid FROM style_profiles WHERE bot_uid=? ORDER BY id", uid))
+        if (seen.add(p.optLong("id"))) out.add(p);
+    JSONObject c = db.one("SELECT profile_uid FROM comm_bots WHERE bot=?", botId);
+    if (c != null && !c.optString("profile_uid").isEmpty()) {
+      JSONObject p = db.one("SELECT id,uid,name,scope,bot_uid FROM style_profiles WHERE uid=?", c.optString("profile_uid"));
+      if (p != null && seen.add(p.optLong("id"))) out.add(p);
+    }
+    return out;
+  }
+
+  /** Why this style cannot be in a pack, or null. Contacts are never exported, and only the global scope is allowed. */
+  static String styleProblem(JSONObject p) {
+    if (!"global".equals(p.optString("scope"))) return "only global writing styles can be pack content (this one is for " + p.optString("scope") + "s)";
+    String name = t(p.optString("name"));
+    if (name.isEmpty() || name.length() > 80) return "its name must be 1 to 80 characters";
+    return null;
+  }
+
+  /** The index.json entry a maintainer adds for this exact pack.json text (no extra files). */
   public static String indexEntry(String packJson) {
+    return indexEntry(packJson, null);
+  }
+
+  /** As above, listing each avatar file with its SHA-256. */
+  public static String indexEntry(String packJson, Map<String, byte[]> files) {
     Packs.Errors err = Packs.errors();
     Packs.Pack p = Packs.parseManifest(packJson, err);
     if (p == null) throw new IllegalArgumentException(err.errors.isEmpty() ? "The pack is not valid." : err.errors.get(0));
@@ -321,7 +642,11 @@ public final class PackLineage {
     field(j, "minAppVersion", p.minAppVersion);
     field(j, "path", "packs/" + p.id + "/");
     field(j, "sha256", sha);
-    j.append("  \"files\": [ { \"path\": \"pack.json\", \"sha256\": \"").append(sha).append("\" } ]\n}");
+    j.append("  \"files\": [ { \"path\": \"pack.json\", \"sha256\": \"").append(sha).append("\" }");
+    if (files != null)
+      for (Map.Entry<String, byte[]> f : files.entrySet())
+        j.append(", { \"path\": ").append(quote(f.getKey())).append(", \"sha256\": \"").append(Packs.sha256(f.getValue())).append("\" }");
+    j.append(" ]\n}");
     return j.toString();
   }
 

@@ -46,9 +46,12 @@ public final class PackFetch {
     public final Packs.Pack pack;
     public final Packs.IndexEntry entry;
     public final Map<String, byte[]> files;
+    /** Plain-English notes about avatars that could not be used. The bots keep their symbol. */
+    public final List<String> avatarNotes;
 
     Review(Packs.Source source, String commit, String sha256, String manifest, Packs.Pack pack,
-        Packs.IndexEntry entry, Map<String, byte[]> files) {
+        Packs.IndexEntry entry, Map<String, byte[]> files, List<String> avatarNotes) {
+      this.avatarNotes = Collections.unmodifiableList(avatarNotes);
       this.source = source;
       this.commit = commit;
       this.sha256 = sha256;
@@ -61,6 +64,13 @@ public final class PackFetch {
     public static final String THIRD_PARTY_WARNING =
         "Warning: this pack is not from the official store (" + Packs.STORE_OWNER + "/" + Packs.STORE_REPO
             + "). Anyone can publish a GitHub repository, and this one has not been reviewed for the official store. Read every instruction below before you install.";
+
+    /** The verified avatar image for this bot (PNG, digest, size and dimensions checked), or null. */
+    public byte[] avatarFor(Packs.Bot bot) {
+      if (bot == null || bot.avatar == null) return null;
+      byte[] body = files.get(bot.avatar.file);
+      return PackAvatar.problem(bot.avatar, body) == null ? body : null;
+    }
 
     /** English confirm-screen text: source, commit, license, digests and full instructions. */
     public String text() {
@@ -85,7 +95,11 @@ public final class PackFetch {
         if (bot.symbol != null && !bot.symbol.isEmpty()) b.append(" ").append(bot.symbol);
         b.append('\n');
         if (bot.description != null && !bot.description.isEmpty()) b.append(bot.description).append('\n');
-        if (bot.avatar != null) b.append("Avatar: ").append(bot.avatar.file).append('\n');
+        if (bot.avatar != null) {
+          byte[] img = avatarFor(bot);
+          if (img != null) b.append("Avatar: ").append(bot.avatar.file).append(" (PNG, ").append(img.length).append(" bytes, digest checked)\n");
+          else b.append("Avatar: not used (see the note below); this bot keeps its symbol.\n");
+        }
         b.append("Instructions:\n").append(bot.instructions).append('\n');
       }
       for (Packs.Template t : pack.routineTemplates) {
@@ -99,6 +113,7 @@ public final class PackFetch {
         b.append("\nWriting-style profile: ").append(s.name).append(" (").append(s.scope).append(")\n");
         for (String ex : s.examples) b.append("Example: ").append(ex).append('\n');
       }
+      for (String n : avatarNotes) b.append("\nNote: ").append(n).append('\n');
       return b.toString().trim();
     }
   }
@@ -146,14 +161,23 @@ public final class PackFetch {
     } else {
       for (Packs.Bot b : pack.bots) if (b.avatar != null) toFetch.add(b.avatar.file);
     }
+    List<String> notes = new ArrayList<>();
     for (String path : toFetch) {
       String safe = Packs.safeRepoPath(path);
-      files.put(safe, get(t, Packs.rawUrl(src, sha, "packs/" + packId + "/" + safe), Packs.MAX_AVATAR_BYTES, null));
+      boolean avatar = false;
+      for (Packs.Bot b : pack.bots) if (b.avatar != null && b.avatar.file.equals(safe)) avatar = true;
+      try {
+        files.put(safe, get(t, Packs.rawUrl(src, sha, "packs/" + packId + "/" + safe), Packs.MAX_AVATAR_BYTES, null));
+      } catch (Exception e) {
+        // A bad avatar never blocks the install: the bot keeps its symbol and the owner sees why.
+        if (!avatar) throw e;
+        notes.add("The avatar “" + safe + "” could not be fetched: " + (e.getMessage() == null ? "download failed" : e.getMessage()) + " It was not used.");
+      }
     }
-    Packs.verifyBytes(pack, packBytes, files, entry, err);
+    Packs.verifyBytes(pack, packBytes, files, entry, err, notes);
     Packs.appNewEnough(pack.minAppVersion, appVersion, err);
     if (!err.ok()) return null;
-    return new Review(src, sha, Packs.sha256(packBytes), manifest, pack, entry, Collections.unmodifiableMap(files));
+    return new Review(src, sha, Packs.sha256(packBytes), manifest, pack, entry, Collections.unmodifiableMap(files), notes);
   }
 
   public static byte[] get(Transport t, String url, int maxBytes, Map<String, String> extraHeaders) throws Exception {
