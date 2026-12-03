@@ -262,12 +262,11 @@ def publish_walk(i):
     if tap_ci("Your name or GitHub user name", exact=True, scroll=6):
         sh("input text SmokeTester")
         time.sleep(1)
-        if ime_shown():
-            sh("input keyevent 111", check=False)  # ESCAPE hides the keyboard without closing the dialog
+        # Never press BACK here: with no keyboard open it would dismiss the dialog. Only if the Export
+        # button is hidden by the keyboard do we send ESCAPE, which hides the IME and keeps the dialog.
+        if not find(dump(), lambda t: t.lower() == "export"):
+            sh("input keyevent 111", check=False)
             time.sleep(1)
-            if ime_shown():
-                sh("input keyevent 4", check=False)
-                time.sleep(1)
     # tick every extra the form offers (avatar image, routine templates, writing styles)
     ticked = []
     prefixes = ("Avatar image (PNG", "Routine template:", "Writing style:")
