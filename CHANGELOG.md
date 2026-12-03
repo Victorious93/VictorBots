@@ -9,7 +9,7 @@
 - Defensive parsing (`DcaModels`, pure Java): reply ≤ 100,000 characters, ≤ 64 models, ids 1–160 characters with no control characters and matched exactly, labels cleaned and cut at 120, `default_id` kept only if listed, a damaged cache is treated as empty.
 - Additive schema **v8**: `bots.dca_model` (empty = default). Workspace export carries the id only; an invalid id in a backup is dropped. `DcaModelsTest`; `MigrationTest` covers v7→v8 with data kept. The emulator smoke test opens the bot editor's model picker. No new permission.
 
-## (schema v7)
+## Unreleased, earlier entries (schema v7)
 
 ### Added
 - Bot packs: **Clone, Build on, Edit and Publish as PR** (roadmap §6). More → Bot packs → *Clone, edit or publish a bot* (or the same button on an installed pack). Clone makes an independent copy (new uid, not part of the install, so uninstall never removes it); Build on does the same and opens the editor; both record lineage: pack id, version, SHA-256 of the exact `pack.json` bytes, repository, commit and pack-local bot id. Edit marks a pack bot as edited, so uninstall keeps it, and a kept pack bot now keeps its lineage. Publish as PR exports a `pack.json` that passes the app's own validator (no provider, model, policy, project, memories or chats; refused if the text looks like a key or links to a program/archive), shows the matching `index.json` entry, copies either to the clipboard, and opens GitHub's new-file page (or fork page) for `Victorious93/victorbots-packs` **in the browser**. No GitHub token, no network write from the app. Additive schema **v7** (`bots.lineage`, empty for existing bots). `PackLineage` (pure Java) + `PackScreens`. New `PackLineageTest`; `MigrationTest` covers v6→v7 with data kept.
