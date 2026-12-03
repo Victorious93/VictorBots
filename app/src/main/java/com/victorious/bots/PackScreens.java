@@ -5,12 +5,19 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.widget.CheckBox;
+import android.widget.ImageView;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TimeZone;
 import org.json.JSONObject;
 
@@ -38,11 +45,14 @@ final class PackScreens {
   /** Exported pack.json waiting on the Publish screen, or null. */
   private String publishJson;
   private String publishId = "";
+  private PackLineage.Bundle publishBundle;
+  private AvatarFiles avatarFiles;
 
   PackScreens(Host h) {
     this.h = h;
     this.ui = h.ui();
     this.app = h.app();
+    this.avatarFiles = new AvatarFiles(h.act());
   }
 
   void render(LinearLayout body) {
@@ -117,6 +127,31 @@ final class PackScreens {
     body.addView(ui.heading("Read this before installing.", 28));
     TextView t = ui.text(review.text(), 13, Ui.FG);
     t.setTextIsSelectable(true);
+    boolean anyAvatar = false;
+    for (Packs.Bot b : review.pack.bots) if (review.avatarFor(b) != null) anyAvatar = true;
+    if (anyAvatar) {
+      LinearLayout av = ui.card(body);
+      av.addView(ui.text("AVATARS (checked: PNG, size, digest)", 11, Ui.ACCENT));
+      for (Packs.Bot b : review.pack.bots) {
+        byte[] img = review.avatarFor(b);
+        if (img == null) continue;
+        Bitmap bmp = BitmapFactory.decodeByteArray(img, 0, img.length);
+        if (bmp == null) continue;
+        LinearLayout row = new LinearLayout(h.act());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        ImageView iv = new ImageView(h.act());
+        iv.setImageBitmap(bmp);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        iv.setBackground(ui.bg(Ui.SURFACE_HI, 14, Ui.ACCENT));
+        iv.setClipToOutline(true);
+        iv.setContentDescription(b.name + " avatar");
+        row.addView(iv, new LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)));
+        TextView label = ui.text("  " + b.name, 14, Ui.FG);
+        row.addView(label);
+        av.addView(row);
+      }
+    }
     LinearLayout c = ui.card(body);
     c.addView(t);
     body.addView(ui.button("Install", this::install, true));
@@ -157,7 +192,7 @@ final class PackScreens {
         "Uninstall",
         () -> {
           try {
-            PackInstall.uninstall(app.db, id, false);
+            PackInstall.uninstall(app.db, id, false, avatarFiles);
             ui.info("Pack uninstalled", "The pack is no longer installed.");
             h.refresh();
           } catch (Exception e) {
@@ -262,41 +297,107 @@ final class PackScreens {
   private void publishForm(long id) {
     List<Long> ids = Collections.singletonList(id);
     PackLineage.Meta m;
+    PackLineage.Candidates cand;
     try {
       m = PackLineage.suggestMeta(app.db, ids);
+      cand = PackLineage.candidates(app.db, id, avatarFiles);
     } catch (Exception e) {
       h.error(e);
       return;
     }
     LinearLayout form = ui.column();
     form.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
-    form.addView(ui.text("Only the bot's name, description, symbol, role hint and instructions go into the pack. Your providers, models, policy, project, memories and chats never do.", 12, Ui.MUTED));
+    form.addView(ui.text("The bot's name, description, symbol, role hint and instructions always go into the pack. Your providers, models, policy, project, memories and chats never do. Tick anything else you want to include; nothing extra is included unless you tick it.", 12, Ui.MUTED));
     EditText pid = ui.field(form, "Pack id (kebab-case, becomes the folder name)", m.id, false);
     EditText pname = ui.field(form, "Pack name", m.name, false);
     EditText pdesc = ui.field(form, "Pack description", m.description, false);
     EditText pver = ui.field(form, "Version (MAJOR.MINOR.PATCH)", m.version, false);
     EditText pauthor = ui.field(form, "Author (your name or GitHub user name)", m.author, false);
     EditText plicense = ui.field(form, "License (SPDX id, for example MIT or Apache-2.0)", m.license, false);
+
+    form.addView(ui.text("ALSO INCLUDE", 11, Ui.ACCENT));
+    CheckBox avatarBox = null;
+    if (cand.hasAvatar && cand.avatarProblem == null) {
+      avatarBox = check(form, "Avatar image (PNG, shrunk to at most 512 px and 256 KB, with its SHA-256)");
+    } else if (cand.hasAvatar) {
+      form.addView(ui.text("Avatar image: cannot be included (" + cand.avatarProblem + "). The symbol is included instead.", 12, Ui.MUTED));
+    } else {
+      form.addView(ui.text("Avatar image: this bot has none; only its symbol is included.", 12, Ui.MUTED));
+    }
+    List<CheckBox> routineBoxes = new ArrayList<>();
+    List<PackLineage.Candidate> routines = new ArrayList<>();
+    for (PackLineage.Candidate c : cand.routines) {
+      if (c.exportable()) {
+        routineBoxes.add(check(form, "Routine template: " + c.label));
+        routines.add(c);
+      } else form.addView(ui.text("Routine “" + c.label + "”: cannot be included (" + c.problem + ").", 12, Ui.MUTED));
+    }
+    if (!routines.isEmpty())
+      form.addView(ui.text("Routines are published as templates only: title, instruction and a daily or weekly time. They arrive switched off, with no time zone, run history, tool or arguments.", 12, Ui.MUTED));
+    List<CheckBox> styleBoxes = new ArrayList<>();
+    List<PackLineage.Candidate> styles = new ArrayList<>();
+    for (PackLineage.Candidate c : cand.styles) {
+      if (c.exportable()) {
+        styleBoxes.add(check(form, "Writing style: " + c.label));
+        styles.add(c);
+      } else form.addView(ui.text("Writing style “" + c.label + "”: cannot be included (" + c.problem + ").", 12, Ui.MUTED));
+    }
+    if (!styles.isEmpty())
+      form.addView(ui.text("Writing styles keep only the name and short examples without links, emails or numbers. No contacts.", 12, Ui.MUTED));
+    final CheckBox avBox = avatarBox;
     ui.form("Publish as PR", form, "Export", () -> {
       PackLineage.Meta meta = new PackLineage.Meta(pid.getText().toString(), pname.getText().toString(), pdesc.getText().toString(),
           pver.getText().toString(), pauthor.getText().toString(), plicense.getText().toString());
-      publishJson = PackLineage.export(app.db, ids, meta);
+      Set<Long> rids = new LinkedHashSet<>();
+      for (int i = 0; i < routines.size(); i++) if (routineBoxes.get(i).isChecked()) rids.add(routines.get(i).id);
+      Set<Long> sids = new LinkedHashSet<>();
+      for (int i = 0; i < styles.size(); i++) if (styleBoxes.get(i).isChecked()) sids.add(styles.get(i).id);
+      PackLineage.Options opts = new PackLineage.Options(avBox != null && avBox.isChecked(), rids, sids);
+      PackLineage.Bundle bundle = PackLineage.exportBundle(app.db, ids, meta, opts, avatarFiles);
+      publishBundle = bundle;
+      publishJson = bundle.packJson;
       publishId = meta.id;
       h.refresh();
       return true;
     }, null);
   }
 
+  private CheckBox check(LinearLayout parent, String label) {
+    CheckBox cb = new CheckBox(h.act());
+    cb.setText(label);
+    cb.setTextColor(Ui.FG);
+    cb.setChecked(false);
+    parent.addView(cb);
+    return cb;
+  }
+
   private void publishScreen(LinearLayout body) {
+    PackLineage.Bundle bundle = publishBundle;
     String url = PackLineage.newFileUrl(publishId, publishJson);
     boolean pre = PackLineage.prefilled(url);
-    String entry = PackLineage.indexEntry(publishJson);
+    boolean hasImages = bundle != null && !bundle.files.isEmpty();
+    String entry = PackLineage.indexEntry(publishJson, bundle == null ? null : bundle.files);
     body.addView(ui.text("PUBLISH AS PR", 11, Ui.ACCENT));
     body.addView(ui.heading("Propose this pack on GitHub.", 28));
+    LinearLayout inc = ui.card(body);
+    inc.addView(ui.text("INCLUDED", 11, Ui.ACCENT));
+    StringBuilder what = new StringBuilder("• pack.json (checked with the app's pack validator)");
+    if (bundle != null) {
+      for (String f : bundle.files.keySet()) what.append("\n• ").append(f).append(" (avatar PNG, ").append(bundle.files.get(f).length).append(" bytes)");
+      what.append("\n• ").append(bundle.routines).append(" routine template").append(bundle.routines == 1 ? "" : "s").append(" (off until applied)");
+      what.append("\n• ").append(bundle.styles).append(" writing style").append(bundle.styles == 1 ? "" : "s");
+    }
+    inc.addView(ui.text(what.toString(), 13, Ui.FG));
+    if (bundle != null) for (String n : bundle.notes) inc.addView(ui.text("Note: " + n, 12, Ui.WARN));
     LinearLayout c = ui.card(body);
-    c.addView(ui.text(PackLineage.steps(publishId, pre), 13, Ui.FG));
+    c.addView(ui.text(PackLineage.steps(publishId, pre, hasImages ? new ArrayList<>(bundle.files.keySet()) : null), 13, Ui.FG));
     body.addView(ui.button("Copy pack.json", () -> copyText("pack.json", publishJson), true));
-    body.addView(ui.button("Open GitHub", () -> openBrowser(url), true));
+    if (hasImages) {
+      for (java.util.Map.Entry<String, byte[]> f : bundle.files.entrySet())
+        body.addView(ui.button("Save " + f.getKey() + "…", () -> saveFile(f.getValue(), f.getKey()), true));
+      body.addView(ui.button("Open the GitHub upload page", () -> openBrowser(PackLineage.uploadUrl(publishId)), true));
+    }
+    body.addView(ui.button("Open GitHub", () -> openBrowser(url), !hasImages));
     body.addView(ui.button("Open the fork page instead", () -> openBrowser(PackLineage.forkUrl()), false));
     body.addView(ui.text("PACK.JSON", 11, Ui.ACCENT));
     LinearLayout j = ui.card(body);
@@ -310,9 +411,14 @@ final class PackScreens {
     et.setTextIsSelectable(true);
     et.setTypeface(android.graphics.Typeface.MONOSPACE);
     ie.addView(et);
-    ie.addView(ui.text("The SHA-256 is of the exact text above. If GitHub changes line endings, a maintainer can refresh it with scripts/validate.py --update-digests.", 12, Ui.MUTED));
+    ie.addView(ui.text("The SHA-256 values are of the exact files above. If GitHub changes line endings, a maintainer can refresh them with scripts/validate.py --update-digests.", 12, Ui.MUTED));
     body.addView(ui.button("Copy index.json entry", () -> copyText("index.json entry", entry), false));
-    body.addView(ui.button("Done", () -> { publishJson = null; h.refresh(); }, false));
+    body.addView(ui.button("Done", () -> { publishJson = null; publishBundle = null; h.refresh(); }, false));
+  }
+
+  private void saveFile(byte[] data, String name) {
+    if (h.act() instanceof MainActivity) ((MainActivity) h.act()).saveArtifactBytes(data, name);
+    else ui.toast("Saving files is not available here.");
   }
 
   private void copyText(String label, String text) {
@@ -425,9 +531,12 @@ final class PackScreens {
     if (r == null) return;
     try {
       PackInstall.Provenance p = new PackInstall.Provenance(r.source, r.commit, r.sha256);
-      PackInstall.Result result = PackInstall.apply(app.db, r.manifest, p, appVersion());
+      PackInstall.Result result = PackInstall.apply(app.db, r.manifest, p, appVersion(), r.files, avatarFiles);
       review = null;
-      ui.info("Pack installed", result.botIds.size() + " bot" + (result.botIds.size() == 1 ? "" : "s") + " added. They inherit your provider and policy, start in Approval mode, and nothing has been sent.");
+      StringBuilder msg = new StringBuilder(result.botIds.size() + " bot" + (result.botIds.size() == 1 ? "" : "s") + " added. They inherit your provider and policy, start in Approval mode, and nothing has been sent.");
+      if (!result.avatarBotIds.isEmpty()) msg.append("\n\n").append(result.avatarBotIds.size()).append(result.avatarBotIds.size() == 1 ? " avatar image was" : " avatar images were").append(" installed.");
+      for (String n : result.notes) msg.append("\n\nNote: ").append(n);
+      ui.info("Pack installed", msg.toString());
       h.refresh();
     } catch (Exception e) {
       h.error(e);
