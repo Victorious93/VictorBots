@@ -114,6 +114,14 @@ def scroll_down():
     time.sleep(1.2)
 
 
+def scroll_up():
+    size = sh("wm size")
+    m = re.search(r"(\d+)x(\d+)", size)
+    w, h = (int(m.group(1)), int(m.group(2))) if m else (1080, 1920)
+    sh("input swipe %d %d %d %d 400" % (w // 2, int(h * 0.30), w // 2, int(h * 0.70)))
+    time.sleep(1.0)
+
+
 def wait_for(substr, timeout=25, scroll=0):
     """Wait until a node whose text contains substr is on screen (optionally scrolling)."""
     end = time.time() + timeout
@@ -258,15 +266,6 @@ def publish_walk(i):
         return i
     i += 1
     nodes = step(i, "publish-form", "Pack id (kebab-case")
-    # author is required; its field shows the hint when empty
-    if tap_ci("Your name or GitHub user name", exact=True, scroll=6):
-        sh("input text SmokeTester")
-        time.sleep(1)
-        # Never press BACK here: with no keyboard open it would dismiss the dialog. Only if the Export
-        # button is hidden by the keyboard do we send ESCAPE, which hides the IME and keeps the dialog.
-        if not find(dump(), lambda t: t.lower() == "export"):
-            sh("input keyevent 111", check=False)
-            time.sleep(1)
     # tick every extra the form offers (avatar image, routine templates, writing styles)
     ticked = []
     prefixes = ("Avatar image (PNG", "Routine template:", "Writing style:")
@@ -292,6 +291,19 @@ def publish_walk(i):
     if len(seen_inc) < 2:
         failures.append("publish-form: expected an 'ALSO INCLUDE FOR' section for each of the two bots, saw %s" % sorted(seen_inc))
     i += 1
+    shot(i, "publish-form-extras")
+    # author is required; its field shows the hint when empty. Done last: the keyboard shrinks the dialog.
+    for _ in range(8):
+        scroll_up()
+    if tap_ci("Your name or GitHub user name", exact=True, scroll=6):
+        sh("input text SmokeTester")
+        time.sleep(1)
+        # Never press BACK here: with no keyboard open it would dismiss the dialog. Only if the Export
+        # button is hidden by the keyboard do we send ESCAPE, which hides the IME and keeps the dialog.
+        if not find(dump(), lambda t: t.lower() == "export"):
+            sh("input keyevent 111", check=False)
+            time.sleep(1)
+    i += 1
     shot(i, "publish-form-filled")
     if not tap_ci("Export", exact=True, scroll=4):
         return i
@@ -306,8 +318,6 @@ def publish_walk(i):
     top = sh("dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'", check=False, timeout=30)
     if PKG not in top:
         failures.append("publish-review: the app is no longer the resumed activity (browser opened?): " + top.strip())
-    if tap_ci("Done", exact=True, scroll=10):
-        time.sleep(1)
     return i
 
 
