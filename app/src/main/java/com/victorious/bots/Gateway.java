@@ -53,6 +53,11 @@ public final class Gateway {
     public String header() {
       return describe() + " · " + mode.label;
     }
+
+    /** Header for a DroidCommand chat: the model part comes from what DroidCommand reported, not from a profile model. */
+    public String header(String modelPart) {
+      return (profile == null ? "no provider configured" : profile.describe()) + " · " + modelPart + " · " + mode.label;
+    }
   }
 
   public static final class Result {

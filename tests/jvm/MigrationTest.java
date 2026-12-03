@@ -58,7 +58,7 @@ public final class MigrationTest {
     JdbcDb up = new JdbcDb("jdbc:sqlite::memory:");
     up.exec("PRAGMA foreign_keys=OFF");
     up.tx(() -> { Migrations.upgrade(up, 0); return null; });
-    T.eq("schema version", 7, Migrations.VERSION);
+    T.eq("schema version", 8, Migrations.VERSION);
     long ub = up.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES('B','d','i','x','u')");
     up.exec("INSERT INTO bot_connectors(bot,connector,profile,tools) VALUES(" + ub + ",'repo',1,'[\"read_text_file\"]')");
     T.eq("new connector rows default to auto=0", 0L, up.one("SELECT auto FROM bot_connectors").optLong("auto"));
@@ -157,6 +157,23 @@ public final class MigrationTest {
     T.eq("v7 foreign_key_check clean", 0, v6db.rows("PRAGMA foreign_key_check").size());
     T.eq("v7 upgrade and fresh install give bots the same columns", fresh.rows("PRAGMA table_info(bots)").size(), v6db.rows("PRAGMA table_info(bots)").size());
     T.check("fresh bots have lineage", fresh.rows("PRAGMA table_info(bots)").stream().anyMatch(r -> r.optString("name").equals("lineage")));
+
+    // v8: a schema-v7 database keeps its bots (incl. lineage and chats); dca_model defaults to empty.
+    JdbcDb v7db = new JdbcDb("jdbc:sqlite::memory:");
+    v7db.exec("PRAGMA foreign_keys=OFF");
+    v7db.tx(() -> { Migrations.run(v7db, Migrations.v1()); Migrations.run(v7db, Migrations.v2()); Migrations.run(v7db, Migrations.v3()); Migrations.run(v7db, Migrations.v4()); Migrations.run(v7db, Migrations.v5()); Migrations.run(v7db, Migrations.v6()); Migrations.run(v7db, Migrations.v7()); return null; });
+    long b7 = v7db.insert("INSERT INTO bots(name,description,instructions,avatar,uid,lineage) VALUES('B7','d','keep v7','x','u7','{\"p\":1}')");
+    long c7 = v7db.insert("INSERT INTO chats(bot,title,created,uid) VALUES(?,?,?,?)", b7, "V7 chat", 13L, "c7");
+    v7db.tx(() -> { Migrations.upgrade(v7db, 7); return null; });
+    v7db.exec("PRAGMA foreign_keys=ON");
+    T.eq("v7 bot preserved", "keep v7", v7db.one("SELECT instructions i FROM bots WHERE id=?", b7).optString("i"));
+    T.eq("v7 lineage preserved", "{\"p\":1}", v7db.one("SELECT lineage l FROM bots WHERE id=?", b7).optString("l"));
+    T.eq("v7 chat preserved", "V7 chat", v7db.one("SELECT title t FROM chats WHERE id=?", c7).optString("t"));
+    T.eq("v7 bot gains empty dca_model (= DroidCommand default)", "", v7db.one("SELECT dca_model m FROM bots WHERE id=?", b7).optString("m"));
+    T.eq("v8 foreign_key_check clean", 0, v7db.rows("PRAGMA foreign_key_check").size());
+    T.eq("v8 upgrade and fresh install give bots the same columns", fresh.rows("PRAGMA table_info(bots)").size(), v7db.rows("PRAGMA table_info(bots)").size());
+    T.check("fresh bots have dca_model", fresh.rows("PRAGMA table_info(bots)").stream().anyMatch(r -> r.optString("name").equals("dca_model")));
+    T.check("v8 is a single additive step", Migrations.v8().size() == 1 && Migrations.v8().get(0).startsWith("ALTER TABLE bots ADD COLUMN dca_model"));
 
     // FTS4 is usable (memory search depends on it).
     fresh.insert("INSERT INTO memory_fts(docid,body) VALUES(?,?)", 1L, "prefers kotlin coroutines for android work");

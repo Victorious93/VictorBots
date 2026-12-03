@@ -58,6 +58,7 @@ public final class Backup {
       botUid.put(b.optLong("id"), b.optString("uid"));
       JSONObject o = new JSONObject().put("uid", b.optString("uid")).put("name", b.optString("name")).put("description", b.optString("description")).put("instructions", b.optString("instructions")).put("avatar", b.optString("avatar"))
           .put("role_hint", b.optString("role_hint")).put("project", b.optString("project")).put("policy", b.optString("policy")).put("reasoning", b.optString("reasoning")).put("model", b.optString("model"));
+      if (!b.optString("dca_model").isEmpty()) o.put("dca_model", b.optString("dca_model"));
       if (b.has("profile") && profileName.containsKey(b.optLong("profile"))) o.put("profile_name", profileName.get(b.optLong("profile")));
       bots.put(o);
     }
@@ -265,7 +266,8 @@ public final class Backup {
       String w = "bot #" + (i + 1);
       if (o == null) { e.add(w + ": not an object"); continue; }
       String uid = str(o, "uid", 40, false, e, w), name = str(o, "name", 80, true, e, w), desc = str(o, "description", 240, false, e, w), instr = str(o, "instructions", Rules.MAX_INSTRUCTIONS, true, e, w), av = str(o, "avatar", 16, false, e, w);
-      String hint = str(o, "role_hint", 300, false, e, w), project = str(o, "project", 60, false, e, w), policy = str(o, "policy", 20, false, e, w), reasoning = str(o, "reasoning", 20, false, e, w), model = str(o, "model", 160, false, e, w), pname = str(o, "profile_name", 60, false, e, w);
+      String hint = str(o, "role_hint", 300, false, e, w), project = str(o, "project", 60, false, e, w), policy = str(o, "policy", 20, false, e, w), reasoning = str(o, "reasoning", 20, false, e, w), model = str(o, "model", 160, false, e, w), pname = str(o, "profile_name", 60, false, e, w), dcaModel = str(o, "dca_model", DcaModels.MAX_ID, false, e, w);
+      if (!dcaModel.isEmpty() && !DcaModels.validId(dcaModel)) dcaModel = "";
       if (!policy.isEmpty() && Policy.Mode.parse(policy, null) == null) { e.add(w + ": unknown policy value"); continue; }
       if (!e.isEmpty()) continue;
       JSONObject local = uid.isEmpty() ? db.one("SELECT * FROM bots WHERE name=? AND instructions=?", name, instr) : db.one("SELECT * FROM bots WHERE uid=?", uid);
@@ -280,7 +282,7 @@ public final class Backup {
       if (uid.isEmpty() || !uidOk(uid)) uid = Ids.uid();
       if (write) {
         Long pid = pname.isEmpty() ? null : profileByName.get(pname);
-        long id = db.insert("INSERT INTO bots(name,description,instructions,avatar,uid,profile,model,policy,project,reasoning,role_hint) VALUES(?,?,?,?,?,?,?,?,?,?,?)", name, desc, instr, av.isEmpty() ? "✦" : av, uid, pid, pid == null ? "" : model, policy, project, reasoning, hint);
+        long id = db.insert("INSERT INTO bots(name,description,instructions,avatar,uid,profile,model,policy,project,reasoning,role_hint,dca_model) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", name, desc, instr, av.isEmpty() ? "✦" : av, uid, pid, pid == null ? "" : model, policy, project, reasoning, hint, dcaModel);
         botByUid.put(str(o, "uid", 40, false, new ArrayList<String>(), w).isEmpty() ? name + "\u0000" + instr : str(o, "uid", 40, false, new ArrayList<String>(), w), id);
       }
     }
