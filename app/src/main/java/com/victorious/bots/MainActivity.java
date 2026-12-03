@@ -24,7 +24,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity implements Host {
-  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47, DCA_MODELS = 48;
+  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47, DCA_MODELS = 48, VOICE = 49;
   private BotApp app;
   private Ui ui;
   private SharedPreferences prefs;
@@ -38,6 +38,7 @@ public final class MainActivity extends Activity implements Host {
   /** Id of the user message being edited (0 = none). Sending replaces it and the replies after it. */
   private long editUserId = 0;
   private MarkdownView markdown;
+  private final VoiceIO voice = new VoiceIO();
   private final List<PromptBuilder.Attachment> pending = new ArrayList<>();
   private final List<Attachments.Result> pendingMeta = new ArrayList<>();
   private ProvidersScreen providers;
@@ -168,9 +169,16 @@ public final class MainActivity extends Activity implements Host {
   @Override
   protected void onPause() {
     captureDraft();
+    voice.stop();
     foreground = false;
     app.changed = null;
     super.onPause();
+  }
+
+  @Override
+  protected void onDestroy() {
+    voice.release();
+    super.onDestroy();
   }
 
   @Override
@@ -614,6 +622,7 @@ public final class MainActivity extends Activity implements Host {
     }
     LinearLayout actions = ui.row();
     actions.addView(ui.button("📎", this::attachMenu, false), new LinearLayout.LayoutParams(ui.dp(60), -2));
+    if (Voice.dictationOn(app.kv)) actions.addView(ui.button("🎤", this::dictate, false), new LinearLayout.LayoutParams(ui.dp(60), -2));
     Button send = ui.button("Send  ↑", this::send, true);
     send.setEnabled(pend == null);
     actions.addView(send, new LinearLayout.LayoutParams(0, -2, 1));
@@ -694,6 +703,7 @@ public final class MainActivity extends Activity implements Host {
     if (canCopy) {
       LinearLayout row = ui.row();
       row.addView(ui.chip("Copy", "Copy this message", () -> copyText(raw, "Message")));
+      if (!user && status.equals("done") && Voice.readAloudOn(app.kv)) row.addView(ui.chip("Read aloud", "Read this reply aloud", () -> readAloud(raw)));
       if (id == retryId) row.addView(ui.chip(status.equals("error") ? "Retry" : "Regenerate", status.equals("error") ? "Retry the last message" : "Regenerate this reply", this::retryLast));
       if (id == editId && editUserId != id) row.addView(ui.chip("Edit & resend", "Edit and resend your last message", () -> startEdit(m)));
       bubble.addView(row);
@@ -708,6 +718,39 @@ public final class MainActivity extends Activity implements Host {
       }
     } catch (JSONException ignored) {
     }
+  }
+
+  // ---------------------------------------------------------------- voice (roadmap step 10)
+  /** Opens the system speech recognizer. The mic button exists only while dictation is on; the text comes back to the composer and is never sent. */
+  private void dictate() {
+    Intent i = VoiceIO.dictationIntent(app.kv);
+    if (i == null) return;
+    captureDraft();
+    try {
+      startActivityForResult(i, VOICE);
+    } catch (ActivityNotFoundException e) {
+      ui.info("No speech recognizer", "This phone has no speech recognizer app. Install or enable one in Android settings, or turn dictation off under More → Voice.");
+    }
+  }
+
+  /** Puts the recognized text into the draft for editing. It does not send, confirm or call the gateway. */
+  private void onDictation(int result, Intent data) {
+    if (result != RESULT_OK) return;
+    String merged = Voice.merge(draft, VoiceIO.results(data));
+    if (merged.equals(draft)) {
+      ui.toast("Nothing was heard");
+      return;
+    }
+    draft = merged;
+    focusComposer = true;
+  }
+
+  private void readAloud(String markdown) {
+    if (voice.isSpeaking()) {
+      voice.stop();
+      return;
+    }
+    if (!voice.speak(this, app.kv, markdown, msg -> ui.info("Read aloud", msg))) ui.toast("Nothing to read aloud");
   }
 
   /** Regenerate / retry: re-ask the last user message and replace the last reply; nothing changes until the send goes ahead. */
@@ -1124,6 +1167,7 @@ public final class MainActivity extends Activity implements Host {
           }
         }
       } else if (request == DCA_MODELS) onDcaModels(result, data);
+      else if (request == VOICE) onDictation(result, data);
       else if (request == DCA_EXEC) jobsScreen.onDcaResult(result, data);
       else if (result == RESULT_OK && data != null) {
         if (request == EXPORT && data.getData() != null) {
