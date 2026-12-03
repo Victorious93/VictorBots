@@ -224,6 +224,27 @@ public final class PackLineage {
     return s;
   }
 
+  /**
+   * Checks the bots chosen for publishing: 1 to {@link Packs#MAX_BOTS}, all still there.
+   * Returns the ids in the given order; throws a message the owner can read.
+   */
+  public static List<Long> checkSelection(Db db, List<Long> botIds) {
+    if (botIds == null || botIds.isEmpty()) throw new IllegalArgumentException("Choose at least one bot.");
+    List<Long> out = new ArrayList<>();
+    for (Long id : botIds) if (id != null) out.add(id);
+    if (out.isEmpty()) throw new IllegalArgumentException("Choose at least one bot.");
+    if (out.size() > Packs.MAX_BOTS)
+      throw new IllegalArgumentException("A pack holds at most " + Packs.MAX_BOTS + " bots. You chose " + out.size() + ".");
+    Set<String> names = new LinkedHashSet<>();
+    for (long id : out) {
+      JSONObject b = db.one("SELECT name FROM bots WHERE id=?", id);
+      if (b == null) throw new IllegalArgumentException("A chosen bot no longer exists.");
+      if (!names.add(t(b.optString("name")).toLowerCase(Locale.ROOT)))
+        throw new IllegalArgumentException("Two chosen bots are both called “" + t(b.optString("name")) + "”. Rename one first; names in a pack must differ.");
+    }
+    return out;
+  }
+
   /** Default publish form values for these bots. */
   public static Meta suggestMeta(Db db, List<Long> botIds) {
     if (botIds == null || botIds.isEmpty()) throw new IllegalArgumentException("Choose at least one bot.");
@@ -235,12 +256,30 @@ public final class PackLineage {
     String id = l != null && l.hasPack() && KIND_INSTALLED.equals(l.kind) ? l.packId : suggestId(first.optString("name"));
     String desc = first.optString("description").trim();
     if (desc.isEmpty()) desc = "A VictorBots pack.";
-    return new Meta(id, first.optString("name"), desc.length() > 240 ? desc.substring(0, 240) : desc, version, "", "MIT");
+    String name = first.optString("name");
+    if (botIds.size() > 1) {
+      // Several bots: keep the pack of an installed lineage only when they all come from the same one.
+      boolean same = l != null && l.hasPack() && KIND_INSTALLED.equals(l.kind);
+      for (Long other : botIds) {
+        Lineage o = of(db, other);
+        if (o == null || !o.hasPack() || !KIND_INSTALLED.equals(o.kind) || !o.packId.equals(l == null ? "" : l.packId)) same = false;
+      }
+      if (!same) {
+        id = "my-bot-pack";
+        version = "1.0.0";
+        name = "My bot pack";
+        desc = "A pack of " + botIds.size() + " VictorBots bots.";
+      }
+    }
+    return new Meta(id, name, desc.length() > 240 ? desc.substring(0, 240) : desc, version, "", "MIT");
   }
 
   /** What to add to the pack besides the bots' text. Nothing is included unless chosen. */
   public static final class Options {
+    /** True: every chosen bot's avatar image is included (when it has one that fits). */
     public final boolean avatars;
+    /** Bots whose avatar image is included even when {@link #avatars} is false (per-bot ticks). */
+    public final Set<Long> avatarBotIds = new LinkedHashSet<>();
     public final Set<Long> routineIds, styleIds;
 
     public Options(boolean avatars, Set<Long> routineIds, Set<Long> styleIds) {
@@ -251,6 +290,17 @@ public final class PackLineage {
 
     public static Options none() {
       return new Options(false, null, null);
+    }
+
+    /** Per-bot avatar ticks: only the listed bots get their image in the pack. */
+    public static Options perBot(Set<Long> avatarBotIds, Set<Long> routineIds, Set<Long> styleIds) {
+      Options o = new Options(false, routineIds, styleIds);
+      if (avatarBotIds != null) o.avatarBotIds.addAll(avatarBotIds);
+      return o;
+    }
+
+    boolean wantsAvatar(long botId) {
+      return avatars || avatarBotIds.contains(botId);
     }
   }
 
@@ -348,8 +398,7 @@ public final class PackLineage {
    * index entry, refused if any text looks like a credential or links to a program or archive.
    */
   public static Bundle exportBundle(Db db, List<Long> botIds, Meta meta, Options opts, PackAvatar.Source images) {
-    if (botIds == null || botIds.isEmpty()) throw new IllegalArgumentException("Choose at least one bot.");
-    if (botIds.size() > Packs.MAX_BOTS) throw new IllegalArgumentException("A pack holds at most " + Packs.MAX_BOTS + " bots.");
+    botIds = checkSelection(db, botIds);
     if (meta == null) throw new IllegalArgumentException("Fill in the pack details.");
     if (meta.author.isEmpty()) throw new IllegalArgumentException("Enter an author name (yours or a GitHub user name).");
     if (opts == null) opts = Options.none();
@@ -387,7 +436,7 @@ public final class PackLineage {
       field(o, "instructions", t(b.optString("instructions")), "      ");
       if (!t(b.optString("avatar")).isEmpty()) field(o, "symbol", t(b.optString("avatar")), "      ");
       if (!t(b.optString("role_hint")).isEmpty()) field(o, "roleHint", t(b.optString("role_hint")), "      ");
-      if (opts.avatars && !b.optString("image").isEmpty()) {
+      if (opts.wantsAvatar(id) && !b.optString("image").isEmpty()) {
         byte[][] out = new byte[1][];
         String why = avatarProblem(images, b.optString("image"), out);
         if (why != null) notes.add("The avatar image of " + t(b.optString("name")) + " was left out: " + why + ". Its symbol is still included.");
