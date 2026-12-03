@@ -42,11 +42,11 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 **Needs Don?** No.
 **Never run on a device [Certain]** for the follow-up work (PR #9 had an emulator pass against a stub server; this follow-up was not run on an emulator or a phone).
 
-## 2. Voice — PLANNED
+## 2. Voice — BUILT (not released, never run on a device; Android parts not compiled locally)
 
-**Not built [Certain]:** there is no microphone permission and no speech code. The manifest requests only `INTERNET` and `RECEIVE_BOOT_COMPLETED`.
+**Built [Certain]** (`Voice`, `VoiceIO`, More → Voice, `VoiceTest`; see `CHANGELOG.md`): system dictation into the composer through `RecognizerIntent` and per-reply read-aloud through `TextToSpeech`, both off by default behind a disclosure confirm. No `RECORD_AUDIO`; one `<queries>` entry for the engine. Not built: team-chat mic and read-aloud; anything run on a device. The text below is the original plan.
 
-**Plan:**
+**Plan (original):**
 
 * **Dictation** through Android's `RecognizerIntent` (the system's own screen), so VictorBots needs no `RECORD_AUDIO` permission and receives text only, which lands in the composer for you to edit and send. **[Likely]** works on API 28.
 * **Read aloud** through the platform `TextToSpeech` engine, off by default, per message.
@@ -318,7 +318,7 @@ Each is its own PR. Items marked **[Don]** need his decision before work starts.
 | 7 | VictorBots DroidCommand model picker with default fallback — **built (not released) against PR #397, not device-tested** (additive schema v8, `bots.dca_model`) | Old DroidCommand → "DroidCommand chose the model", nothing breaks; `model_used` shown; `DcaModelsTest` | No |
 | 8 | Per-bot SAF folders, folder-safe names, "Share to…" — **built (not released)** | Name-escape tests; revoked grant detected; backup excludes URIs | No |
 | 9 | Widget, quick-ask and Quick Settings tile — **built (not released)** | Widget/tile never send; quick-ask obeys policy and confirmation | No |
-| 10 | Voice: system dictation and read-aloud, off by default | No speech API touched while off | Minor [Don] |
+| 10 | Voice: system dictation and read-aloud, off by default — **built (not released)** | No speech API touched while off (`VoiceTest` source scans) | Disclosure accepted |
 | 11 | Routine templates and completion notifications — **built (not released)** | `RoutineAttachTest` green; templates start switched off | No |
 | 12 | Tier display and `ActionGate` with no privileged execution — **VictorBots side built (not released)**; (droidcommand-AI) `discover` reports tiers — **not built** | Source-scan test; absent tiers → "unavailable", nothing sent | Decided: question 1 = A |
 | 13 | (droidcommand-AI) first privileged named capabilities; VictorBots proposal flow with two OK screens and audit entries | Receipt mapping; denied/expired never success; audit entries written | **[Don]** capability list |

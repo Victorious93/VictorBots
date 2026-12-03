@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Voice: dictation and read-aloud (no schema change) — 2026-12-03
+
+Change on top of `main` f3dc64a: `Voice`, `VoiceIO`, the 🎤 button and Read-aloud chip in `MainActivity`, More → Voice in `MoreScreens`, a `<queries>` entry in the manifest.
+
+* Ran: `bash scripts/test-jvm.sh` (38 suites, 0 failed), including the new `VoiceTest` (163 checks). Five deliberate breaks (read-aloud switch guard removed, dictation result calling the send path, `RECORD_AUDIO` added, every hypothesis concatenated, enabling without the disclosure confirm) were each caught by a check, then reverted and the suite re-run green. `QuickAskTest`, `RoutineTemplatesTest` and `ThemeTest` (which pin the manifest's permissions and the colours) are unchanged and green.
+* **Not run:** the Android compile of `VoiceIO` and the `MainActivity` / `MoreScreens` changes (no Android SDK in this session, so `scripts/build-sdk.sh` was not run; CI runs it); the emulator smoke test does not exercise voice; instrumentation tests; a physical device. The system recognizer screen, whether it returns text, where its audio goes, the text-to-speech engine, its voice for the phone's language, the 🎤 and Read-aloud buttons' look, and Android 11+ engine visibility through the `<queries>` entry were **never exercised**. Team chats have no voice. **Never run on a device [Certain].**
+
 ## Pack Clone / Build on / Edit / Publish as PR (schema v7) — 2026-12-02
 
 Change on top of `main` 38fc3be: `PackLineage`, `PackScreens` clone/publish screens, third-party warning on the review screen, additive migration v7 (`bots.lineage`), schema regex fix (`A-Za-Z` → `A-Za-z` in `docs/pack.schema.json` and `docs/index.schema.json`; the app's own patterns were already correct).
