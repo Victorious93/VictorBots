@@ -6,8 +6,16 @@ walks the main screens by tapping on-screen text found through `uiautomator dump
 screenshot per screen and the full logcat to OUT_DIR, and fails on a FATAL EXCEPTION, an ANR,
 the app's own "This screen could not be drawn" fallback, or an expected text that never appears.
 
-It sends nothing: no chat message is typed and no pack is installed. Uses only the stock app
-database on a fresh emulator. Standard library only.
+It sends nothing: no chat message is typed. Two extra walks run on the Bot packs screen:
+
+* Publish form (hard): clone a built-in bot, open Publish as PR, choose two bots, tick every extra
+  box the form offers, type an author and reach the export review screen. It never taps an Open
+  GitHub button, so no browser starts and nothing is written to the network.
+* Avatar install (soft on network trouble): load the official store (a GET), review a pack that
+  has an avatar and install it. If GitHub cannot be reached the step logs why and skips; a
+  failure after the store did load (no avatar shown, install error) still fails the run.
+
+Uses only the stock app database on a fresh emulator. Standard library only.
 """
 import os
 import re
@@ -36,6 +44,8 @@ def sh(cmd, **kw):
 
 
 notes = []
+LAST = {}
+skipped = []
 
 
 def dump():
@@ -68,6 +78,7 @@ def raw_dump():
             except (ValueError, ET.ParseError):
                 time.sleep(1)
                 continue
+            LAST["root"] = root
             nodes = []
             for n in root.iter("node"):
                 m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
@@ -188,6 +199,189 @@ def tap_text(substr, timeout=20, scroll=0, exact=False):
     return True
 
 
+def lower_find(nodes, substr):
+    sub = substr.lower()
+    return find(nodes, lambda t: sub in t.lower())
+
+
+def tap_ci(substr, timeout=20, scroll=0, exact=False):
+    """Tap the first node whose text equals/contains substr, ignoring case (dialog buttons are upper case)."""
+    sub = substr.lower()
+    end = time.time() + timeout
+    scrolled = 0
+    while time.time() < end:
+        nodes = dump()
+        n = find(nodes, (lambda t: t.lower() == sub) if exact else (lambda t: sub in t.lower()))
+        if n:
+            tap(n)
+            return True
+        if scrolled < scroll:
+            scroll_down()
+            scrolled += 1
+        else:
+            time.sleep(1)
+    failures.append("could not find %r to tap" % substr)
+    return False
+
+
+def is_checked(substr):
+    """True/False for the CheckBox whose text contains substr in the last dump, None if absent."""
+    root = LAST.get("root")
+    if root is None:
+        return None
+    for n in root.iter("node"):
+        if substr in n.get("text", "") and n.get("checkable") == "true":
+            return n.get("checked") == "true"
+    return None
+
+
+def ime_shown():
+    return "mInputShown=true" in sh("dumpsys input_method", check=False, timeout=30)
+
+
+def publish_walk(i):
+    """Publish as PR for the cloned bot: choose two bots, tick every extra box, export, review. Returns next index."""
+    if not tap_ci("Publish as PR\u2026", exact=True, scroll=6):
+        return i
+    i += 1
+    nodes = step(i, "publish-choose-bots", "Choose bots to publish")
+    if is_checked("QA Auditor (copy)") is not True:
+        failures.append("publish-choose-bots: the bot we came from is not ticked by default")
+    # tick a second bot so the pack has two
+    if tap_ci("Chief of Staff", exact=True, scroll=3):
+        dump()
+        if is_checked("Chief of Staff") is not True:
+            failures.append("publish-choose-bots: tapping Chief of Staff did not tick it")
+    i += 1
+    shot(i, "publish-two-bots-ticked")
+    if not tap_ci("Continue", exact=True):
+        return i
+    i += 1
+    nodes = step(i, "publish-form", "ALSO INCLUDE FOR")
+    # tick every extra the form offers (avatar image, routine templates, writing styles)
+    ticked = []
+    prefixes = ("Avatar image (PNG", "Routine template:", "Writing style:")
+    for _ in range(14):
+        nodes = dump()
+        new = [n for n in nodes if n[0].startswith(prefixes) and n[0] not in ticked]
+        if new:
+            tap(new[0])
+            ticked.append(new[0][0])
+            dump()
+            if is_checked(new[0][0]) is not True:
+                failures.append("publish-form: tapping %r did not tick it" % new[0][0])
+            continue
+        before = texts(nodes)
+        scroll_down()
+        if texts(dump()) == before:
+            break
+    print("publish form: ticked %d extra box(es): %s" % (len(ticked), ticked), flush=True)
+    notes.append("publish form ticked extras: %d" % len(ticked))
+    # author is required; its field shows the hint when empty
+    if tap_ci("Your name or GitHub user name", scroll=6):
+        sh("input text SmokeTester")
+        time.sleep(1)
+        if ime_shown():
+            sh("input keyevent 111", check=False)  # ESCAPE hides the keyboard without closing the dialog
+            time.sleep(1)
+            if ime_shown():
+                sh("input keyevent 4", check=False)
+                time.sleep(1)
+    i += 1
+    shot(i, "publish-form-filled")
+    if not tap_ci("Export", exact=True, scroll=4):
+        return i
+    i += 1
+    nodes = step(i, "publish-review", "Propose this pack on GitHub")
+    texts_now = texts(nodes)
+    if not any("checked with the app's pack validator" in t for t in texts_now):
+        n2, nodes = wait_for("checked with the app's pack validator", timeout=8, scroll=2)
+        if n2 is None:
+            failures.append("publish-review: the validator line is missing from the review screen")
+    # nothing may have launched a browser
+    top = sh("dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'", check=False, timeout=30)
+    if PKG not in top:
+        failures.append("publish-review: the app is no longer the resumed activity (browser opened?): " + top.strip())
+    if tap_ci("Done", exact=True, scroll=10):
+        time.sleep(1)
+    return i
+
+
+def avatar_install(i):
+    """Official store -> review a pack with an avatar -> install it. Soft-skips only on network trouble."""
+    restart()
+    tap_text("More", exact=True)
+    wait_for("Everything else")
+    if not open_more_card("Bot packs"):
+        return i
+    wait_for("Install bots from a repository")
+    if not tap_ci("Load official store", exact=True, scroll=2):
+        return i
+    end = time.time() + 60
+    loaded = False
+    why = ""
+    while time.time() < end:
+        nodes = dump()
+        if find(nodes, lambda t: t == "Review\u2026"):
+            loaded = True
+            break
+        err = [t for t in texts(nodes) if any(k in t.lower() for k in ("could not", "unable", "timed out", "timeout", "failed", "unknown host", "network", "resolve"))]
+        if err and find(nodes, lambda t: t == "Reload official store" or t == "Load official store"):
+            why = err[0]
+            time.sleep(3)
+            if find(dump(), lambda t: t == "Review\u2026"):
+                loaded = True
+            break
+        time.sleep(2)
+    i += 1
+    if not loaded:
+        reason = why or "the official store did not load within 60 s"
+        print("SKIP avatar-install: " + reason, flush=True)
+        skipped.append("avatar-install: " + reason)
+        shot(i, "avatar-install-skipped")
+        return i
+    shot(i, "official-store-loaded")
+    # review DroidCommand Coach (it has an avatar since victorbots-packs PR #2)
+    nodes = dump()
+    head = find(nodes, lambda t: t == "DroidCommand Coach")
+    for _ in range(8):
+        if head:
+            break
+        scroll_down()
+        nodes = dump()
+        head = find(nodes, lambda t: t == "DroidCommand Coach")
+    if not head:
+        failures.append("avatar-install: DroidCommand Coach is not listed in the official store")
+        return i
+    below = [n for n in nodes if n[0] == "Review\u2026" and n[2][1] >= head[2][3]]
+    if not below:
+        scroll_down()
+        nodes = dump()
+        head = find(nodes, lambda t: t == "DroidCommand Coach")
+        below = [n for n in nodes if n[0] == "Review\u2026" and head and n[2][1] >= head[2][3]]
+    if not below:
+        failures.append("avatar-install: no Review button under DroidCommand Coach")
+        return i
+    tap(min(below, key=lambda n: n[2][1]))
+    i += 1
+    n, nodes = wait_for("AVATARS (checked", timeout=40, scroll=3)
+    if n is None:
+        failures.append("avatar-install: the review screen shows no avatar section (pack has no avatar, or fetch failed)")
+        print("FAIL avatar review on screen:", texts(nodes)[:25], flush=True)
+    check_screen("pack-review-avatar", nodes)
+    shot(i, "pack-review-avatar")
+    if n is None:
+        return i
+    if tap_ci("Install", exact=True, scroll=10):
+        i += 1
+        step(i, "pack-installed-avatar", "Pack installed")
+        n2, nodes = wait_for("avatar image was installed", timeout=5)
+        if n2 is None:
+            failures.append("avatar-install: the install message does not say an avatar image was installed")
+        tap_ci("OK", exact=True, timeout=5)
+    return i
+
+
 def restart():
     sh("am force-stop " + PKG)
     sh("am start -W -n " + ACT)
@@ -271,12 +465,15 @@ def main():
                     i += 1
                     if tap_text("Clone", exact=True):
                         step(i, "pack-bot-cloned", "QA Auditor (copy)")
+                        i = publish_walk(i)
             if name == "routines":
                 i += 1
                 if tap_text("Use a template", scroll=4):
                     step(i, "routine-templates", "Use a template")
                     sh("input keyevent 4")  # dismiss the chooser without applying anything
                     time.sleep(1)
+
+    i = avatar_install(i)
 
     time.sleep(2)
     log = adb("logcat", "-d", "-v", "threadtime", check=False, timeout=120)
@@ -291,8 +488,11 @@ def main():
     with open(os.path.join(OUT, "summary.txt"), "w") as f:
         f.write("screens captured (%d):\n" % len(captured) + "\n".join(captured) + "\n\n")
         f.write("failures (%d):\n" % len(failures) + "\n".join(failures) + "\n\n")
-        f.write("notes (%d):\n" % len(notes) + "\n".join(notes) + "\n")
-    print("\n=== %d screenshots; %d failures ===" % (len(captured), len(failures)))
+        f.write("notes (%d):\n" % len(notes) + "\n".join(notes) + "\n\n")
+        f.write("skipped (%d):\n" % len(skipped) + "\n".join(skipped) + "\n")
+    for sk in skipped:
+        print("::warning::skipped " + sk)
+    print("\n=== %d screenshots; %d failures; %d skipped ===" % (len(captured), len(failures), len(skipped)))
     for fl in failures:
         print("::error::" + fl.splitlines()[0])
         print(fl)
