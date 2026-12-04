@@ -192,11 +192,16 @@ public final class BotApp extends Application {
   }
 
   public void startRound(long chat, String text) {
+    startRound(chat, text, null);
+  }
+
+  /** Starts a round that first replaces the last one (team Retry / Edit & resend). Null {@code replacing} is a normal round. */
+  public void startRound(long chat, String text, ChatHistory.Replacement replacing) {
     Provider.Cancel stop = new Provider.Cancel();
     roundStops.put(chat, stop);
     rounds.execute(() -> {
       try {
-        teams.post(chat, text, stop);
+        teams.post(chat, text, replacing, stop);
       } catch (RuntimeException e) {
         db.insert("INSERT INTO messages(chat,role,body,status,created,author,kind) VALUES(?,?,?,?,?,0,'notice')", chat, "system", "Could not start the round: " + Redact.snippet(String.valueOf(e.getMessage()), 160), "error", System.currentTimeMillis());
       } finally {

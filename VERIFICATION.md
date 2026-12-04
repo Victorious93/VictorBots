@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Team-chat Run round again / Edit & resend (no schema change) — 2026-12-04
+
+Change on top of `main` 40abe21: `ChatHistory.forTeamRetry/forTeamEdit/teamRoundUserId`, a replacing overload of `TeamEngine.post`, `BotApp.startRound(chat, text, replacing)`, the two chips, the editing note and the Send path in `TeamScreen`.
+
+* Ran: `bash scripts/test-jvm.sh` (40 suites, exit 0, no FAIL lines), including the new `TeamRetryTest` (64 checks) with `TeamTest`, `ChatHistoryTest`, `GatewayTest`, `QuickAskTest`, `A11yTest` and `VoiceTest` unchanged and green. Six deliberate breaks: the engine's current-last-round re-check removed, the team chat listing replaced rows again, a pending message no longer blocking, chips offered while a round runs, `apply` deleting instead of hiding, the replacement applied before the length check. The first five were each caught by named FAIL lines; the sixth is caught only as an uncaught exception that aborts the suite (the engine's own re-check throws), so the source-order scan did not run in that case. All six reverted and the suite re-run green. Writing the tests found a real gap (a stale replacement of an older round was accepted) and the engine's tail re-check was added.
+* **Not run:** the Android compile (no SDK in this session; CI's SDK build is the first compile), the emulator, a physical device, TalkBack. The chips, the editing note, the Cancel edit chip, the toast wording and the keyboard/scroll behaviour were never exercised. A live provider round after a replacement was never run. **Never run on a device [Certain].**
+* Known property, unchanged: `ChatHistory.apply` accepts any done/error rows, so a caller that computes a replacement from a stale list could replace an older round; the direct chat computes it at tap/send time, and the team engine re-checks.
+
 ## Team-chat voice and screen-reader labels (no schema change) — 2026-12-04
 
 Change on top of `main` 63e9de6: `Ui.iconButton`, seven glyph-only buttons converted, an image description in `JobsScreen`, the mic button and Read-aloud chip in `TeamScreen`, `MainActivity.dictateForTeam` and the team routing in `onDictation`.
