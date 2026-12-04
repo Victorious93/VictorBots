@@ -68,10 +68,28 @@ public final class TeamEngine {
 
   /** Posts the owner's message and runs the round. Blocks until finished; run it off the UI thread. */
   public Outcome post(long chatId, String ownerText, Provider.Cancel stop) {
+    return post(chatId, ownerText, null, stop);
+  }
+
+  /**
+   * Like {@link #post(long, String, Provider.Cancel)}, but first hides the last round (the owner's message and
+   * everything after it) as {@code replaced}, in one transaction, so the new round replaces it. Every check that can
+   * refuse the post runs before anything is replaced: a missing chat, a running round, a bad length or a stale screen
+   * ({@link ChatHistory#apply} refuses and changes nothing) leaves the conversation exactly as it was. Nothing is
+   * deleted. The new round is an ordinary round: every bot is asked through the Gateway as {@code TEAM}.
+   */
+  public Outcome post(long chatId, String ownerText, ChatHistory.Replacement replacing, Provider.Cancel stop) {
     JSONObject chat = db.one("SELECT * FROM chats WHERE id=? AND kind='team'", chatId);
     if (chat == null) throw new IllegalArgumentException("Team chat no longer exists.");
     if (db.count("SELECT COUNT(*) n FROM rounds WHERE chat=? AND state='running'", chatId) > 0) throw new IllegalStateException("A round is already running in this chat. Stop it first.");
     Rules.length(ownerText, Rules.MAX_INPUT, "Message");
+    if (replacing != null) {
+      // The screen that asked may be out of date. Only the conversation's current last round may be replaced: an
+      // older round, or one that grew since the screen drew, is refused before anything changes.
+      ChatHistory.Replacement now = ChatHistory.forTeamRetry(ChatHistory.from(db.rows("SELECT * FROM messages WHERE chat=? AND status!=? ORDER BY id", chatId, ChatHistory.REPLACED)));
+      if (now == null || now.userId != replacing.userId || !now.ids.equals(replacing.ids)) throw new IllegalStateException("The conversation changed; nothing was replaced.");
+      ChatHistory.apply(db, chatId, replacing);
+    }
     db.insert("INSERT INTO messages(chat,role,body,status,created,author) VALUES(?,?,?,?,?,0)", chatId, "user", ownerText, "done", clock.now());
     String firstLine = ownerText.length() > 60 ? ownerText.substring(0, 60) : ownerText;
     db.update("UPDATE chats SET title=CASE WHEN title='New conversation' THEN ? ELSE title END WHERE id=?", firstLine, chatId);
