@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Team-chat voice and screen-reader labels (no schema change) — 2026-12-04
+
+Change on top of `main` 63e9de6: `Ui.iconButton`, seven glyph-only buttons converted, an image description in `JobsScreen`, the mic button and Read-aloud chip in `TeamScreen`, `MainActivity.dictateForTeam` and the team routing in `onDictation`.
+
+* Ran: `bash scripts/test-jvm.sh` (39 suites, 0 failed), including the new `A11yTest` (110 checks) and `VoiceTest` (176 checks, up from 163). Five deliberate breaks (a glyph-only plain button reintroduced, the image preview losing its description, team dictation also starting a round, the team Read-aloud chip ignoring its switch, `iconButton` accepting a blank description) were each caught, then reverted and the suites re-run green. Two `VoiceTest` checks were repointed from `dictate()` and `readAloud()` to `dictate(boolean)` and the package-private `readAloud` after the refactor; their assertions are unchanged.
+* **Not run:** the Android compile (no SDK in this session; CI's SDK build is the first compile), the emulator, TalkBack or any screen reader, a physical device. The accessibility work is a **static source audit only**: announced wording, focus and reading order, touch-target sizes and the team-chat 🎤 / Read-aloud buttons were never exercised. **Never run on a device [Certain].**
+
 ## Voice: dictation and read-aloud (no schema change) — 2026-12-03
 
 Change on top of `main` f3dc64a: `Voice`, `VoiceIO`, the 🎤 button and Read-aloud chip in `MainActivity`, More → Voice in `MoreScreens`, a `<queries>` entry in the manifest.

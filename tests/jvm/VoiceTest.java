@@ -124,14 +124,27 @@ public final class VoiceTest {
     T.check("onDictation exists", !onDict.isEmpty());
     T.check("onDictation only edits the draft", onDict.contains("Voice.merge(draft") && onDict.contains("draft = merged"));
     for (String bad : new String[] {"send(", "doSend", "Gateway", "gateway", "plan", "confirm", "Provider", "app.store", "app.db", "startActivity"}) T.check("onDictation does not use " + bad, !onDict.contains(bad));
-    String dictate = body(mainc, "private void dictate(");
+    String dictate = body(mainc, "private void dictate(boolean team)");
     T.check("dictate asks for a result and nothing else", dictate.contains("startActivityForResult(i, VOICE)") && !dictate.contains("doSend") && !dictate.contains("Gateway"));
     T.check("a missing recognizer is explained, not crashed on", dictate.contains("ActivityNotFoundException") && dictate.contains("No speech recognizer"));
     T.check("the activity result routes VOICE to onDictation", mainc.contains("request == VOICE) onDictation(result, data)"));
-    T.check("the mic button exists only while dictation is on", mainc.contains("if (Voice.dictationOn(app.kv)) actions.addView(ui.button(\"🎤\""));
+    T.check("the mic button exists only while dictation is on", mainc.contains("if (Voice.dictationOn(app.kv)) actions.addView(ui.iconButton(\"🎤\""));
     T.check("the Read aloud chip exists only for finished bot replies while read aloud is on", mainc.contains("if (!user && status.equals(\"done\") && Voice.readAloudOn(app.kv)) row.addView(ui.chip(\"Read aloud\""));
-    T.check("nothing starts speech from a render or a result, only the chip", count(mainc, "voice.speak(") == 1 && body(mainc, "private void readAloud(").contains("voice.speak("));
+    T.check("nothing starts speech from a render or a result, only the chip", count(mainc, "voice.speak(") == 1 && body(mainc, "void readAloud(").contains("voice.speak("));
     T.check("speech stops when the screen is left and the engine is released on destroy", body(mainc, "protected void onPause()").contains("voice.stop()") && body(mainc, "protected void onDestroy()").contains("voice.release()"));
+
+    // team chats: same switches, same rules, same single speech path
+    String team = code(read(SRC + "TeamScreen.java"));
+    T.check("team mic button exists only while dictation is on", team.contains("if (Voice.dictationOn(app.kv)) actions.addView(ui.iconButton(\"🎤\""));
+    T.check("team Read aloud chip exists only for finished bot replies while read aloud is on", team.contains("if (!user && !notice && status.equals(\"done\") && Voice.readAloudOn(app.kv)) row.addView(ui.chip(\"Read aloud\""));
+    T.check("team read aloud goes through the one MainActivity speech path", team.contains("((MainActivity) h.act()).readAloud(raw)") && !team.contains("voice.speak(") && !team.contains("VoiceIO"));
+    String dt = body(team, "boolean dictated(");
+    T.check("team dictation only edits the team draft", dt.contains("Voice.merge(draft, results)") && dt.contains("draft = merged"));
+    for (String bad : new String[] {"startRound", "send(", "Gateway", "app.", "confirm", "Provider"}) T.check("team dictated() does not use " + bad, !dt.contains(bad));
+    String onDict2 = body(mainc, "private void onDictation(");
+    T.check("a team dictation result goes to the team draft, not the chat draft", onDict2.contains("teamScreen.dictated(VoiceIO.results(data))") && onDict2.indexOf("teamScreen.dictated") < onDict2.indexOf("Voice.merge(draft"));
+    T.check("the team flag is cleared on every result and on a missing recognizer", onDict2.indexOf("dictationForTeam = false") >= 0 && body(mainc, "private void dictate(boolean team)").contains("dictationForTeam = false"));
+    T.check("team sending is still only the Send button", team.indexOf("app.startRound(chatId, text)") == team.lastIndexOf("app.startRound(chatId, text)") && team.contains("Button send = ui.button(\"Send  ↑\""));
 
     // owner opt-in screen
     T.check("More lists Voice and routes it", more.contains("{\"voice\", \"Voice\"") && more.contains("case \"voice\": back(body); voice(body); return;"));

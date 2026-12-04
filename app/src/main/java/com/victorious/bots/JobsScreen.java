@@ -408,6 +408,7 @@ final class JobsScreen {
           ImageView iv = new ImageView(h.act());
           iv.setImageBitmap(bmp);
           iv.setAdjustViewBounds(true);
+          iv.setContentDescription("Preview of the image artifact. Its contents are not described.");
           box.addView(iv);
         }
       } else box.addView(ui.text("This image is too large or not decodable for a safe preview.", 13, Ui.WARN));
