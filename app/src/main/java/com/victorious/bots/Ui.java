@@ -86,6 +86,17 @@ public final class Ui {
   }
 
   /**
+   * A button whose label is only a glyph (‹ ⋮ ⇄ 📎 🎤). A screen reader would read the glyph's Unicode name, so the
+   * spoken description is required. {@code A11yTest} fails if a button with no letters in its label is made any other way.
+   */
+  public Button iconButton(String glyph, String description, Runnable run) {
+    if (description == null || description.trim().isEmpty()) throw new IllegalArgumentException("An icon button needs a spoken description.");
+    Button b = button(glyph, run, false);
+    b.setContentDescription(description);
+    return b;
+  }
+
+  /**
    * A bottom-bar tab that stays on one line on a narrow screen (320 dp at mdpi).
    * Default {@link Button} min-width and horizontal padding made "Teams" wrap to "Team / s".
    */
