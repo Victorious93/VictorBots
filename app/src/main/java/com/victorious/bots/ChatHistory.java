@@ -93,6 +93,45 @@ public final class ChatHistory {
     return ids;
   }
 
+  /**
+   * Team chats: index in {@code vis} of the last owner message when the conversation has no pending message, or -1.
+   * Unlike a direct chat, a team round also leaves routing notes and failure notices after the owner's message; they
+   * belong to the round and are replaced with it. Anything after the last owner message is part of that one round.
+   */
+  private static int teamTailUser(List<Msg> vis) {
+    if (vis.isEmpty() || anyPending(vis)) return -1;
+    for (int i = vis.size() - 1; i >= 0; i--) {
+      Msg m = vis.get(i);
+      if (m.role.equals("user")) return m.isUserDone() ? i : -1;
+    }
+    return -1;
+  }
+
+  /** Team chats: run the last round again from the same owner message. Null while anything is pending. */
+  public static Replacement forTeamRetry(List<Msg> all) {
+    List<Msg> vis = visible(all);
+    int u = teamTailUser(vis);
+    if (u < 0) return null;
+    Msg user = vis.get(u);
+    return new Replacement(user.id, user.body, idsFrom(vis, u));
+  }
+
+  /** Team chats: edit and resend; {@code userId} must be the last owner message and nothing may be pending. */
+  public static Replacement forTeamEdit(List<Msg> all, long userId, String newText) {
+    if (newText == null || newText.trim().isEmpty()) return null;
+    List<Msg> vis = visible(all);
+    int u = teamTailUser(vis);
+    if (u < 0 || vis.get(u).id != userId) return null;
+    return new Replacement(userId, newText.trim(), idsFrom(vis, u));
+  }
+
+  /** Id of the owner message whose round may currently be edited or run again in a team chat, or 0. */
+  public static long teamRoundUserId(List<Msg> all) {
+    List<Msg> vis = visible(all);
+    int u = teamTailUser(vis);
+    return u < 0 ? 0 : vis.get(u).id;
+  }
+
   /** Regenerate: the last message must be a bot reply or a failure; it is re-asked from the same user message. */
   public static Replacement forRetry(List<Msg> all) {
     List<Msg> vis = visible(all);

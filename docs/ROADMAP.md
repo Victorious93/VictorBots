@@ -33,10 +33,10 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 * Finished bot replies render a small Markdown subset (paragraphs, bold/italic including mixed closers such as `**bold *it***`, inline code, fenced code, lists, headings, `http`/`https` links). No HTML, no images from the model, no auto-opened links: a tap shows the exact address first.
 * The same rendering applies in **team chats**. The owner's messages, notices, failures and in-flight (streaming) text stay plain.
 * Per-bubble **Copy**, per-code-block **Copy code**, and a long-press menu. A long-press on a link opens the message menu and does not open the address (`MarkdownClicks`). Team-chat long-press offers Copy text and Share to… only (no single bot for memory, jobs or folders).
-* **Retry / Regenerate** and **Edit & resend** in a direct chat, through `Gateway` as a normal `CHAT` request, with the same confirmations. Replaced rows stay on the phone with status `replaced`. Not offered in team rounds (those use a different send path).
+* **Retry / Regenerate** and **Edit & resend** in a direct chat, through `Gateway` as a normal `CHAT` request, with the same confirmations. Replaced rows stay on the phone with status `replaced`. Team chats have the same for the last round: **Run round again** and **Edit & resend** on the last owner message (not while a round runs), through `TeamEngine.post` and `Gateway` (`TEAM`); `TeamEngine` re-derives and refuses a stale replacement. Unit-tested only.
 * After a PC failure under "PC first", **Retry with cloud** (`retryOnFallback`) is unchanged.
 
-**Not built:** markdown on the owner's messages, notices, failures or streaming text (plain on purpose); Retry/Edit in team chats; device verification. A static screen-reader label audit is done (`Ui.iconButton`, `A11yTest`); a real TalkBack review (focus and reading order, touch targets) is not.
+**Not built:** markdown on the owner's messages, notices, failures or streaming text (plain on purpose); device verification. A static screen-reader label audit is done (`Ui.iconButton`, `A11yTest`); a real TalkBack review (focus and reading order, touch targets) is not.
 
 **Acceptance:** parser tests (escaping, unclosed fences, mixed closers, hostile markup, bounded work); `Markdown.renderable` and long-press-vs-tap rules; `GatewayTest` green; source scan that team chats and direct chats share the renderable rule and that `MarkdownView` does not use stock `LinkMovementMethod.getInstance`.
 **Needs Don?** No.

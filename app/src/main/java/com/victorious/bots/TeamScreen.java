@@ -15,6 +15,8 @@ final class TeamScreen {
   private final MarkdownView markdown;
   private EditText composer;
   private String draft = "";
+  /** Id of the owner message being edited in the open team chat (0 = none). Sending replaces that whole round. */
+  private long editUserId = 0;
 
   TeamScreen(Host h) {
     this.h = h;
@@ -116,7 +118,12 @@ final class TeamScreen {
     LinearLayout messages = ui.column();
     Map<Long, String> names = new HashMap<>();
     for (Mentions.Member m : members) names.put(m.id, m.name);
-    for (JSONObject m : app.db.rows("SELECT * FROM messages WHERE chat=? ORDER BY id", chatId)) {
+    final boolean running = app.roundRunning(chatId);
+    List<JSONObject> items = app.db.rows("SELECT * FROM messages WHERE chat=? AND status!=? ORDER BY id", chatId, ChatHistory.REPLACED);
+    // Only the last owner message can be edited or re-run, and not while a round is running or anything is pending.
+    final long roundUser = running ? 0 : ChatHistory.teamRoundUserId(ChatHistory.from(items));
+    if (editUserId != 0 && editUserId != roundUser) editUserId = 0;
+    for (JSONObject m : items) {
       boolean user = m.optString("role").equals("user");
       boolean notice = m.optString("kind").equals("notice");
       String status = m.optString("status");
@@ -164,6 +171,10 @@ final class TeamScreen {
       if (!status.equals("pending")) {
         LinearLayout row = ui.row();
         row.addView(ui.chip("Copy", "Copy this message", () -> ((MainActivity) h.act()).copyText(raw, "Message")));
+        if (user && m.optLong("id") == roundUser) {
+          row.addView(ui.chip("Run round again", "Ask the team again and replace this round's replies", () -> runAgain(chatId)));
+          if (editUserId != roundUser) row.addView(ui.chip("Edit & resend", "Edit your last message and resend it", () -> startEdit(chatId, m)));
+        }
         if (!user && !notice && status.equals("done") && Voice.readAloudOn(app.kv)) row.addView(ui.chip("Read aloud", "Read this reply aloud", () -> ((MainActivity) h.act()).readAloud(raw)));
         b.addView(row);
       }
@@ -172,9 +183,12 @@ final class TeamScreen {
     page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
     sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
     JSONObject round = app.db.one("SELECT * FROM rounds WHERE chat=? ORDER BY id DESC LIMIT 1", chatId);
-    boolean running = app.roundRunning(chatId);
     if (running) page.addView(ui.button("■  Stop this round", () -> app.stopRound(chatId), false));
     else if (round != null) page.addView(ui.text("Last round: " + round.optString("state") + (round.optString("reason").isEmpty() ? "" : " — " + round.optString("reason")) + " · " + round.optLong("turns") + " turns · " + round.optLong("tokens") + " tokens" + (round.optInt("tokens_estimated") == 1 ? " (partly estimated)" : " (reported)"), 11, Ui.MUTED));
+    if (editUserId != 0) {
+      page.addView(ui.text("Editing your last message. Sending replaces it and every reply after it in that round. The old version is kept hidden on this phone, not sent anywhere.", 12, Ui.ACCENT));
+      page.addView(ui.chip("Cancel edit", "Cancel editing", () -> { editUserId = 0; draft = ""; h.refresh(); }));
+    }
     composer = new EditText(h.act());
     composer.setText(draft);
     composer.setTextColor(Ui.FG);
@@ -188,6 +202,19 @@ final class TeamScreen {
     Button send = ui.button("Send  ↑", () -> {
       String text = composer.getText().toString().trim();
       if (text.isEmpty()) return;
+      if (editUserId != 0) {
+        ChatHistory.Replacement r = ChatHistory.forTeamEdit(ChatHistory.from(visibleRows(chatId)), editUserId, text);
+        editUserId = 0;
+        if (r == null) {
+          ui.toast("The conversation changed, so nothing was replaced. Your text is still in the box.");
+          h.refresh();
+          return;
+        }
+        draft = "";
+        app.startRound(chatId, r.text, r);
+        h.refresh();
+        return;
+      }
       draft = "";
       app.startRound(chatId, text);
       h.refresh();
@@ -198,6 +225,29 @@ final class TeamScreen {
     actions.addView(send, new LinearLayout.LayoutParams(0, -2, 1));
     page.addView(actions);
     page.addView(ui.text("Each bot answers under its own provider and policy. A bot on DroidCommand cannot take part (it needs your tap each time).", 10, Ui.MUTED));
+  }
+
+  private List<JSONObject> visibleRows(long chatId) {
+    return app.db.rows("SELECT * FROM messages WHERE chat=? AND status!=? ORDER BY id", chatId, ChatHistory.REPLACED);
+  }
+
+  /** Runs the last round again from the same owner message. The replaced messages stay on the phone, hidden. */
+  private void runAgain(long chatId) {
+    ChatHistory.Replacement r = ChatHistory.forTeamRetry(ChatHistory.from(visibleRows(chatId)));
+    if (r == null || app.roundRunning(chatId)) {
+      ui.toast("Nothing to run again here any more.");
+      h.refresh();
+      return;
+    }
+    app.startRound(chatId, r.text, r);
+    h.refresh();
+  }
+
+  private void startEdit(long chatId, JSONObject userMsg) {
+    if (app.roundRunning(chatId)) return;
+    editUserId = userMsg.optLong("id");
+    draft = userMsg.optString("body");
+    h.refresh();
   }
 
   void captureDraft() {
