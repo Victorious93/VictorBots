@@ -102,13 +102,13 @@ final class TeamScreen {
     Teams.Config cfg = Teams.Config.parse(chat.optString("config"));
     List<Mentions.Member> members = Teams.members(app.db, chatId);
     LinearLayout head = ui.row();
-    head.addView(ui.button("‹", () -> ((MainActivity) h.act()).closeChats(), false), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
+    head.addView(ui.iconButton("‹", "Back to conversations", () -> ((MainActivity) h.act()).closeChats()), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
     LinearLayout t = ui.column();
     t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
     t.addView(ui.heading(chat.optString("title"), 18));
     t.addView(ui.text(cfg.mode.label + " · max " + cfg.maxTurns + " turns · " + cfg.tokenBudget + " tokens · " + cfg.timeBudgetMs / 1000 + " s", 11, Ui.ACCENT));
     head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-    head.addView(ui.button("⋮", () -> menu(chat, cfg, members), false), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
+    head.addView(ui.iconButton("⋮", "Team conversation menu", () -> menu(chat, cfg, members)), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
     page.addView(head);
     StringBuilder who = new StringBuilder("Members: ");
     for (Mentions.Member m : members) who.append(m.name).append(m.muted ? " (muted)" : "").append("  ");
@@ -164,6 +164,7 @@ final class TeamScreen {
       if (!status.equals("pending")) {
         LinearLayout row = ui.row();
         row.addView(ui.chip("Copy", "Copy this message", () -> ((MainActivity) h.act()).copyText(raw, "Message")));
+        if (!user && !notice && status.equals("done") && Voice.readAloudOn(app.kv)) row.addView(ui.chip("Read aloud", "Read this reply aloud", () -> ((MainActivity) h.act()).readAloud(raw)));
         b.addView(row);
       }
     }
@@ -192,12 +193,23 @@ final class TeamScreen {
       h.refresh();
     }, true);
     send.setEnabled(!running);
-    page.addView(send);
+    LinearLayout actions = ui.row();
+    if (Voice.dictationOn(app.kv)) actions.addView(ui.iconButton("🎤", "Dictate a message", () -> ((MainActivity) h.act()).dictateForTeam()), new LinearLayout.LayoutParams(ui.dp(60), -2));
+    actions.addView(send, new LinearLayout.LayoutParams(0, -2, 1));
+    page.addView(actions);
     page.addView(ui.text("Each bot answers under its own provider and policy. A bot on DroidCommand cannot take part (it needs your tap each time).", 10, Ui.MUTED));
   }
 
   void captureDraft() {
     if (composer != null) draft = composer.getText().toString();
+  }
+
+  /** Adds dictated text to the team message box draft. Never sends. Returns false when nothing usable was heard. */
+  boolean dictated(List<String> results) {
+    String merged = Voice.merge(draft, results);
+    if (merged.equals(draft)) return false;
+    draft = merged;
+    return true;
   }
 
   /** Copy or share only: team rounds have no single bot, so memory, jobs and bot folders stay off this menu. */

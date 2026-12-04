@@ -79,7 +79,7 @@ Jobs tab. Create a draft (PC runner tool, DroidCommand capability, or manual not
 
 ### Voice (More → Voice)
 
-Off until you turn it on, each part separately, after a screen that explains the privacy trade-off. **Dictation** shows a 🎤 button beside the paperclip; it opens your phone's own speech recognizer, and the words it returns appear in the message box for you to correct. VictorBots has no microphone permission and never records you. Nothing is sent until you press Send, and then your usual policy and confirmations apply. **Read aloud** adds a button to each finished reply and speaks it when you tap it. If the button reports no recognizer or no voice, install or enable one in Android settings. Team chats do not have these buttons yet.
+Off until you turn it on, each part separately, after a screen that explains the privacy trade-off. **Dictation** shows a 🎤 button beside the paperclip; it opens your phone's own speech recognizer, and the words it returns appear in the message box for you to correct. VictorBots has no microphone permission and never records you. Nothing is sent until you press Send, and then your usual policy and confirmations apply. **Read aloud** adds a button to each finished reply and speaks it when you tap it. If the button reports no recognizer or no voice, install or enable one in Android settings. Team chats have the same two buttons.
 
 ## 9. Troubleshooting
 

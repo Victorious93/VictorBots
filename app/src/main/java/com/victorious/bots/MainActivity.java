@@ -39,6 +39,8 @@ public final class MainActivity extends Activity implements Host {
   private long editUserId = 0;
   private MarkdownView markdown;
   private final VoiceIO voice = new VoiceIO();
+  /** True while the recognizer was opened from a team chat, so its text goes to the team message box. */
+  private boolean dictationForTeam = false;
   private final List<PromptBuilder.Attachment> pending = new ArrayList<>();
   private final List<Attachments.Result> pendingMeta = new ArrayList<>();
   private ProvidersScreen providers;
@@ -550,7 +552,7 @@ public final class MainActivity extends Activity implements Host {
     Gateway.Plan plan = app.gateway.plan(botId, ChatProvider.route(app.db, chatId, botId), Policy.Purpose.CHAT, false, "");
     ChatProvider.Effective eff = ChatProvider.effective(app.db, app.profiles, chatId, botId);
     LinearLayout head = ui.row();
-    head.addView(ui.button("‹", () -> { botId = chatId = 0; editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); }, false), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
+    head.addView(ui.iconButton("‹", "Back to bots", () -> { botId = chatId = 0; editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); }), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
     LinearLayout title = ui.column();
     title.setPadding(ui.dp(12), 0, ui.dp(8), 0);
     title.addView(ui.heading(bot.optString("name"), 18));
@@ -560,8 +562,8 @@ public final class MainActivity extends Activity implements Host {
     title.addView(ui.text(headerLine, 11, plan.decision.allowed ? Ui.ACCENT : Ui.WARN));
     title.addView(ui.text(eff.describe(), 10, eff.source == ChatProvider.Source.CHAT ? Ui.ACCENT : Ui.MUTED));
     head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-    head.addView(ui.button("⇄", this::chatProviderMenu, false), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
-    head.addView(ui.button("⋮", this::botMenu, false), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
+    head.addView(ui.iconButton("⇄", "Choose a provider for this chat", this::chatProviderMenu), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
+    head.addView(ui.iconButton("⋮", "Bot and conversation menu", this::botMenu), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
     page.addView(head);
     ui.gap(page, 8);
     LinearLayout messages = ui.column();
@@ -621,8 +623,8 @@ public final class MainActivity extends Activity implements Host {
       });
     }
     LinearLayout actions = ui.row();
-    actions.addView(ui.button("📎", this::attachMenu, false), new LinearLayout.LayoutParams(ui.dp(60), -2));
-    if (Voice.dictationOn(app.kv)) actions.addView(ui.button("🎤", this::dictate, false), new LinearLayout.LayoutParams(ui.dp(60), -2));
+    actions.addView(ui.iconButton("📎", "Attach a file or image", this::attachMenu), new LinearLayout.LayoutParams(ui.dp(60), -2));
+    if (Voice.dictationOn(app.kv)) actions.addView(ui.iconButton("🎤", "Dictate a message", this::dictate), new LinearLayout.LayoutParams(ui.dp(60), -2));
     Button send = ui.button("Send  ↑", this::send, true);
     send.setEnabled(pend == null);
     actions.addView(send, new LinearLayout.LayoutParams(0, -2, 1));
@@ -723,19 +725,36 @@ public final class MainActivity extends Activity implements Host {
   // ---------------------------------------------------------------- voice (roadmap step 10)
   /** Opens the system speech recognizer. The mic button exists only while dictation is on; the text comes back to the composer and is never sent. */
   private void dictate() {
+    dictate(false);
+  }
+
+  /** The team chat's mic button: the same recognizer, and the text goes to the team message box. */
+  void dictateForTeam() {
+    dictate(true);
+  }
+
+  private void dictate(boolean team) {
     Intent i = VoiceIO.dictationIntent(app.kv);
     if (i == null) return;
     captureDraft();
+    dictationForTeam = team;
     try {
       startActivityForResult(i, VOICE);
     } catch (ActivityNotFoundException e) {
+      dictationForTeam = false;
       ui.info("No speech recognizer", "This phone has no speech recognizer app. Install or enable one in Android settings, or turn dictation off under More → Voice.");
     }
   }
 
   /** Puts the recognized text into the draft for editing. It does not send, confirm or call the gateway. */
   private void onDictation(int result, Intent data) {
+    boolean team = dictationForTeam;
+    dictationForTeam = false;
     if (result != RESULT_OK) return;
+    if (team) {
+      if (!teamScreen.dictated(VoiceIO.results(data))) ui.toast("Nothing was heard");
+      return;
+    }
     String merged = Voice.merge(draft, VoiceIO.results(data));
     if (merged.equals(draft)) {
       ui.toast("Nothing was heard");
@@ -745,7 +764,7 @@ public final class MainActivity extends Activity implements Host {
     focusComposer = true;
   }
 
-  private void readAloud(String markdown) {
+  void readAloud(String markdown) {
     if (voice.isSpeaking()) {
       voice.stop();
       return;

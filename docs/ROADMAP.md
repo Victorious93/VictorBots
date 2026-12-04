@@ -36,7 +36,7 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 * **Retry / Regenerate** and **Edit & resend** in a direct chat, through `Gateway` as a normal `CHAT` request, with the same confirmations. Replaced rows stay on the phone with status `replaced`. Not offered in team rounds (those use a different send path).
 * After a PC failure under "PC first", **Retry with cloud** (`retryOnFallback`) is unchanged.
 
-**Not built:** markdown on the owner's messages, notices, failures or streaming text (plain on purpose); Retry/Edit in team chats; a screen-reader pass; device verification.
+**Not built:** markdown on the owner's messages, notices, failures or streaming text (plain on purpose); Retry/Edit in team chats; device verification. A static screen-reader label audit is done (`Ui.iconButton`, `A11yTest`); a real TalkBack review (focus and reading order, touch targets) is not.
 
 **Acceptance:** parser tests (escaping, unclosed fences, mixed closers, hostile markup, bounded work); `Markdown.renderable` and long-press-vs-tap rules; `GatewayTest` green; source scan that team chats and direct chats share the renderable rule and that `MarkdownView` does not use stock `LinkMovementMethod.getInstance`.
 **Needs Don?** No.
@@ -44,7 +44,7 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 
 ## 2. Voice — BUILT (not released, never run on a device; Android parts not compiled locally)
 
-**Built [Certain]** (`Voice`, `VoiceIO`, More → Voice, `VoiceTest`; see `CHANGELOG.md`): system dictation into the composer through `RecognizerIntent` and per-reply read-aloud through `TextToSpeech`, both off by default behind a disclosure confirm. No `RECORD_AUDIO`; one `<queries>` entry for the engine. Not built: team-chat mic and read-aloud; anything run on a device. The text below is the original plan.
+**Built [Certain]** (`Voice`, `VoiceIO`, More → Voice, `VoiceTest`; see `CHANGELOG.md`): system dictation into the composer through `RecognizerIntent` and per-reply read-aloud through `TextToSpeech`, both off by default behind a disclosure confirm. No `RECORD_AUDIO`; one `<queries>` entry for the engine. Team chats got the same mic and read-aloud in a follow-up (`TeamScreen`). Not built: anything run on a device. The text below is the original plan.
 
 **Plan (original):**
 
