@@ -47,6 +47,15 @@ class FleetApkPreflightTest(unittest.TestCase):
         self.assertEqual(self.pin, evidence["signer_sha256"])
         self.assertEqual("fake-debug.apk", evidence["apk_file"])
 
+    def test_new_apksigner_labels_the_signing_scheme(self):
+        def read(argv):
+            if argv[0].endswith("/apksigner"):
+                return f"V2 Signer: certificate SHA-256 digest: {self.pin}\nV3 Signer #1 certificate SHA-256 digest: {self.pin}\n"
+            return self.metadata("ai.droidcommand.app")(argv)
+
+        evidence = APP.apk_evidence("droidcommand", self.commit, self.apk, self.tools, read)
+        self.assertEqual(self.pin, evidence["signer_sha256"])
+
     def test_rejects_wrong_package_and_ambiguous_signatures(self):
         bad = [
             self.metadata("com.victorious.sms.voip"),
