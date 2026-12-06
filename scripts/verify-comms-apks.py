@@ -16,7 +16,7 @@ PACKAGES = {
 HEX40 = re.compile(r"[a-fA-F0-9]{40}")
 HEX64 = re.compile(r"[a-fA-F0-9]{64}")
 BADGING = re.compile(r"^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']*)'", re.M)
-CERT = re.compile(r"^Signer #\d+ certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$", re.M)
+CERT = re.compile(r"^(?:V[1-4](?:\.[0-9]+)? )?Signer(?: #\d+)? certificate SHA-256 digest: ([a-fA-F0-9]{64})[ \t]*$", re.M)
 
 
 def tool_output(argv):
@@ -33,7 +33,7 @@ def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
     fields = BADGING.search(read_tool([str(build_tools / "aapt"), "dump", "badging", str(path)]))
     if not fields or fields[1] != PACKAGES[role]:
         raise ValueError(f"{role}: expected package {PACKAGES[role]}")
-    signers = CERT.findall(read_tool([str(build_tools / "apksigner"), "verify", "--print-certs", str(path)]))
+    signers = {s.lower() for s in CERT.findall(read_tool([str(build_tools / "apksigner"), "verify", "--print-certs", str(path)]))}
     if len(signers) != 1:
         raise ValueError(f"{role}: expected exactly one verified signer")
     checksum = hashlib.sha256()
@@ -47,7 +47,7 @@ def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
         "version_name": fields[3],
         "apk_file": path.name,
         "apk_sha256": checksum.hexdigest(),
-        "signer_sha256": signers[0].lower(),
+        "signer_sha256": signers.pop(),
     }
 
 
