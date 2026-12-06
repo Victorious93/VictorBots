@@ -968,10 +968,10 @@ final class MoreScreens {
         .setTitle("Choose conversation (" + choices.size() + " shown)")
         .setItems(labels, (dialog, index) -> {
           CommsCodec.ConversationChoice selected = choices.get(index);
-          new android.app.AlertDialog.Builder(h.act())
+          android.app.AlertDialog.Builder options = new android.app.AlertDialog.Builder(h.act())
               .setTitle("Draft for " + selected.title)
               .setMessage("Provider: " + selected.provider + "\nConversation: " + selected.id +
-                  "\nDroidCommand will use its configured AI and authorized conversation history. Nothing is sent. The configured AI may receive conversation context.")
+                  "\nGenerate draft uses DroidCommand’s configured AI and authorized conversation history. The configured AI may receive conversation context. Nothing is sent.")
               .setNegativeButton("Cancel", null)
               .setPositiveButton("Generate draft", (confirm, which) ->
                   commsReplyTask(pin, buttons, client -> {
@@ -979,8 +979,12 @@ final class MoreScreens {
                     args.put("conversation", selected.id);
                     args.put("max_messages", "1");
                     return DRAFT_FOLLOW_UP.ask(client, "communications.generate_reply", args, "Owner requested a review-only draft");
-                  }, result -> showReviewDraft(selected, result, pin, buttons)))
-              .show();
+                  }, result -> showReviewDraft(selected, result, pin, buttons)));
+          if (TextReviewRequest.supportsProvider(selected.provider)) {
+            options.setNeutralButton("Write without AI", (confirm, which) ->
+                showDraftEditor(selected, "", true, pin, buttons));
+          }
+          options.show();
         })
         .setNegativeButton("Cancel", null)
         .show();
@@ -992,13 +996,20 @@ final class MoreScreens {
       ui.info("No copyable draft", CommsCodec.describe(reply) + "\nNo complete review-only message is available. Check DroidCommand for any approval or missing information, then select the same conversation again.");
       return;
     }
+    showDraftEditor(selected, text, false, pin, buttons);
+  }
+
+  private void showDraftEditor(CommsCodec.ConversationChoice selected, String text, boolean ownerAuthored,
+      String pin, List<Button> buttons) {
     EditText edit = new EditText(h.act());
     edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
     edit.setText(text);
     edit.setMinLines(3);
     LinearLayout panel = new LinearLayout(h.act());
     panel.setOrientation(LinearLayout.VERTICAL);
-    panel.addView(ui.text("Review the recipient and edit the draft. Copying does not send, update the archive, or confirm delivery. Open the correct account and conversation yourself.", 13, Ui.FG));
+    panel.addView(ui.text(ownerAuthored
+        ? "Write a message for this conversation. No AI is called. VictorSMS must verify the recipient and show the draft for your review. Nothing is sent here."
+        : "Review the recipient and edit the draft. Copying does not send, update the archive, or confirm delivery. Open the correct account and conversation yourself.", 13, Ui.FG));
     panel.addView(edit);
     boolean textNow = "textnow".equalsIgnoreCase(selected.provider);
     boolean victorSms = TextReviewRequest.supportsProvider(selected.provider);
@@ -1006,14 +1017,18 @@ final class MoreScreens {
         .setTitle(selected.title + " · " + selected.provider)
         .setView(panel)
         .setNegativeButton("Close", null)
-        .setPositiveButton("Copy draft", null);
-    if (textNow) builder.setNeutralButton("Copy & open TextNow", null);
-    if (victorSms) builder.setNeutralButton("Review in VictorSMS", null);
+        .setPositiveButton(ownerAuthored ? "Review in VictorSMS" : "Copy draft", null);
+    if (!ownerAuthored && textNow) builder.setNeutralButton("Copy & open TextNow", null);
+    if (!ownerAuthored && victorSms) builder.setNeutralButton("Review in VictorSMS", null);
     android.app.AlertDialog dialog = builder.create();
     dialog.show();
-    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> copyReviewedDraft(edit, dialog, false));
-    if (textNow) dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> copyReviewedDraft(edit, dialog, true));
-    if (victorSms) dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> handOffTextForReview(selected, edit, dialog, pin, buttons));
+    if (ownerAuthored) {
+      dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> handOffTextForReview(selected, edit, dialog, pin, buttons));
+    } else {
+      dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> copyReviewedDraft(edit, dialog, false));
+      if (textNow) dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> copyReviewedDraft(edit, dialog, true));
+      if (victorSms) dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> handOffTextForReview(selected, edit, dialog, pin, buttons));
+    }
   }
 
   private void handOffTextForReview(CommsCodec.ConversationChoice selected, EditText edit,
