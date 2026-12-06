@@ -8,7 +8,8 @@ public final class TextReviewRequestTest {
 
   public static void main(String[] args) throws Exception {
     T.check("native SMS only from supported provider", TextReviewRequest.supportsProvider("SMS"));
-    T.check("native MMS only from supported provider", TextReviewRequest.supportsProvider("mms"));
+    T.check("legacy SMS Backup alias follows VictorSMS", TextReviewRequest.supportsProvider("sms-backup"));
+    T.check("MMS label is not a native SMS provider", !TextReviewRequest.supportsProvider("mms"));
     T.check("TextNow never handed to native review", !TextReviewRequest.supportsProvider("TextNow"));
     rejects("bad conversation", "+15550100123", "sms", "Hi");
     rejects("unsupported provider", CONVERSATION, "textnow", "Hi");
