@@ -1053,7 +1053,19 @@ final class MoreScreens {
           commsReplyTask(pin, buttons, request::submit, reply -> {
             String draftId = request.confirmedDraftId(reply);
             if (draftId != null) {
-              ui.info("Ready for owner review", "Open VictorSMS to verify the recipient and review the text. Nothing was sent.\nDraft: " + draftId);
+              android.app.AlertDialog receipt = new android.app.AlertDialog.Builder(h.act())
+                  .setTitle("Ready for owner review")
+                  .setMessage("Open VictorSMS to verify the recipient and review the text. Nothing was sent.\nDraft: " + draftId)
+                  .setNegativeButton("Close", null)
+                  .setPositiveButton("Check review status", null)
+                  .create();
+              receipt.show();
+              Button check = receipt.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+              check.setOnClickListener(v -> {
+                List<Button> locked = new java.util.ArrayList<>(buttons);
+                locked.add(check);
+                commsTask("VictorSMS review status", pin, locked, request::checkReviewStatus);
+              });
             } else {
               String status = (!reply.parsed || reply.ok && !reply.incompatible())
                   ? "DroidCommand did not confirm a new draft awaiting review."
