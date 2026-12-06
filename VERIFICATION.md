@@ -2,7 +2,7 @@
 
 ## VictorBots → DroidCommand → VictorSMS text draft review
 
-From **More → DroidCommand link → Draft a reply from saved history**, choose an authorized native SMS/MMS conversation. Generate and edit a reply, then tap **Review in VictorSMS → Queue for review**. VictorBots requests only `communications.create_draft` by archive ID; VictorSMS determines the recipient locally and the owner still has to review and submit. No provider, phone number, attachment, or outbound capability is passed. No automatic replays. TextNow remains copy-and-open only.
+From **More → DroidCommand link → Draft a reply from saved history**, choose an authorized native SMS conversation (including the VictorSMS `sms-backup` alias). Generate and edit a reply, then tap **Review in VictorSMS → Queue for review**. VictorBots requests only `communications.create_draft` by archive ID; VictorSMS determines the recipient locally and the owner still has to review and submit. No provider, phone number, attachment, or outbound capability is passed. No automatic replays. TextNow remains copy-and-open only.
 
 JVM coverage: `TextReviewRequestTest` uses synthetic broker frames based on DroidCommand’s `VictorSmsBackend.kt` and `HandoffTest.kt`; it checks native-provider boundaries, exact fields, receipt state and request ID, and no replay after no reply. This is not execution against the other two apps.
 
