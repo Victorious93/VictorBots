@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## VictorBots → DroidCommand → VictorSMS text draft review
+
+From **More → DroidCommand link → Draft a reply from saved history**, choose an authorized native SMS/MMS conversation. Generate and edit a reply, then tap **Review in VictorSMS → Queue for review**. VictorBots requests only `communications.create_draft` by archive ID; VictorSMS determines the recipient locally and the owner still has to review and submit. No provider, phone number, attachment, or outbound capability is passed. No automatic replays. TextNow remains copy-and-open only.
+
+JVM coverage: `TextReviewRequestTest` uses synthetic broker frames based on DroidCommand’s `VictorSmsBackend.kt` and `HandoffTest.kt`; it checks native-provider boundaries, exact fields, receipt state and request ID, and no replay after no reply. This is not execution against the other two apps.
+
+Physical-device acceptance (not run): use three known builds on the same isolated Android test device; pair VictorBots and VictorSMS with DroidCommand, verify the signing pin, allow Drafts/Archive read and enable conversation sharing for a consenting fixture. Verify exactly one VictorSMS draft with the edited text, then decline (do not send). Remove the conversation's sharing and confirm another request is refused; confirm TextNow has no native review button. Record app SHAs, Android version, and redacted outcomes. An Android CI pass on VictorBots alone does not prove cross-app IPC or carrier delivery.
+
 ## Team-chat Run round again / Edit & resend (no schema change) — 2026-12-04
 
 Change on top of `main` 40abe21: `ChatHistory.forTeamRetry/forTeamEdit/teamRoundUserId`, a replacing overload of `TeamEngine.post`, `BotApp.startRound(chat, text, replacing)`, the two chips, the editing note and the Send path in `TeamScreen`.
