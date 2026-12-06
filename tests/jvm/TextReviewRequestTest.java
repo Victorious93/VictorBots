@@ -53,7 +53,26 @@ public final class TextReviewRequestTest {
     T.eq("timeout distinguished from not sent", "no_reply", lost.submit(timeout).transport);
     lost.submit(timeout);
     T.eq("uncertain request is not replayed", 2, seen.size());
+    String screens = java.nio.file.Files.readString(java.nio.file.Path.of(
+        "app/src/main/java/com/victorious/bots/MoreScreens.java"));
+    int nativeGate = screens.indexOf("if (TextReviewRequest.supportsProvider(selected.provider))");
+    int manual = screens.indexOf("options.setNeutralButton(\"Write without AI\"");
+    int end = manual < 0 ? -1 : screens.indexOf("options.show();", manual);
+    checkManualRoute(screens, nativeGate, manual, end);
     T.done();
+  }
+
+  private static void checkManualRoute(String screens, int nativeGate, int manual, int end) {
+    T.check("manual branch is only offered from the native conversation gate", nativeGate >= 0 && manual > nativeGate && end > manual);
+    if (nativeGate < 0 || manual <= nativeGate || end <= manual) return;
+    T.check("manual branch opens the empty editor without a request", screens.substring(nativeGate, end).matches(
+        "(?s)if \\(TextReviewRequest\\.supportsProvider\\(selected\\.provider\\)\\) \\{\\s*" +
+        "options\\.setNeutralButton\\(\"Write without AI\", \\(confirm, which\\) ->\\s*" +
+        "showDraftEditor\\(selected, \"\", true, pin, buttons\\)\\);\\s*\\}\\s*"));
+    int editor = screens.indexOf("if (ownerAuthored) {", end);
+    int editorEnd = editor < 0 ? -1 : screens.indexOf("} else {", editor);
+    T.check("manual editor reuses confirmed VictorSMS-only handoff", editor >= 0 && editorEnd > editor &&
+        screens.substring(editor, editorEnd).contains("handOffTextForReview(selected, edit, dialog, pin, buttons)"));
   }
 
   private static void rejects(String label, String conversation, String provider, String body) {
