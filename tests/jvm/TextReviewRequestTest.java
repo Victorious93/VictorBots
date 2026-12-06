@@ -45,6 +45,30 @@ public final class TextReviewRequestTest {
     request.submit(client);
     T.eq("a confirmed request is not replayed", 1, seen.size());
 
+    String draftId = "dca-" + id;
+    CommsClient checked = new CommsClient((json, limit) -> {
+      JSONObject lookup = new JSONObject(json);
+      seen.add(lookup);
+      return envelope(lookup.getString("request_id"), status(draftId, "declined", false)).toString();
+    });
+    T.check("decline is shown only as reported by VictorSMS", request.checkReviewStatus(checked).contains("declined"));
+    JSONObject lookup = seen.remove(1);
+    T.eq("status is a separate read-only request", "communications.get_delivery_status", lookup.getString("capability"));
+    T.check("status request ID is fresh", !id.equals(lookup.getString("request_id")));
+    T.check("exact draft ID is the only lookup arg", lookup.getJSONObject("args").keySet().equals(Collections.singleton("message_id")) &&
+        draftId.equals(lookup.getJSONObject("args").getString("message_id")));
+    T.check("status carries no bot actor", !lookup.has("actor"));
+    for (JSONObject frame : Arrays.asList(status("dca-other", "declined", false), status(draftId, "declined", true),
+        status(draftId, "declined", "false"), status(draftId, "unknown", false))) {
+      T.check("uncertain or untrusted status is not displayed as definite",
+          request.checkReviewStatus(new CommsClient((json, limit) ->
+              envelope(new JSONObject(json).getString("request_id"), frame).toString())).contains("could not be confirmed"));
+    }
+    T.check("a submitted draft never claims delivery",
+        request.checkReviewStatus(new CommsClient((json, limit) ->
+            envelope(new JSONObject(json).getString("request_id"), status(draftId, "submitted", false)).toString()))
+            .contains("Delivery is not confirmed"));
+
     TextReviewRequest lost = new TextReviewRequest(CONVERSATION, "sms", "Lost acknowledgement");
     CommsClient timeout = new CommsClient((json, limit) -> {
       seen.add(new JSONObject(json));
@@ -52,7 +76,8 @@ public final class TextReviewRequestTest {
     });
     T.eq("timeout distinguished from not sent", "no_reply", lost.submit(timeout).transport);
     lost.submit(timeout);
-    T.eq("uncertain request is not replayed", 2, seen.size());
+    T.check("an uncertain draft has no confirmable ID", lost.checkReviewStatus(checked).contains("No confirmed draft"));
+    T.eq("uncertain request is not replayed or looked up", 2, seen.size());
     String screens = java.nio.file.Files.readString(java.nio.file.Path.of(
         "app/src/main/java/com/victorious/bots/MoreScreens.java"));
     int nativeGate = screens.indexOf("if (TextReviewRequest.supportsProvider(selected.provider))");
@@ -86,6 +111,10 @@ public final class TextReviewRequestTest {
 
   private static JSONObject envelope(String id, JSONObject result) {
     return new JSONObject().put("v", 1).put("ok", true).put("state", "completed").put("request_id", id).put("result", result);
+  }
+
+  private static JSONObject status(String id, String state, Object delivered) {
+    return new JSONObject().put("draft_id", id).put("state", state).put("delivery_confirmed", delivered);
   }
 
   private static JSONObject data(String id, String state, boolean awaiting, Object sent) {
