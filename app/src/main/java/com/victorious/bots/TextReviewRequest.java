@@ -11,12 +11,12 @@ public final class TextReviewRequest {
   private String requestId;
 
   public static boolean supportsProvider(String provider) {
-    return "sms".equalsIgnoreCase(provider) || "mms".equalsIgnoreCase(provider);
+    return "sms".equalsIgnoreCase(provider) || "sms-backup".equalsIgnoreCase(provider);
   }
 
   public TextReviewRequest(String conversation, String provider, String body) {
     if (!supportsProvider(provider) || conversation == null || !conversation.matches("[a-f0-9]{32}"))
-      throw new IllegalArgumentException("Choose a native SMS or MMS conversation shared with the assistant.");
+      throw new IllegalArgumentException("Choose a native SMS conversation shared with the assistant.");
     if (body == null || body.trim().isEmpty() || body.length() > 1600)
       throw new IllegalArgumentException("Enter a draft of 1–1600 characters.");
     this.conversation = conversation;
