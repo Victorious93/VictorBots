@@ -1,0 +1,75 @@
+import com.victorious.bots.*;
+import java.util.*;
+import org.json.JSONObject;
+
+/** Pinned to DroidCommand's VictorSmsBackend handoff result, with a synthetic Messenger transport. */
+public final class TextReviewRequestTest {
+  private static final String CONVERSATION = "abcdef0123456789abcdef0123456789";
+
+  public static void main(String[] args) throws Exception {
+    T.check("native SMS only from supported provider", TextReviewRequest.supportsProvider("SMS"));
+    T.check("legacy SMS Backup alias follows VictorSMS", TextReviewRequest.supportsProvider("sms-backup"));
+    T.check("MMS label is not a native SMS provider", !TextReviewRequest.supportsProvider("mms"));
+    T.check("TextNow never handed to native review", !TextReviewRequest.supportsProvider("TextNow"));
+    rejects("bad conversation", "+15550100123", "sms", "Hi");
+    rejects("unsupported provider", CONVERSATION, "textnow", "Hi");
+    rejects("blank body", CONVERSATION, "sms", "  ");
+    rejects("oversized body", CONVERSATION, "sms", "x".repeat(1601));
+
+    List<JSONObject> seen = new ArrayList<>();
+    TextReviewRequest request = new TextReviewRequest(CONVERSATION, "sms", "  Edited draft.\nNext line.");
+    CommsClient client = new CommsClient((json, timeout) -> {
+      JSONObject call = new JSONObject(json);
+      seen.add(call);
+      String id = call.getString("request_id");
+      return envelope(id, data("dca-" + id, "awaiting_owner", true, false)).toString();
+    });
+    CommsCodec.Reply queued = request.submit(client);
+    JSONObject call = seen.get(0);
+    JSONObject fields = call.getJSONObject("args");
+    String id = call.getString("request_id");
+    T.eq("only the reviewed draft capability", "communications.create_draft", call.getString("capability"));
+    T.eq("exact conversation and body only", new HashSet<>(Arrays.asList("conversation", "body")), fields.keySet());
+    T.eq("opaque archive ID", CONVERSATION, fields.getString("conversation"));
+    T.eq("body unchanged after owner edit", "  Edited draft.\nNext line.", fields.getString("body"));
+    T.check("no bot actor or send claim", !call.has("actor"));
+    T.eq("awaiting-owner receipt names exact request draft", "dca-" + id, request.confirmedDraftId(queued));
+    T.eq("response of another draft cannot be shown as queued", null,
+        request.confirmedDraftId(CommsCodec.parse(envelope(id, data("dca-other", "awaiting_owner", true, false)).toString())));
+    T.eq("submitted is not awaiting review", null,
+        request.confirmedDraftId(CommsCodec.parse(envelope(id, data("dca-" + id, "submitted", false, false)).toString())));
+    T.eq("string is not boolean false", null,
+        request.confirmedDraftId(CommsCodec.parse(envelope(id, data("dca-" + id, "awaiting_owner", true, "false")).toString())));
+    T.eq("send claim is not accepted", null,
+        request.confirmedDraftId(CommsCodec.parse(envelope(id, data("dca-" + id, "awaiting_owner", true, true)).toString())));
+    request.submit(client);
+    T.eq("a confirmed request is not replayed", 1, seen.size());
+
+    TextReviewRequest lost = new TextReviewRequest(CONVERSATION, "sms", "Lost acknowledgement");
+    CommsClient timeout = new CommsClient((json, limit) -> {
+      seen.add(new JSONObject(json));
+      throw new CommsClient.NoReplyException("No reply");
+    });
+    T.eq("timeout distinguished from not sent", "no_reply", lost.submit(timeout).transport);
+    lost.submit(timeout);
+    T.eq("uncertain request is not replayed", 2, seen.size());
+    T.done();
+  }
+
+  private static void rejects(String label, String conversation, String provider, String body) {
+    try {
+      new TextReviewRequest(conversation, provider, body);
+      T.check(label, false);
+    } catch (IllegalArgumentException expected) {
+      T.check(label, true);
+    }
+  }
+
+  private static JSONObject envelope(String id, JSONObject result) {
+    return new JSONObject().put("v", 1).put("ok", true).put("state", "completed").put("request_id", id).put("result", result);
+  }
+
+  private static JSONObject data(String id, String state, boolean awaiting, Object sent) {
+    return new JSONObject().put("draft_id", id).put("state", state).put("awaiting_owner", awaiting).put("sent", sent);
+  }
+}
