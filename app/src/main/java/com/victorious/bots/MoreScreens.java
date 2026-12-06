@@ -979,14 +979,14 @@ final class MoreScreens {
                     args.put("conversation", selected.id);
                     args.put("max_messages", "1");
                     return DRAFT_FOLLOW_UP.ask(client, "communications.generate_reply", args, "Owner requested a review-only draft");
-                  }, result -> showReviewDraft(selected, result)))
+                  }, result -> showReviewDraft(selected, result, pin, buttons)))
               .show();
         })
         .setNegativeButton("Cancel", null)
         .show();
   }
 
-  private void showReviewDraft(CommsCodec.ConversationChoice selected, CommsCodec.Reply reply) {
+  private void showReviewDraft(CommsCodec.ConversationChoice selected, CommsCodec.Reply reply, String pin, List<Button> buttons) {
     String text = CommsCodec.reviewDraftText(reply);
     if (text == null) {
       ui.info("No copyable draft", CommsCodec.describe(reply) + "\nNo complete review-only message is available. Check DroidCommand for any approval or missing information, then select the same conversation again.");
@@ -1001,16 +1001,52 @@ final class MoreScreens {
     panel.addView(ui.text("Review the recipient and edit the draft. Copying does not send, update the archive, or confirm delivery. Open the correct account and conversation yourself.", 13, Ui.FG));
     panel.addView(edit);
     boolean textNow = "textnow".equalsIgnoreCase(selected.provider);
+    boolean victorSms = TextReviewRequest.supportsProvider(selected.provider);
     android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(h.act())
         .setTitle(selected.title + " · " + selected.provider)
         .setView(panel)
         .setNegativeButton("Close", null)
         .setPositiveButton("Copy draft", null);
     if (textNow) builder.setNeutralButton("Copy & open TextNow", null);
+    if (victorSms) builder.setNeutralButton("Review in VictorSMS", null);
     android.app.AlertDialog dialog = builder.create();
     dialog.show();
     dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> copyReviewedDraft(edit, dialog, false));
     if (textNow) dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> copyReviewedDraft(edit, dialog, true));
+    if (victorSms) dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> handOffTextForReview(selected, edit, dialog, pin, buttons));
+  }
+
+  private void handOffTextForReview(CommsCodec.ConversationChoice selected, EditText edit,
+      android.app.AlertDialog editor, String pin, List<Button> buttons) {
+    final TextReviewRequest request;
+    try {
+      request = new TextReviewRequest(selected.id, selected.provider, edit.getText().toString());
+    } catch (IllegalArgumentException ex) {
+      edit.setError(ex.getMessage());
+      return;
+    }
+    new android.app.AlertDialog.Builder(h.act()).setTitle("Prepare draft for VictorSMS")
+        .setMessage("Conversation: " + selected.title + "\nArchive ID: " + selected.id +
+            "\nThe exact text shown goes to the VictorSMS review queue through DroidCommand. Open VictorSMS to verify the recipient and decide whether to send. Nothing is sent here.")
+        .setNegativeButton("Cancel", null)
+        .setPositiveButton("Queue for review", (confirmation, which) -> {
+          if (CommsClient.busy()) {
+            ui.toast(CommsClient.BUSY);
+            return;
+          }
+          editor.dismiss();
+          commsReplyTask(pin, buttons, request::submit, reply -> {
+            String draftId = request.confirmedDraftId(reply);
+            if (draftId != null) {
+              ui.info("Ready for owner review", "Open VictorSMS to verify the recipient and review the text. Nothing was sent.\nDraft: " + draftId);
+            } else {
+              String status = (!reply.parsed || reply.ok && !reply.incompatible())
+                  ? "DroidCommand did not confirm a new draft awaiting review."
+                  : CommsCodec.describe(reply);
+              ui.info("VictorSMS draft not confirmed", status + "\nCheck VictorSMS before making another request. This app did not retry or send a message.");
+            }
+          });
+        }).show();
   }
 
   /** Explicit owner action only: copy a draft and optionally open the TextNow launcher without any recipient or message extras. */
