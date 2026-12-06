@@ -209,8 +209,6 @@ Each is a *text-only* helper. None claims it can act on a device or a PC. None t
 
 **[Certain]** Already in the app: profiles of three kinds (cloud HTTPS, PC HTTPS including the optional VictorLinux preset, and DroidCommand), a workspace default profile, and per-bot profile **and** model (`bots.profile`, `bots.model`, "Edit bot (provider, model, policy)"). The bots list shows the effective provider and model (see the first screenshot in the README). Policy can only get stricter per bot.
 
-**Planned:** small UX gaps only: a one-tap "use a different provider for this chat" that does not edit the bot, and clearer wording when a bot inherits the default. No schema change expected.
-
 **BUILT in the per-chat provider PR (not released, never run on a device):** `ChatProvider` and the chat header's **⇄** picker. It needed one additive column after all (`chats.profile`, schema v5) so the choice persists per chat. Policy tests are unchanged and `ChatProviderTest` checks that the switch never edits the bot.
 
 ### (b) DroidCommand bots choose a specific model — BUILT in VictorBots against droidcommand-AI PR #397 (unmerged, not device-tested)
