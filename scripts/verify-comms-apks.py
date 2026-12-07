@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import zipfile
 
 PACKAGES = {
     "victorbots": "com.victorious.bots",
@@ -51,10 +52,30 @@ def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
     }
 
 
+def verify_hosted_droidcommand(apk, version):
+    """Reject an ordinary DroidCommand APK before handing it to a hosted installer."""
+    if not version.endswith("-fleet-hosted-test"):
+        raise ValueError("droidcommand: expected the dedicated hosted Fleet debug version")
+    if Path(apk).stat().st_size > 300_000_000:
+        raise ValueError("droidcommand: hosted APK exceeds 300 MB")
+    with zipfile.ZipFile(apk) as archive:
+        entries = archive.namelist()
+    if any(
+        entry.endswith((".apk", "/libshizuku.so")) or entry.startswith("assets/shizuku/")
+        for entry in map(str.lower, entries)
+    ):
+        raise ValueError("droidcommand: unexpected nested APK or embedded Shizuku payload")
+    abis = {p.split("/")[1] for p in entries if re.fullmatch(r"lib/[^/]+/[^/]+[.]so", p)}
+    if abis != {"x86_64"}:
+        raise ValueError("droidcommand: hosted APK must contain only x86_64 native libraries")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-tools", type=Path, required=True, help="Android SDK build-tools directory containing aapt and apksigner")
     parser.add_argument("--droidcommand-pin", required=True, help="DroidCommand signer already expected by VictorBots, SHA-256 hex")
+    parser.add_argument("--hosted-droidcommand", action="store_true",
+                        help="require the isolated x86_64 DroidCommand APK for hosted testing")
     for role in PACKAGES:
         parser.add_argument(f"--{role}", required=True, nargs=2, metavar=("COMMIT", "APK"))
     args = parser.parse_args()
@@ -65,10 +86,13 @@ def main():
         apps = {role: apk_evidence(role, *getattr(args, role), args.build_tools.resolve()) for role in PACKAGES}
         if apps["droidcommand"]["signer_sha256"] != pin.lower():
             raise ValueError("DroidCommand signer differs from the trusted VictorBots pin; do not pair with this APK")
-    except (OSError, ValueError, subprocess.SubprocessError) as err:
+        if args.hosted_droidcommand:
+            verify_hosted_droidcommand(args.droidcommand[1], apps["droidcommand"]["version_name"])
+    except (OSError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile) as err:
         print(f"APK preflight failed: {err}", file=sys.stderr)
         return 1
-    print(json.dumps({"phase": "apk_identity_preflight_only", "three_app_handoff_run": False, "apps": apps}, indent=2))
+    print(json.dumps({"phase": "apk_identity_preflight_only", "three_app_handoff_run": False,
+                      "hosted_droidcommand_verified": args.hosted_droidcommand, "apps": apps}, indent=2))
     return 0
 
 
