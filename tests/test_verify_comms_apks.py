@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 
@@ -76,6 +77,52 @@ class FleetApkPreflightTest(unittest.TestCase):
             APP.apk_evidence("victorbots", self.commit, self.apk, self.tools, fail)
         with self.assertRaises(ValueError):
             APP.apk_evidence("victorbots", self.commit[:7], self.apk, self.tools, fail)
+
+    def hosted_zip(self, *entries):
+        with zipfile.ZipFile(self.apk, "w") as apk:
+            for path in entries:
+                apk.writestr(path, b"stub")
+
+    def test_hosted_variant_accepts_exact_x86_64_without_nested_payload(self):
+        self.hosted_zip("lib/x86_64/libexample.so", "assets/notice.txt")
+        APP.verify_hosted_droidcommand(self.apk, "1.0-fleet-hosted-test")
+
+    def test_hosted_variant_rejects_regular_wrong_abi_and_nested_payloads(self):
+        for entries, version, reason in [
+            (("lib/x86_64/libexample.so",), "1.0", "dedicated"),
+            (("lib/arm64-v8a/libexample.so",), "1.0-fleet-hosted-test", "x86_64"),
+            (("lib/x86_64/libexample.so", "lib/arm64-v8a/libexample.so"), "1.0-fleet-hosted-test", "x86_64"),
+            (("assets/notice.txt",), "1.0-fleet-hosted-test", "x86_64"),
+            (("assets/Helper.APK",), "1.0-fleet-hosted-test", "nested"),
+            (("assets/shizuku/NOTICE",), "1.0-fleet-hosted-test", "nested"),
+            (("lib/x86_64/libshizuku.so",), "1.0-fleet-hosted-test", "nested"),
+        ]:
+            with self.subTest(entries=entries, version=version), self.assertRaisesRegex(ValueError, reason):
+                self.hosted_zip(*entries)
+                APP.verify_hosted_droidcommand(self.apk, version)
+        with self.assertRaisesRegex(ValueError, "300 MB"):
+            with patch.object(APP.Path, "stat", return_value=type("Stat", (), {"st_size": 300_000_001})()):
+                APP.verify_hosted_droidcommand(self.apk, "1.0-fleet-hosted-test")
+
+    def test_hosted_flag_checks_before_emitting_results(self):
+        argv = ["verify-comms-apks", "--build-tools", str(self.tools), "--droidcommand-pin", self.pin,
+                "--hosted-droidcommand"]
+        for role in APP.PACKAGES:
+            argv.extend((f"--{role}", self.commit, str(self.apk)))
+        meta = {"signer_sha256": self.pin, "version_name": "1.0-fleet-hosted-test"}
+        with patch("sys.argv", argv), patch.object(APP, "apk_evidence", return_value=meta), (
+            contextlib.redirect_stderr(io.StringIO())
+        ) as error:
+            self.assertEqual(1, APP.main())
+            self.assertIn("not a zip file", error.getvalue().lower())
+        self.hosted_zip("lib/x86_64/libexample.so")
+        with patch("sys.argv", argv), patch.object(APP, "apk_evidence", return_value=meta), (
+            contextlib.redirect_stdout(io.StringIO())
+        ) as output:
+            self.assertEqual(0, APP.main())
+            evidence = json.loads(output.getvalue())
+            self.assertTrue(evidence["hosted_droidcommand_verified"])
+            self.assertFalse(evidence["three_app_handoff_run"])
 
     def test_cli_fails_closed_when_droidcommand_pin_changes(self):
         argv = ["verify-comms-apks", "--build-tools", str(self.tools), "--droidcommand-pin", self.pin]
