@@ -114,7 +114,7 @@ The full proposal, with what is built, the open questions and the suggested pull
 **Planned, not built:**
 
 - DroidCommand phone actions with two OKs (VictorBots confirmation, then DroidCommand's Allow screen). `ActionGate` exists but refuses every privileged action; this needs new named capabilities in droidcommand-AI first.
-- A real TalkBack review (only a static label audit exists), and sharing artifact files (text only today).
+- A real TalkBack review (only a static label audit exists), and sharing binary artifact files (only text artifacts can be shared, through the share sheet; images and APKs use *Save a copy…*, because sharing a file would need a content provider VictorBots does not have).
 - Style and communication tables in the backup format.
 
 **Built, not released, never run on a device:** voice (dictation through the system recognizer and per-reply read-aloud, both off by default, in direct and team chats), static screen-reader labels on icon-only buttons, bot packs (official store, GitHub install, clone/publish as PR, avatars), per-bot folders and Share to…, per-chat provider switch, per-bot DroidCommand model picker (written against droidcommand-AI PR #397, **unmerged**), capability tiers display, `ActionGate` and the audit log, widget / launcher shortcut / Quick Settings tile, routine templates and notifications.
