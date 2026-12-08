@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -51,11 +52,20 @@ class FleetApkPreflightTest(unittest.TestCase):
     def test_new_apksigner_labels_the_signing_scheme(self):
         def read(argv):
             if argv[0].endswith("/apksigner"):
-                return f"V2 Signer: certificate SHA-256 digest: {self.pin}\nV3 Signer #1 certificate SHA-256 digest: {self.pin}\n"
+                return f"V2 Signer: certificate SHA-256 digest: {self.pin}\n"
             return self.metadata("ai.droidcommand.app")(argv)
 
         evidence = APP.apk_evidence("droidcommand", self.commit, self.apk, self.tools, read)
         self.assertEqual(self.pin, evidence["signer_sha256"])
+
+    def test_conflicting_signed_scheme_digests_are_rejected(self):
+        def read(argv):
+            if argv[0].endswith("/apksigner"):
+                return f"V2 Signer: certificate SHA-256 digest: {self.pin}\n" + f"V3 Signer #1 certificate SHA-256 digest: {'c' * 64}\n"
+            return self.metadata("ai.droidcommand.app")(argv)
+
+        with self.assertRaisesRegex(ValueError, "exactly one verified signer"):
+            APP.apk_evidence("droidcommand", self.commit, self.apk, self.tools, read)
 
     def test_rejects_wrong_package_and_ambiguous_signatures(self):
         bad = [
@@ -142,3 +152,86 @@ class FleetApkPreflightTest(unittest.TestCase):
             evidence = json.loads(output.getvalue())
             self.assertFalse(evidence["three_app_handoff_run"])
             self.assertEqual(set(APP.PACKAGES), set(evidence["apps"]))
+
+@unittest.skipUnless(sys.platform != "win32", "fake SDK executables use POSIX shebangs")
+class FleetApkCommandTest(unittest.TestCase):
+    COMMIT = "a" * 40
+    PIN = "b" * 64
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="fleet-apk-cli-")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.tools = self.root / "build-tools"
+        self.tools.mkdir()
+        self.source = Path(__file__).resolve().parents[1] / "scripts/verify-comms-apks.py"
+        self.paths = {role: self.root / f"{role}.apk" for role in APP.PACKAGES}
+        self.fake_tool("aapt", f"""
+packages = {dict(APP.PACKAGES)!r}
+role = apk.stem
+version = "1.0-fleet-hosted-test" if role == "droidcommand" else "0.2.0"
+assert sys.argv[1:3] == ["dump", "badging"]
+print(f"package: name='{{packages[role]}}' versionCode='2' versionName='{{version}}'")
+""")
+        self.fake_tool("apksigner", f"""
+assert sys.argv[1:3] == ["verify", "--print-certs"]
+print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
+""")
+        for role in self.paths:
+            self.fake_zip(role, "assets/synthetic.txt")
+        self.fake_zip("droidcommand", "lib/x86_64/libfixture.so")
+
+    def fake_tool(self, name, body):
+        path = self.tools / name
+        path.write_text(
+            "#!/usr/bin/env python3\nfrom pathlib import Path\nimport sys\napk = Path(sys.argv[-1])\n" + body,
+            encoding="utf-8",
+        )
+        path.chmod(0o755)
+
+    def fake_zip(self, role, *names):
+        with zipfile.ZipFile(self.paths[role], "w") as archive:
+            for name in names:
+                archive.writestr(name, b"synthetic fixture, not an installable APK")
+
+    def invoke(self, *, hosted=True, pin=None):
+        args = [
+            sys.executable, str(self.source),
+            "--build-tools", str(self.tools),
+            "--droidcommand-pin", pin if pin is not None else self.PIN,
+        ]
+        if hosted:
+            args.append("--hosted-droidcommand")
+        for role, path in self.paths.items():
+            args.extend((f"--{role}", self.COMMIT, str(path)))
+        return subprocess.run(args, text=True, capture_output=True, timeout=30)
+
+    def test_hosted_command_verifies_identity_without_claiming_a_handoff(self):
+        result = self.invoke()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stderr)
+        evidence = json.loads(result.stdout)
+        self.assertEqual("apk_identity_preflight_only", evidence["phase"])
+        self.assertTrue(evidence["hosted_droidcommand_verified"])
+        self.assertFalse(evidence["three_app_handoff_run"])
+        for role, path in self.paths.items():
+            self.assertEqual(APP.PACKAGES[role], evidence["apps"][role]["package"])
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), evidence["apps"][role]["apk_sha256"])
+
+    def test_hosted_command_does_not_emit_evidence_for_a_wrong_pin_or_native_variant(self):
+        wrong_pin = self.invoke(pin="c" * 64)
+        self.assertEqual(1, wrong_pin.returncode)
+        self.assertEqual("", wrong_pin.stdout)
+        self.assertIn("do not pair", wrong_pin.stderr)
+
+        self.fake_zip("droidcommand", "lib/x86_64/libfixture.so", "lib/arm64-v8a/libfixture.so")
+        wrong_variant = self.invoke()
+        self.assertEqual(1, wrong_variant.returncode)
+        self.assertEqual("", wrong_variant.stdout)
+        self.assertIn("only x86_64", wrong_variant.stderr)
+
+        local = self.invoke(hosted=False)
+        self.assertEqual(0, local.returncode, local.stderr)
+        evidence = json.loads(local.stdout)
+        self.assertFalse(evidence["hosted_droidcommand_verified"])
+        self.assertFalse(evidence["three_app_handoff_run"])
