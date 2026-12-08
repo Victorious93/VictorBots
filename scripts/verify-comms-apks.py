@@ -17,7 +17,7 @@ PACKAGES = {
 HEX40 = re.compile(r"[a-fA-F0-9]{40}")
 HEX64 = re.compile(r"[a-fA-F0-9]{64}")
 BADGING = re.compile(r"^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']*)'", re.M)
-CERT = re.compile(r"^(?:V[1-4](?:\.[0-9]+)? )?Signer(?: #\d+)? certificate SHA-256 digest: ([a-fA-F0-9]{64})[ \t]*$", re.M)
+CERT = re.compile(r"^(?:V[1-4](?:\.[0-9]+)? )?Signer(?: #\d+)?:? certificate SHA-256 digest: ([a-fA-F0-9]{64})[ \t]*$", re.M)
 
 
 def tool_output(argv):
