@@ -421,6 +421,9 @@ final class JobsScreen {
       box.addView(tv);
     }
     box.addView(ui.button("Save a copy…", () -> ((MainActivity) h.act()).saveArtifactBytes(data, name), false));
+    // Text only, and only for content that really is text (no images, APKs or binary). Never a file or a content URI.
+    final String shareable = ArtifactShare.textOf(kind, mimeFor(a), data);
+    if (shareable != null) box.addView(ui.button("Share text…", () -> ((MainActivity) h.act()).share(ArtifactShare.subject(name), shareable), false));
     if (bot != 0) box.addView(ui.button("Save to the bot folder", () -> ((MainActivity) h.act()).saveToBotFolder(bot, name, mimeFor(a), data), false));
     ui.form(name, box, "Close", () -> true, null);
   }

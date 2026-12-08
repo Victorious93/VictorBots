@@ -2,6 +2,11 @@
 
 ## Unreleased (schema v8)
 
+### Added (share a text artifact; no schema change, no new component)
+- **Never run on a device; the Android parts were not compiled locally (CI compiles them).** A downloaded and verified job artifact that really is text now has **Share text…** in its preview (beside *Save a copy…*), which opens the standard share sheet with the text, exactly like sharing a chat message. Only the owner's tap starts it.
+- **Text only, on purpose.** Images and APKs never get the button, and neither does anything that is not strict UTF-8 without control characters (other than tab and newline), or that is over 400,000 bytes (`ArtifactShare`, pure Java). The share sheet still cuts the text at 100,000 characters and says so. VictorBots has no `FileProvider`/`ContentProvider` (the build uses the platform SDK only, with no `androidx`), declares no `<provider>`, and attaches no stream or URI grant to any share intent, so it cannot hand a file to another app. *Save a copy…* and *Save to the bot folder* remain the way to move a binary file.
+- `ArtifactShareTest` (406 checks) covers the rules and source-scans for any provider, `EXTRA_STREAM` or URI-grant flag. Seven deliberate breaks were each caught by a named check, then reverted. One break (the size bound removed) was first **not** caught because the test used NUL bytes that a different rule rejects; the test was fixed and re-verified.
+
 ### Added (team chat: Run round again and Edit & resend; no schema change)
 - **Never run on a device; the Android parts were not compiled locally (CI compiles them).** In a team chat, the **last owner message** now carries two chips once its round has finished: **Run round again** (same text, a fresh round) and **Edit & resend** (loads the text into the box; Send replaces the round with the edited text). Neither is offered while a round is running or on any older message.
 - A replaced round is **hidden, never deleted**: the owner message, the routing note, every bot reply and any failure notice get status `replaced`, which removes them from the screen, from every later bot prompt and from backups (the same model direct chat uses, through `ChatHistory.apply`). The new round goes through `TeamEngine.post` and `Gateway` with purpose `TEAM`, exactly like a normal send, so the same policy and confirmations apply and nothing can fall back to cloud.
