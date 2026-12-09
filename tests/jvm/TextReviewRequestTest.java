@@ -51,7 +51,8 @@ public final class TextReviewRequestTest {
       seen.add(lookup);
       return envelope(lookup.getString("request_id"), status(draftId, "declined", false)).toString();
     });
-    T.check("decline is shown only as reported by VictorSMS", request.checkReviewStatus(checked).contains("declined"));
+    T.eq("a legacy decline cannot establish whether the owner acted",
+        "VictorSMS reports that the draft was declined or expired. It was not sent.", request.checkReviewStatus(checked));
     JSONObject lookup = seen.remove(1);
     T.eq("status is a separate read-only request", "communications.get_delivery_status", lookup.getString("capability"));
     T.check("status request ID is fresh", !id.equals(lookup.getString("request_id")));
@@ -68,6 +69,31 @@ public final class TextReviewRequestTest {
         request.checkReviewStatus(new CommsClient((json, limit) ->
             envelope(new JSONObject(json).getString("request_id"), status(draftId, "submitted", false)).toString()))
             .contains("Delivery is not confirmed"));
+
+    T.eq("a typed owner decline is distinguished from expiry",
+        "VictorSMS reports that the owner declined the draft. It was not sent.",
+        checkStatus(request, status(draftId, "declined", false).put("review_outcome", "owner_declined")));
+    T.eq("expiry cannot be mistaken for an owner decline",
+        "VictorSMS reports that the draft expired without a decision. It was not sent.",
+        checkStatus(request, status(draftId, "declined", false).put("review_outcome", "expired")));
+    for (Object value : Arrays.asList("unexpected", "OWNER_DECLINED", false, JSONObject.NULL, new JSONObject())) {
+      T.eq("unrecognized or malformed outcomes retain the legacy wording",
+          "VictorSMS reports that the draft was declined or expired. It was not sent.",
+          checkStatus(request, status(draftId, "declined", false).put("review_outcome", value)));
+    }
+    T.check("another draft cannot establish the review outcome",
+        checkStatus(request, status("dca-other", "declined", false).put("review_outcome", "owner_declined"))
+            .contains("could not be confirmed"));
+    T.check("confirmed delivery conflicts with a no-send outcome",
+        checkStatus(request, status(draftId, "declined", true).put("review_outcome", "owner_declined"))
+            .contains("could not be confirmed"));
+    T.check("submitted status does not take a review outcome",
+        checkStatus(request, status(draftId, "submitted", false).put("review_outcome", "expired"))
+            .contains("Delivery is not confirmed"));
+    T.check("mismatched reply request cannot establish the outcome",
+        request.checkReviewStatus(new CommsClient((json, limit) ->
+            envelope("different-request", status(draftId, "declined", false)
+                .put("review_outcome", "owner_declined")).toString())).contains("could not be confirmed"));
 
     TextReviewRequest lost = new TextReviewRequest(CONVERSATION, "sms", "Lost acknowledgement");
     CommsClient timeout = new CommsClient((json, limit) -> {
@@ -107,6 +133,11 @@ public final class TextReviewRequestTest {
     } catch (IllegalArgumentException expected) {
       T.check(label, true);
     }
+  }
+
+  private static String checkStatus(TextReviewRequest request, JSONObject frame) {
+    return request.checkReviewStatus(new CommsClient((json, limit) ->
+        envelope(new JSONObject(json).getString("request_id"), frame).toString()));
   }
 
   private static JSONObject envelope(String id, JSONObject result) {
