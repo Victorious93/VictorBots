@@ -90,6 +90,18 @@ def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
     }
 
 
+def native_abis(entries):
+    return {name.split("/")[1] for name in entries if re.fullmatch(r"lib/[^/]+/[^/]+[.]so", name)}
+
+
+def verify_device_abi(role, apk, target):
+    with zipfile.ZipFile(apk) as archive:
+        abis = native_abis(archive.namelist())
+    if abis and target not in abis:
+        raise ValueError(f"{role}: no {target} native libraries (found {', '.join(sorted(abis))})")
+    return sorted(abis)
+
+
 def verify_hosted_droidcommand(apk, version):
     """Reject an ordinary DroidCommand APK before handing it to a hosted installer."""
     if not version.endswith("-fleet-hosted-test"):
@@ -103,8 +115,7 @@ def verify_hosted_droidcommand(apk, version):
         for entry in map(str.lower, entries)
     ):
         raise ValueError("droidcommand: unexpected nested APK or embedded Shizuku payload")
-    abis = {p.split("/")[1] for p in entries if re.fullmatch(r"lib/[^/]+/[^/]+[.]so", p)}
-    if abis != {"x86_64"}:
+    if native_abis(entries) != {"x86_64"}:
         raise ValueError("droidcommand: hosted APK must contain only x86_64 native libraries")
 
 
@@ -114,12 +125,17 @@ def main():
     parser.add_argument("--droidcommand-pin", required=True, help="DroidCommand signer already expected by VictorBots, SHA-256 hex")
     parser.add_argument("--hosted-droidcommand", action="store_true",
                         help="require the isolated x86_64 DroidCommand APK for hosted testing")
+    parser.add_argument("--device-abi", choices=("arm64-v8a", "x86_64"),
+                        help="check the same device ABI across all APKs (hosted mode implies x86_64)")
     parser.add_argument("--archive-pin", action="append", nargs=3, default=[],
                         metavar=("ROLE", "SHA256", "ZIP"),
                         help="verify the downloaded ZIP digest and selected APK; specify for all three roles")
     for role in PACKAGES:
         parser.add_argument(f"--{role}", required=True, nargs=2, metavar=("COMMIT", "APK"))
     args = parser.parse_args()
+    if args.hosted_droidcommand and args.device_abi not in (None, "x86_64"):
+        parser.error("the dedicated hosted DroidCommand APK requires x86_64")
+    device_abi = "x86_64" if args.hosted_droidcommand else args.device_abi
     pin = args.droidcommand_pin.replace(":", "")
     if not HEX64.fullmatch(pin):
         parser.error("DroidCommand pin must be a SHA-256 certificate digest")
@@ -139,6 +155,9 @@ def main():
             raise ValueError("DroidCommand signer differs from the trusted VictorBots pin; do not pair with this APK")
         if args.hosted_droidcommand:
             verify_hosted_droidcommand(args.droidcommand[1], apps["droidcommand"]["version_name"])
+        if device_abi is not None:
+            for role in PACKAGES:
+                apps[role]["native_abis"] = verify_device_abi(role, getattr(args, role)[1], device_abi)
         for role, (archive_digest, apk_digest) in verified.items():
             if apk_digest != apps[role]["apk_sha256"]:
                 raise ValueError(f"{role}: APK changed during preflight")
@@ -148,6 +167,7 @@ def main():
         return 1
     print(json.dumps({"phase": "apk_identity_preflight_only", "three_app_handoff_run": False,
                       "all_artifact_archives_verified": bool(verified),
+                      "selected_device_abi": device_abi,
                       "hosted_droidcommand_verified": args.hosted_droidcommand, "apps": apps}, indent=2))
     return 0
 
