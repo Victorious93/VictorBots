@@ -67,7 +67,13 @@ public final class TextReviewRequest {
       if (id.equals(result.opt("draft_id")) && Boolean.FALSE.equals(result.opt("delivery_confirmed"))) {
         switch (result.optString("state")) {
           case "awaiting_owner": return "Still waiting for review in VictorSMS.";
-          case "declined": return "VictorSMS reports that the draft was declined or expired. It was not sent.";
+          case "declined":
+            Object outcome = result.opt("review_outcome");
+            if ("owner_declined".equals(outcome))
+              return "VictorSMS reports that the owner declined the draft. It was not sent.";
+            if ("expired".equals(outcome))
+              return "VictorSMS reports that the draft expired without a decision. It was not sent.";
+            return "VictorSMS reports that the draft was declined or expired. It was not sent.";
           case "submitted": return "VictorSMS reports that the owner submitted the draft. Delivery is not confirmed.";
           case "failed": return "VictorSMS reports a failed submission. Check VictorSMS for details.";
           case "unknown": break;
