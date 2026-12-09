@@ -3,8 +3,9 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
+import stat
 import subprocess
 import sys
 import zipfile
@@ -24,6 +25,45 @@ def tool_output(argv):
     return subprocess.run(argv, capture_output=True, check=True, text=True, timeout=45).stdout
 
 
+def stream_sha256(file):
+    checksum = hashlib.sha256()
+    for chunk in iter(lambda: file.read(1024 * 1024), b""):
+        checksum.update(chunk)
+    return checksum.hexdigest()
+
+
+def verify_archive(role, apk, archive, expected_digest):
+    """Read a pinned ZIP in place; never unpack untrusted paths onto disk."""
+    archive = Path(archive).resolve(strict=True)
+    apk = Path(apk).resolve(strict=True)
+    if not HEX64.fullmatch(expected_digest):
+        raise ValueError(f"{role}: archive pin must be a SHA-256 digest")
+    if (not archive.is_file() or archive.stat().st_size > 512_000_000
+            or not apk.is_file() or not 0 < apk.stat().st_size <= 300_000_000):
+        raise ValueError(f"{role}: expected bounded ZIP and APK files")
+    with archive.open("rb") as source:
+        archive_digest = stream_sha256(source)
+        if archive_digest != expected_digest.lower():
+            raise ValueError(f"{role}: artifact archive SHA-256 does not match its pin")
+        source.seek(0)
+        with zipfile.ZipFile(source) as zipped:
+            members = [member for member in zipped.infolist() if not member.is_dir()
+                       and PurePosixPath(member.filename).name == apk.name]
+            if len(members) != 1:
+                raise ValueError(f"{role}: missing or ambiguous archive APK filename")
+            member = members[0]
+            if member.flag_bits & 1 or stat.S_ISLNK(member.external_attr >> 16):
+                raise ValueError(f"{role}: archive APK must be an ordinary, readable member")
+            if member.file_size != apk.stat().st_size:
+                raise ValueError(f"{role}: selected file is not the archive APK")
+            with zipped.open(member) as inner:
+                archive_apk_digest = stream_sha256(inner)
+    with apk.open("rb") as local:
+        if stream_sha256(local) != archive_apk_digest:
+            raise ValueError(f"{role}: selected file is not the archive APK")
+    return archive_digest, archive_apk_digest
+
+
 def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
     """Commit is an operator-supplied label; a binary cannot prove which commit built it."""
     if not HEX40.fullmatch(commit):
@@ -37,17 +77,15 @@ def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
     signers = {s.lower() for s in CERT.findall(read_tool([str(build_tools / "apksigner"), "verify", "--print-certs", str(path)]))}
     if len(signers) != 1:
         raise ValueError(f"{role}: expected exactly one verified signer")
-    checksum = hashlib.sha256()
     with path.open("rb") as data:
-        for chunk in iter(lambda: data.read(1024 * 1024), b""):
-            checksum.update(chunk)
+        checksum = stream_sha256(data)
     return {
         "declared_source_commit": commit.lower(),
         "package": fields[1],
         "version_code": int(fields[2]),
         "version_name": fields[3],
         "apk_file": path.name,
-        "apk_sha256": checksum.hexdigest(),
+        "apk_sha256": checksum,
         "signer_sha256": signers.pop(),
     }
 
@@ -76,6 +114,9 @@ def main():
     parser.add_argument("--droidcommand-pin", required=True, help="DroidCommand signer already expected by VictorBots, SHA-256 hex")
     parser.add_argument("--hosted-droidcommand", action="store_true",
                         help="require the isolated x86_64 DroidCommand APK for hosted testing")
+    parser.add_argument("--archive-pin", action="append", nargs=3, default=[],
+                        metavar=("ROLE", "SHA256", "ZIP"),
+                        help="verify the downloaded ZIP digest and selected APK; specify for all three roles")
     for role in PACKAGES:
         parser.add_argument(f"--{role}", required=True, nargs=2, metavar=("COMMIT", "APK"))
     args = parser.parse_args()
@@ -83,15 +124,30 @@ def main():
     if not HEX64.fullmatch(pin):
         parser.error("DroidCommand pin must be a SHA-256 certificate digest")
     try:
+        pins = {}
+        for role, digest, archive in args.archive_pin:
+            if role not in PACKAGES or role in pins:
+                raise ValueError("unknown or duplicate archive role")
+            pins[role] = (digest, archive)
+        if pins and pins.keys() != PACKAGES.keys():
+            raise ValueError("archive pins are required for all three roles")
+        verified = {}
+        for role, (digest, archive) in pins.items():
+            verified[role] = verify_archive(role, getattr(args, role)[1], archive, digest)
         apps = {role: apk_evidence(role, *getattr(args, role), args.build_tools.resolve()) for role in PACKAGES}
         if apps["droidcommand"]["signer_sha256"] != pin.lower():
             raise ValueError("DroidCommand signer differs from the trusted VictorBots pin; do not pair with this APK")
         if args.hosted_droidcommand:
             verify_hosted_droidcommand(args.droidcommand[1], apps["droidcommand"]["version_name"])
-    except (OSError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile) as err:
+        for role, (archive_digest, apk_digest) in verified.items():
+            if apk_digest != apps[role]["apk_sha256"]:
+                raise ValueError(f"{role}: APK changed during preflight")
+            apps[role]["artifact_archive_sha256"] = archive_digest
+    except (OSError, ValueError, NotImplementedError, subprocess.SubprocessError, zipfile.BadZipFile) as err:
         print(f"APK preflight failed: {err}", file=sys.stderr)
         return 1
     print(json.dumps({"phase": "apk_identity_preflight_only", "three_app_handoff_run": False,
+                      "all_artifact_archives_verified": bool(verified),
                       "hosted_droidcommand_verified": args.hosted_droidcommand, "apps": apps}, indent=2))
     return 0
 
