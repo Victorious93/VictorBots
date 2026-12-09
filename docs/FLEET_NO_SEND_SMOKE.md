@@ -20,19 +20,22 @@ The Actions artifacts are temporary; the table pins the run, not a promise the d
 fe6d45fb4849584bccead5444d7ec95e83ee6b502f2818344d80c781cd44d153  victorsms-debug-x86_64.zip
 ```
 
-Run the preflight from the VictorBots checkout with Android SDK build-tools installed. Use the trusted DroidCommand SHA-256 signer that VictorBots is already configured to pin, **not** a pin copied from an unverified candidate artifact.
+Extract only the intended APK from each verified ZIP and keep its original filename. Set `VB_APK`, `DCA_APK`, and `VS_APK` to those file paths. Run the preflight from the VictorBots checkout with Android SDK build-tools installed. Use the trusted DroidCommand SHA-256 signer that VictorBots is already configured to pin, **not** a pin copied from an unverified candidate artifact.
 
 ```sh
 python3 scripts/verify-comms-apks.py \
   --build-tools "$ANDROID_HOME/build-tools/35.0.0" \
   --hosted-droidcommand \
   --droidcommand-pin "$TRUSTED_DCA_SHA256" \
-  --victorbots 1b969c967770760ad48a03d2929fa9754d499629 ./path-to-victorbots.apk \
-  --droidcommand 2fd640c7ff41c8a00b5aab57a2ae88abf69398c6 ./DroidCommand-Fleet-Hosted-Test-x86_64.apk \
-  --victorsms 1e00aee45a0e75e74ee9adc589b2853ec11634e7 ./app-standard-x86_64-debug.apk
+  --archive-pin victorbots 7c5b563b56228c1688e10da85e78bd3057cb6bfd04e3654784dac9a59b7080c6 ./VictorBots-debug-apk.zip \
+  --archive-pin droidcommand 2c460b82fed221f88e256465f43e7bf7cb1fb569d6792917480826ee39a37f47 ./droidcommand-fleet-hosted-test-x86_64.zip \
+  --archive-pin victorsms fe6d45fb4849584bccead5444d7ec95e83ee6b502f2818344d80c781cd44d153 ./victorsms-debug-x86_64.zip \
+  --victorbots 1b969c967770760ad48a03d2929fa9754d499629 "$VB_APK" \
+  --droidcommand 2fd640c7ff41c8a00b5aab57a2ae88abf69398c6 "$DCA_APK" \
+  --victorsms 1e00aee45a0e75e74ee9adc589b2853ec11634e7 "$VS_APK"
 ```
 
-Keep the JSON with the exact artifact run IDs. For this candidate set require `hosted_droidcommand_verified: true`; the flag checks the isolated build marker, x86_64 packaging, size and absence of a bundled installer. The script checks app IDs, APK signing, the VictorBots→DroidCommand pin, and records version, signer, and APK SHA-256. Commit labels come from the selected published runs; they are not extracted from or attested by the APK. It does not use ADB or install, sign, modify, or run the apps. If an artifact expired or signatures differ, stop and select a known replacement run with the same approved signing contract; record its exact commit. Check the other pairings in their owner screens rather than assuming that package name is authorization.
+Keep the JSON with the exact artifact run IDs. For this x86_64 set require both `all_artifact_archives_verified: true` and `hosted_droidcommand_verified: true`. The ZIP pins check the selected APK bytes match the named entry in the pinned download. The DroidCommand flag checks the isolated build marker, x86_64 packaging, size and absence of a bundled installer. The script checks app IDs, APK signing, the VictorBots→DroidCommand pin, and records version, signer, and APK SHA-256. Commit labels come from the selected published runs; they are not extracted from or attested by the APK. It does not use ADB or install, sign, modify, or run the apps. If an artifact expired or signatures differ, stop and select a known replacement run with the same approved signing contract; record its exact commit. Check the other pairings in their owner screens rather than assuming that package name is authorization.
 
 For a spare ARM64 phone, use separately verified ARM64-compatible APKs and omit the x86_64-only preflight flag. The hosted DroidCommand APK above is x86_64 only. Neither option requires Shizuku, root, a default-SMS role, or a configured model for this test.
 

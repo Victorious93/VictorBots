@@ -194,7 +194,7 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
             for name in names:
                 archive.writestr(name, b"synthetic fixture, not an installable APK")
 
-    def invoke(self, *, hosted=True, pin=None):
+    def invoke(self, *, hosted=True, pin=None, extra=()):
         args = [
             sys.executable, str(self.source),
             "--build-tools", str(self.tools),
@@ -204,7 +204,7 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
             args.append("--hosted-droidcommand")
         for role, path in self.paths.items():
             args.extend((f"--{role}", self.COMMIT, str(path)))
-        return subprocess.run(args, text=True, capture_output=True, timeout=30)
+        return subprocess.run(args + list(extra), text=True, capture_output=True, timeout=30)
 
     def test_hosted_command_verifies_identity_without_claiming_a_handoff(self):
         result = self.invoke()
@@ -235,3 +235,46 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
         evidence = json.loads(local.stdout)
         self.assertFalse(evidence["hosted_droidcommand_verified"])
         self.assertFalse(evidence["three_app_handoff_run"])
+
+    def archive_pins(self, *, duplicate=None):
+        pins = []
+        for role, apk in self.paths.items():
+            archive = self.root / f"{role}-download.zip"
+            with zipfile.ZipFile(archive, "w") as out:
+                out.write(apk, f"apk/{apk.name}")
+                if role == duplicate:
+                    out.write(apk, f"other/{apk.name}")
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            pins.extend(("--archive-pin", role, digest, str(archive)))
+        return pins
+
+    def test_all_three_archives_bind_downloaded_bytes_to_selected_apks(self):
+        pins = self.archive_pins()
+        result = self.invoke(extra=pins)
+        self.assertEqual(0, result.returncode, result.stderr)
+        d = json.loads(result.stdout)
+        self.assertFalse(d["three_app_handoff_run"])
+        self.assertTrue(d["all_artifact_archives_verified"])
+        for i, role in enumerate(self.paths):
+            self.assertEqual(pins[i * 4 + 2], d["apps"][role]["artifact_archive_sha256"])
+
+    def test_wrong_digest_missing_pins_and_duplicate_member_are_refused(self):
+        pins = self.archive_pins()
+        wrong = pins[:]
+        wrong[2] = "0" * 64
+        for invalid, reason in ((wrong, "SHA-256"), (pins[:-4], "all three"),
+                                (pins + pins[:4], "duplicate"),
+                                (self.archive_pins(duplicate="victorbots"), "ambiguous")):
+            with self.subTest(reason=reason):
+                result = self.invoke(extra=invalid)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn(reason, result.stderr)
+                self.assertEqual("", result.stdout)
+
+    def test_right_archive_and_different_local_apk_cannot_be_mixed(self):
+        pins = self.archive_pins()
+        self.fake_zip("victorbots", "assets/different.txt")
+        result = self.invoke(extra=pins)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("not the archive APK", result.stderr)
+        self.assertEqual("", result.stdout)
