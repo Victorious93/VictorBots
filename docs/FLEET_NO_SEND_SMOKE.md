@@ -30,11 +30,12 @@ The Actions artifacts are temporary; the table pins the run, not a promise the d
 fe6d45fb4849584bccead5444d7ec95e83ee6b502f2818344d80c781cd44d153  victorsms-debug-x86_64.zip
 ```
 
-Extract only the intended APK from each verified ZIP and keep its original filename. Set `VB_APK`, `DCA_APK`, and `VS_APK` to those file paths. Run the preflight from the VictorBots checkout with Android SDK build-tools installed. Use the trusted DroidCommand SHA-256 signer that VictorBots is already configured to pin, **not** a pin copied from an unverified candidate artifact.
+Extract only the intended APK from each verified ZIP and keep its original filename. Set `VB_APK`, `DCA_APK`, and `VS_APK` to those file paths. Run the preflight from the VictorBots checkout with Android SDK build-tools installed. For acceptance, keep `--acceptance-preflight` enabled so an omitted ABI or missing archive pin cannot produce a successful identity-only report. Use the trusted DroidCommand SHA-256 signer that VictorBots is already configured to pin, **not** a pin copied from an unverified candidate artifact.
 
 ```sh
 python3 scripts/verify-comms-apks.py \
   --build-tools "$ANDROID_HOME/build-tools/35.0.0" \
+  --acceptance-preflight \
   --hosted-droidcommand \
   --droidcommand-pin "$TRUSTED_DCA_SHA256" \
   --archive-pin victorbots 7c5b563b56228c1688e10da85e78bd3057cb6bfd04e3654784dac9a59b7080c6 ./VictorBots-debug-apk.zip \
