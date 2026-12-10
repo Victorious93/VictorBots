@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Share a text artifact (no schema change, no new component) — 2026-12-08
+
+Change on top of `main` aca8789: `ArtifactShare` (pure Java), the **Share text…** button in `JobsScreen.preview`, which calls the existing `MainActivity.share`.
+
+* Ran: `bash scripts/test-jvm.sh` (42 suites, exit 0, no FAIL lines), including the new `ArtifactShareTest` (406 checks). Seven deliberate breaks (images and APKs no longer excluded, lenient UTF-8 decoding, control characters allowed, size bound removed, button not gated on text, an `EXTRA_STREAM` added, a `<provider>` declared) were each caught by a named check, then reverted and the suite re-run green. The size-bound break was first missed (the test array was all NUL bytes, which a different rule rejects); the test now uses valid text and catches it. The control-character checks print only their names, because printing the NUL-bearing result made `test-jvm.sh`'s `grep` report "binary file matches".
+* **Not run:** the Android compile (no SDK here; CI's SDK build is the first compile), the emulator, a device. The share sheet, the button's look and which apps appear were never exercised. The emulator smoke test does not open a job artifact. **Never run on a device [Certain].**
+* Not built, deliberately: sharing a binary file (an image or APK). That needs a `ContentProvider` with URI grants, which is a new component and attack surface, and the build has no `androidx` `FileProvider`. Revisit only if you want it.
+
 ## VictorBots → DroidCommand → VictorSMS text draft review
 
 From **More → DroidCommand link → Draft a reply from saved history**, choose an authorized native SMS conversation (including the VictorSMS `sms-backup` alias). Generate and edit a reply, then tap **Review in VictorSMS → Queue for review**. VictorBots requests only `communications.create_draft` by archive ID; VictorSMS determines the recipient locally and the owner still has to review and submit. No provider, phone number, attachment, or outbound capability is passed. No automatic replays. TextNow remains copy-and-open only.
