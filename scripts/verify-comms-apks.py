@@ -127,6 +127,8 @@ def main():
                         help="require the isolated x86_64 DroidCommand APK for hosted testing")
     parser.add_argument("--device-abi", choices=("arm64-v8a", "x86_64"),
                         help="check the same device ABI across all APKs (hosted mode implies x86_64)")
+    parser.add_argument("--acceptance-preflight", action="store_true",
+                        help="require a target ABI, all three archive pins and the isolated x86_64 variant where applicable")
     parser.add_argument("--archive-pin", action="append", nargs=3, default=[],
                         metavar=("ROLE", "SHA256", "ZIP"),
                         help="verify the downloaded ZIP digest and selected APK; specify for all three roles")
@@ -145,6 +147,13 @@ def main():
             if role not in PACKAGES or role in pins:
                 raise ValueError("unknown or duplicate archive role")
             pins[role] = (digest, archive)
+        if args.acceptance_preflight:
+            if pins.keys() != PACKAGES.keys():
+                raise ValueError("acceptance preflight requires all three archive pins")
+            if device_abi is None:
+                raise ValueError("acceptance preflight requires a target device ABI")
+            if device_abi == "x86_64" and not args.hosted_droidcommand:
+                raise ValueError("acceptance preflight requires the isolated x86_64 DroidCommand variant")
         if pins and pins.keys() != PACKAGES.keys():
             raise ValueError("archive pins are required for all three roles")
         verified = {}
