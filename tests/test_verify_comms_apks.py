@@ -248,6 +248,29 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
             pins.extend(("--archive-pin", role, digest, str(archive)))
         return pins
 
+    def test_acceptance_requires_all_archive_pins_and_explicit_variant(self):
+        self.fake_zip("droidcommand", "lib/arm64-v8a/libfixture.so")
+        pins = self.archive_pins()
+        strict = ["--acceptance-preflight"]
+        arm = ["--device-abi", "arm64-v8a"]
+        for options, reason in (
+            (strict + arm, "all three archive pins"),
+            (strict + pins, "target device ABI"),
+            (strict + ["--device-abi", "x86_64"] + pins, "isolated x86_64"),
+        ):
+            with self.subTest(reason=reason):
+                result = self.invoke(hosted=False, extra=options)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn(reason, result.stderr)
+                self.assertEqual("", result.stdout)
+
+        result = self.invoke(hosted=False, extra=strict + arm + pins)
+        self.assertEqual(0, result.returncode, result.stderr)
+        evidence = json.loads(result.stdout)
+        self.assertTrue(evidence["all_artifact_archives_verified"])
+        self.assertEqual("arm64-v8a", evidence["selected_device_abi"])
+        self.assertFalse(evidence["three_app_handoff_run"])
+
     def test_all_three_archives_bind_downloaded_bytes_to_selected_apks(self):
         pins = self.archive_pins()
         result = self.invoke(extra=pins)
