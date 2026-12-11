@@ -27,7 +27,9 @@ PROTOCOL = 1
 SECRET_FILE_PATTERNS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa", "id_ed25519", "id_ecdsa", "*.kdbx", "credentials*", "secrets*", ".netrc", ".npmrc", ".pypirc", "local.properties"]
 REDACT = [
     (re.compile(r"(?i)(authorization:?\s*(?:(?:bearer|basic)\s+)?|bearer\s+)[A-Za-z0-9._~+/=-]{6,}"), r"\1[redacted]"),
-    (re.compile(r"(?i)(api[_-]?key|token|secret|password|passwd)\s*[=:]\s*[^\s\"',;]{4,}"), r"\1=[redacted]"),
+    # Remove all of a quoted value, including escaped quotes and spaces.
+    (re.compile(r'''(?i)\b(api[_-]?key|token|secret|password|passwd)["']?[ \t]*[=:][ \t]*(?:"(?:\\[^\r\n]|[^"\\\r\n])*"?|'(?:\\[^\r\n]|[^'\\\r\n])*'?)'''), r"\1=[redacted]"),
+    (re.compile(r"(?i)(api[_-]?key|token|secret|password|passwd)[\"']?\s*[=:]\s*[^\s\"',;]{4,}"), r"\1=[redacted]"),
     (re.compile(r"\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}"), "[redacted]"),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S), "[redacted private key]"),
 ]
