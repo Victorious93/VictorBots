@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Router tests (tests only, no source change) — 2026-12-11
+
+Change on top of `main` e4979ee: new `tests/jvm/RouterTest.java` for `Router.parse` (model routing reply) and `Router.heuristic` (keyword fallback used when the routing call is denied or unusable). `Router` had no direct test.
+
+* Ran: `bash scripts/test-jvm.sh` (49 suites reported a pass line, no FAIL lines, 3,592 checks), including the new `RouterTest` (26 checks: speaker cap of three, muted and unknown ids dropped, repeats dropped, invalid ids not using a slot, JSON found inside prose, malformed or missing JSON gives no speakers, best keyword match, equal-score second speaker, weaker second not added, case-insensitive match, stop and short words fall back to the Chief, first unmuted member when the chief is absent, empty team). One deliberate break (cap 3 to 4) was caught by "parse takes at most three speakers", then reverted.
+* Not run: `Router.route` (the model call path; covered indirectly by `TeamTest`), the Android compile, the emulator, a device. No app code changed.
+
 ## Job proposal parser tests (tests only, no source change) — 2026-12-11
 
 Change on top of `main` 0ad7101: new `tests/jvm/JobProposalsTest.java` for `JobProposals.parse`, which turns a model reply into proposals the owner must still review. It had no test.
