@@ -14,6 +14,12 @@ For acceptance, pick CI-green APKs from the minimum source commits below or veri
 
 Confirm ancestry and record the run ID and archive digest for each exact artifact. The historical download pins below predate these requirements and cannot pass the current gate. The [regular DroidCommand APK candidate](https://github.com/Victorious93/droidcommand-AI/actions/runs/48327852346#artifacts) exceeded the 300,000,000-byte preflight limit (407,198,466 bytes unpacked). Do not relax the limit, repack that APK, or substitute it for a compatible test build. If no compatible, CI-green set is available, mark device acceptance as not run.
 
+### Verify feature isolation separately
+
+An emulator APK, an x86_64 ABI, a ZIP digest and the preflight's `hosted_droidcommand_verified` flag are not evidence of draft-only feature isolation. The [standard emulator run](https://github.com/Victorious93/droidcommand-AI/actions/runs/48848763690) and [standard APK run](https://github.com/Victorious93/droidcommand-AI/actions/runs/48848763667) are examples of successful ordinary builds, not eligible fixtures.
+
+Before accepting a DroidCommand test artifact, link its exact build definition and the reviewed package contents in the run record. Scope must be limited to pairing, synthetic archive access, draft staging and status readback. Sending, privileged device control, general automation and unrelated capabilities must be absent, not merely switched off in settings. If the contents cannot be verified, stop before download or installation and record this gate as **not run**. A standalone simulation without the real app handoff is contract evidence only.
+
 ### Historical evidence (not eligible for acceptance)
 
 The launch-only [VictorBots](https://github.com/Victorious93/VictorBots/actions/runs/48183809965#artifacts), [DroidCommand](https://github.com/Victorious93/droidcommand-AI/actions/runs/47748726749#artifacts), and [VictorSMS](https://github.com/Victorious93/victorsms/actions/runs/47915147645#artifacts) runs are retained here only to explain prior results. Do not use those downloads for a current acceptance result. The historical DroidCommand build predates the cached-status consent fix, even if its certificate, ABI, and ZIP digest still match.
