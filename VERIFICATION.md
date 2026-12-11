@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## UsageStats test (tests only, no source change) — 2026-12-11
+
+Change on top of `main` fefdc8e: new `tests/jvm/UsageStatsTest.java`. Before this, only `UsageStats.costLabel` was checked (in `DiagnosticsTest`); `recent`, `Row.line` and `totals` had no direct checks.
+
+* Ran: `bash scripts/test-jvm.sh` (all 48 suites, rc 0, 0 FAIL lines); `UsageStatsTest` 26 checks, 0 failed. Real SQLite through `JdbcDb`, schema from `Migrations`.
+* Not run: no emulator or device. `AndroidDb` row mapping of NULL columns was not exercised; the checks assume `Db.rows` omits NULL columns as `JdbcDb` does. No mutation check was done.
+
 ## Mentions and Untrusted tests (tests only, no source change) — 2026-12-11
 
 Change on top of `main` f602e2c: new `tests/jvm/MentionsTest.java` and `tests/jvm/UntrustedTest.java`. Before this, `Mentions` was only exercised indirectly through `RouterTest`, and `Untrusted.wrap` by one check in `MemoryTest` and one in `RoutineAttachTest`.
