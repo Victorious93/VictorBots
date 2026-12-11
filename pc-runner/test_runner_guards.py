@@ -89,6 +89,22 @@ class Redact(unittest.TestCase):
                 for leaked in ("p4ssw0rd", "abcd1234", "hunter2"):
                     self.assertNotIn(leaked, out)
 
+    def test_full_quoted_values_and_partial_lines_are_redacted(self):
+        for text in (
+            "password='fixture-left fixture-right' safe-annotation",
+            r'{"token":"fixture-left \"fixture-right\""} safe-annotation',
+            "secret='fixture-left fixture-right\nsafe-annotation",
+            "api_key='x' safe-annotation",
+        ):
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertNotIn("fixture-left", out)
+                self.assertNotIn("fixture-right", out)
+                self.assertNotIn("'x'", out)
+                self.assertIn("safe-annotation", out)
+                self.assertIn("[redacted]", out)
+                self.assertEqual(vr.redact(out), out)
+
     def test_short_values_below_four_characters_are_left_alone(self):
         self.assertEqual(vr.redact("token=abc"), "token=abc")
 
