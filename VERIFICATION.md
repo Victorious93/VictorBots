@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Job proposal parser tests (tests only, no source change) — 2026-12-11
+
+Change on top of `main` 0ad7101: new `tests/jvm/JobProposalsTest.java` for `JobProposals.parse`, which turns a model reply into proposals the owner must still review. It had no test.
+
+* Ran: `bash scripts/test-jvm.sh` (43 suites, exit 0, no FAIL lines, 3,566 checks), including the new `JobProposalsTest` (46 checks: valid and optional fields, nested and non-object `args`, unknown/lower-case backend, tool-id pattern and 60/61 length edge, title 120/121, workspace 32/33, malformed JSON not blocking later blocks, cap of three with refused blocks not using a slot, and a source scan that `JobProposals` references no job, gateway, provider, network, DroidCommand or Android API). Four deliberate breaks (cap raised, tool pattern removed, backend check removed, title limit removed) were each caught; a fifth (rethrowing the JSON error) crashed the run.
+* Not run: the Android compile, the emulator, a device. No app code changed, so nothing user-visible changed.
+* Observed, not changed: an empty `workspace` is accepted by the parser (only the 32-character cap is enforced), and `parse(null)` throws; the three callers pass a string. The review screen is where the owner sees the workspace before approving.
+
 ## Share a text artifact (no schema change, no new component) — 2026-12-08
 
 Change on top of `main` aca8789: `ArtifactShare` (pure Java), the **Share text…** button in `JobsScreen.preview`, which calls the existing `MainActivity.share`.
