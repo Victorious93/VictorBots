@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v8)
 
+### Tests (mentions and untrusted-data wrapper; no source change)
+- `MentionsTest` (26 checks) pins `@Name`/`@everyone` parsing: word boundaries on both sides, longest name claims its span, case-insensitive match, order of first appearance, muted members skipped by `@everyone` but nameable, the sender excluded. `UntrustedTest` (11 checks) pins `Untrusted.wrap`: a forged close marker in quoted text is defanged, labels lose marker characters and newlines and are cut to 80. Test-only. Not run on a device.
+
 ### Tests (credential redaction; no source change)
 - `RedactTest` (34 checks) pins `Redact.text`/`Redact.snippet`: known secrets, bearer and Authorization values, key=value forms, sk-/ghp_/xoxb- style keys, their length floors and boundaries, and snippet truncation after redaction. Test-only. Not run on a device.
 

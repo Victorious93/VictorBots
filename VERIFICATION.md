@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Mentions and Untrusted tests (tests only, no source change) — 2026-12-11
+
+Change on top of `main` f602e2c: new `tests/jvm/MentionsTest.java` and `tests/jvm/UntrustedTest.java`. Before this, `Mentions` was only exercised indirectly through `RouterTest`, and `Untrusted.wrap` by one check in `MemoryTest` and one in `RoutineAttachTest`.
+
+* Ran: `bash scripts/test-jvm.sh` (every suite, no FAIL lines); `MentionsTest` 26 checks and `UntrustedTest` 11 checks, 0 failed. One deliberate break (the "longer name already claimed this span" guard in `Mentions.find` disabled) was caught by "longest name claims its span", then reverted.
+* Not run: the Android compile, the emulator, a device. No app code changed. The sqlite-jdbc test jar was fetched from repo.maven.apache.org and its pinned SHA-256 checked, because repo1.maven.org returned HTTP 429.
+
 ## Redact tests (tests only, no source change) — 2026-12-11
 
 Change on top of `main` 1d6f894: new `tests/jvm/RedactTest.java` for `Redact.text` and `Redact.snippet`, which keep credentials out of anything shown, logged, stored in job logs or exported. Before this, `Redact` had only four spot checks inside `PolicyTest`.
