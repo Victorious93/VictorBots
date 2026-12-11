@@ -2,6 +2,11 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (PC runner redaction missed quoted secrets) and guard tests
+
+- `redact()` in `pc-runner/victorbots_runner.py` matched `key=value` secrets only when the value started right after `=`/`:`. A quoted value (`password = 'p4ssw0rd'`) or a JSON-style pair (`{"token": "abcd1234"}`) therefore reached runner logs and job output unredacted. The key/value rule now accepts an optional quote after the key and before the value; the value is replaced as before (`token=[redacted]`). Found by the new tests; 4 of them failed before the change.
+- `pc-runner/test_runner_guards.py` (16 tests, stdlib only) pins `safe_join` (root, relative paths, traversal, absolute, NUL, same-prefix sibling, symlink escape and an in-root symlink), `is_secret_path` (patterns, case, `.ssh`/`.gnupg`, near-misses) and `redact` (authorization headers, key/value, short values, provider token prefixes, whole private-key blocks, idempotence). Added to the CI pc-runner step. Run with `cd pc-runner && python3 -I test_runner_guards.py -v`. The Kotlin app's own `Redact` was not changed or re-checked for the same quoted-value gap. Gradle suites not run in this session (Maven Central HTTP 429); nothing ran on a device.
+
 ### Tests (usage ledger display; no source change)
 
 - `UsageStatsTest` (26 checks) pins `UsageStats`: ledger rows newest first, the limit clamp (below one raised to one), missing token or latency values staying unknown rather than becoming zero (a reported zero stays zero), the exact one-row display text for success, failure (error text, dash for an empty requested model) and a server-reported model that differs, and the totals sentence including successful requests that reported no usage.
