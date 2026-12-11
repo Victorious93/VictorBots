@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v8)
 
+### Tests (usage ledger display; no source change)
+
+- `UsageStatsTest` (26 checks) pins `UsageStats`: ledger rows newest first, the limit clamp (below one raised to one), missing token or latency values staying unknown rather than becoming zero (a reported zero stays zero), the exact one-row display text for success, failure (error text, dash for an empty requested model) and a server-reported model that differs, and the totals sentence including successful requests that reported no usage.
+
 ### Tests (mentions and untrusted-data wrapper; no source change)
 - `MentionsTest` (26 checks) pins `@Name`/`@everyone` parsing: word boundaries on both sides, longest name claims its span, case-insensitive match, order of first appearance, muted members skipped by `@everyone` but nameable, the sender excluded. `UntrustedTest` (11 checks) pins `Untrusted.wrap`: a forged close marker in quoted text is defanged, labels lose marker characters and newlines and are cut to 80. Test-only. Not run on a device.
 
