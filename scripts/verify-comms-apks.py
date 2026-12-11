@@ -18,6 +18,7 @@ PACKAGES = {
 HEX40 = re.compile(r"[a-fA-F0-9]{40}")
 HEX64 = re.compile(r"[a-fA-F0-9]{64}")
 BADGING = re.compile(r"^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']*)'", re.M)
+MIN_SDK = re.compile(r"^sdkVersion:'([1-9][0-9]{0,3})'[ \t]*$")
 CERT = re.compile(r"^(?:V[1-4](?:\.[0-9]+)? )?Signer(?: #\d+)?:? certificate SHA-256 digest: ([a-fA-F0-9]{64})[ \t]*$", re.M)
 
 
@@ -71,9 +72,12 @@ def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
     path = Path(apk).resolve(strict=True)
     if not path.is_file() or path.suffix.lower() != ".apk":
         raise ValueError(f"{role}: expected an APK file")
-    fields = BADGING.search(read_tool([str(build_tools / "aapt"), "dump", "badging", str(path)]))
+    badging = read_tool([str(build_tools / "aapt"), "dump", "badging", str(path)])
+    fields = BADGING.search(badging)
     if not fields or fields[1] != PACKAGES[role]:
         raise ValueError(f"{role}: expected package {PACKAGES[role]}")
+    sdk_lines = [line for line in badging.splitlines() if line.startswith("sdkVersion:")]
+    sdk_match = MIN_SDK.fullmatch(sdk_lines[0]) if len(sdk_lines) == 1 else None
     signers = {s.lower() for s in CERT.findall(read_tool([str(build_tools / "apksigner"), "verify", "--print-certs", str(path)]))}
     if len(signers) != 1:
         raise ValueError(f"{role}: expected exactly one verified signer")
@@ -84,6 +88,7 @@ def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
         "package": fields[1],
         "version_code": int(fields[2]),
         "version_name": fields[3],
+        "min_sdk": int(sdk_match[1]) if sdk_match else None,
         "apk_file": path.name,
         "apk_sha256": checksum,
         "signer_sha256": signers.pop(),
@@ -127,8 +132,10 @@ def main():
                         help="require the isolated x86_64 DroidCommand APK for hosted testing")
     parser.add_argument("--device-abi", choices=("arm64-v8a", "x86_64"),
                         help="check the same device ABI across all APKs (hosted mode implies x86_64)")
+    parser.add_argument("--device-api", type=int,
+                        help="Android API level of the intended device (not the OS version name)")
     parser.add_argument("--acceptance-preflight", action="store_true",
-                        help="require a target ABI, all three archive pins and the isolated x86_64 variant where applicable")
+                        help="require a target ABI/API, all three archive pins and the isolated x86_64 variant where applicable")
     parser.add_argument("--archive-pin", action="append", nargs=3, default=[],
                         metavar=("ROLE", "SHA256", "ZIP"),
                         help="verify the downloaded ZIP digest and selected APK; specify for all three roles")
@@ -137,6 +144,8 @@ def main():
     args = parser.parse_args()
     if args.hosted_droidcommand and args.device_abi not in (None, "x86_64"):
         parser.error("the dedicated hosted DroidCommand APK requires x86_64")
+    if args.device_api is not None and not 1 <= args.device_api <= 9999:
+        parser.error("device API must be a positive Android API level")
     device_abi = "x86_64" if args.hosted_droidcommand else args.device_abi
     pin = args.droidcommand_pin.replace(":", "")
     if not HEX64.fullmatch(pin):
@@ -154,6 +163,8 @@ def main():
                 raise ValueError("acceptance preflight requires a target device ABI")
             if device_abi == "x86_64" and not args.hosted_droidcommand:
                 raise ValueError("acceptance preflight requires the isolated x86_64 DroidCommand variant")
+            if args.device_api is None:
+                raise ValueError("acceptance preflight requires the target Android API level")
         if pins and pins.keys() != PACKAGES.keys():
             raise ValueError("archive pins are required for all three roles")
         verified = {}
@@ -162,6 +173,13 @@ def main():
         apps = {role: apk_evidence(role, *getattr(args, role), args.build_tools.resolve()) for role in PACKAGES}
         if apps["droidcommand"]["signer_sha256"] != pin.lower():
             raise ValueError("DroidCommand signer differs from the trusted VictorBots pin; do not pair with this APK")
+        if args.device_api is not None:
+            for role, app in apps.items():
+                minimum = app["min_sdk"]
+                if minimum is None:
+                    raise ValueError(f"{role}: missing or invalid minimum Android API in APK metadata")
+                if minimum > args.device_api:
+                    raise ValueError(f"{role}: requires Android API {minimum}, target is {args.device_api}")
         if args.hosted_droidcommand:
             verify_hosted_droidcommand(args.droidcommand[1], apps["droidcommand"]["version_name"])
         if device_abi is not None:
@@ -177,6 +195,7 @@ def main():
     print(json.dumps({"phase": "apk_identity_preflight_only", "three_app_handoff_run": False,
                       "all_artifact_archives_verified": bool(verified),
                       "selected_device_abi": device_abi,
+                      "selected_device_api": args.device_api,
                       "hosted_droidcommand_verified": args.hosted_droidcommand, "apps": apps}, indent=2))
     return 0
 
