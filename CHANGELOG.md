@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v8)
 
+### Tests (media review request state machine; no source change)
+
+- `MediaReviewRequestTest` (50 checks) pins `MediaReviewRequest`: constructor limits (conversation id format, folder/unsupported type/empty/over-128 KiB files, caption 0 to 1600 characters), the exact arguments and approval-mode actor sent, a `not_sent` leaving the same id retryable as a call, a lost reply or unreadable receipt becoming receipt-only (never a second call), and a finished request never being sent again.
+
 ### Fixed (PC runner redaction missed quoted secrets) and guard tests
 
 - `redact()` in `pc-runner/victorbots_runner.py` matched `key=value` secrets only when the value started right after `=`/`:`. A quoted value (`password = 'p4ssw0rd'`) or a JSON-style pair (`{"token": "abcd1234"}`) therefore reached runner logs and job output unredacted. Quoted values are now removed in full, including spaces, escaped quotes, and partial lines; unquoted matching keeps its previous cutoff.
