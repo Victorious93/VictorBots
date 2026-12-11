@@ -1,0 +1,128 @@
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import victorbots_runner as vr
+
+
+class SafeJoin(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = os.path.realpath(self.tmp.name)
+        os.makedirs(os.path.join(self.root, "sub"))
+        self.outside = tempfile.TemporaryDirectory()
+        self.addCleanup(self.outside.cleanup)
+
+    def test_empty_and_none_resolve_to_the_root(self):
+        self.assertEqual(vr.safe_join(self.root, None), self.root)
+        self.assertEqual(vr.safe_join(self.root, ""), self.root)
+        self.assertEqual(vr.safe_join(self.root, "."), self.root)
+
+    def test_relative_paths_stay_inside(self):
+        self.assertEqual(vr.safe_join(self.root, "sub"), os.path.join(self.root, "sub"))
+        self.assertEqual(vr.safe_join(self.root, "sub/../sub/x.txt"), os.path.join(self.root, "sub", "x.txt"))
+
+    def test_traversal_absolute_and_nul_are_refused(self):
+        for bad in ("..", "../x", "sub/../../x", "/etc/passwd", "a\x00b"):
+            with self.subTest(rel=bad), self.assertRaises(ValueError):
+                vr.safe_join(self.root, bad)
+
+    def test_sibling_directory_with_the_same_prefix_is_not_inside(self):
+        sibling = self.root + "-evil"
+        os.makedirs(sibling)
+        self.addCleanup(os.rmdir, sibling)
+        with self.assertRaises(ValueError):
+            vr.safe_join(self.root, "../" + os.path.basename(sibling))
+
+    def test_symlink_escape_is_refused(self):
+        os.symlink(self.outside.name, os.path.join(self.root, "link"))
+        with self.assertRaises(ValueError):
+            vr.safe_join(self.root, "link")
+        with self.assertRaises(ValueError):
+            vr.safe_join(self.root, "link/file.txt")
+
+    def test_symlink_that_stays_inside_is_allowed(self):
+        os.symlink(os.path.join(self.root, "sub"), os.path.join(self.root, "alias"))
+        self.assertEqual(vr.safe_join(self.root, "alias"), os.path.join(self.root, "sub"))
+
+
+class SecretPaths(unittest.TestCase):
+    def test_secret_file_names_are_detected_case_insensitively(self):
+        for p in ("/w/.env", "/w/.env.production", "/w/key.PEM", "/w/a/id_rsa", "/w/id_ed25519", "/w/store.jks",
+                  "/w/Credentials.json", "/w/secrets.yml", "/w/.netrc", "/w/.npmrc", "/w/local.properties", "/w/db.kdbx"):
+            with self.subTest(path=p):
+                self.assertTrue(vr.is_secret_path(p))
+
+    def test_ssh_and_gnupg_directories_are_secret_whatever_the_file(self):
+        self.assertTrue(vr.is_secret_path("/home/u/.ssh/config"))
+        self.assertTrue(vr.is_secret_path("/home/u/.gnupg/pubring.kbx"))
+
+    def test_ordinary_files_are_not_secret(self):
+        for p in ("/w/README.md", "/w/src/main.py", "/w/environment.md", "/w/id_rsa.pub.txt", "/w/keys.txt"):
+            with self.subTest(path=p):
+                self.assertFalse(vr.is_secret_path(p))
+
+
+class Redact(unittest.TestCase):
+    def test_authorization_headers_and_bearer_tokens(self):
+        self.assertEqual(vr.redact("Authorization: Bearer abcdef123456"), "Authorization: Bearer [redacted]")
+        self.assertNotIn("abcdef123456", vr.redact("curl -H 'authorization: basic dXNlcjpwYXNz'"))
+        self.assertNotIn("abc.def-123", vr.redact("sent bearer abc.def-123 to server"))
+
+    def test_key_value_secrets(self):
+        for text in ("api_key=hunter2hunter2", "TOKEN: abcd1234", "password = 'p4ssw0rd'", "passwd:xyz789", "secret=abcd"):
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertIn("[redacted]", out)
+                self.assertNotIn("hunter2", out)
+                self.assertNotIn("abcd1234", out)
+                self.assertNotIn("p4ssw0rd", out)
+
+    def test_quoted_and_json_style_secrets_are_redacted(self):
+        for text in ("password = 'p4ssw0rd'", '{"token": "abcd1234"}', "api_key: \"hunter2hunter2\""):
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertIn("[redacted]", out)
+                for leaked in ("p4ssw0rd", "abcd1234", "hunter2"):
+                    self.assertNotIn(leaked, out)
+
+    def test_full_quoted_values_and_partial_lines_are_redacted(self):
+        for text in (
+            "password='fixture-left fixture-right' safe-annotation",
+            r'{"token":"fixture-left \"fixture-right\""} safe-annotation',
+            "secret='fixture-left fixture-right\nsafe-annotation",
+            "api_key='x' safe-annotation",
+        ):
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertNotIn("fixture-left", out)
+                self.assertNotIn("fixture-right", out)
+                self.assertNotIn("'x'", out)
+                self.assertIn("safe-annotation", out)
+                self.assertIn("[redacted]", out)
+                self.assertEqual(vr.redact(out), out)
+
+    def test_short_values_below_four_characters_are_left_alone(self):
+        self.assertEqual(vr.redact("token=abc"), "token=abc")
+
+    def test_prefixed_provider_tokens(self):
+        for tok in ("sk-abcdefgh12345", "ghp_ABCDEFGHijkl1234", "xoxb-1234567890ab"):
+            with self.subTest(tok=tok):
+                self.assertEqual(vr.redact("use " + tok + " now"), "use [redacted] now")
+
+    def test_private_key_blocks_are_replaced_whole(self):
+        pem = "x\n-----BEGIN RSA PRIVATE KEY-----\nMIIabc\ndef==\n-----END RSA PRIVATE KEY-----\ny"
+        self.assertEqual(vr.redact(pem), "x\n[redacted private key]\ny")
+
+    def test_plain_text_is_unchanged_and_redaction_is_idempotent(self):
+        plain = "built 3 files in 2s; tokens used: many"
+        self.assertEqual(vr.redact(plain), plain)
+        once = vr.redact("api_key=hunter2hunter2 and sk-abcdefgh12345")
+        self.assertEqual(vr.redact(once), once)
+
+
+if __name__ == "__main__":
+    unittest.main()
