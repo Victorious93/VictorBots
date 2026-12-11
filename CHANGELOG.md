@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v8)
 
+### Tests (Chief of Staff routing; no source change)
+- `RouterTest` (26 checks) pins how a routing reply and the keyword fallback choose who answers in team chat: at most three speakers, muted and unknown bots never chosen, the Chief answers when nothing matches. Test-only. Not run on a device.
+
 ### Added (share a text artifact; no schema change, no new component)
 - **Never run on a device; the Android parts were not compiled locally (CI compiles them).** A downloaded and verified job artifact that really is text now has **Share text…** in its preview (beside *Save a copy…*), which opens the standard share sheet with the text, exactly like sharing a chat message. Only the owner's tap starts it.
 - **Text only, on purpose.** Images and APKs never get the button, and neither does anything that is not strict UTF-8 without control characters (other than tab and newline), or that is over 400,000 bytes (`ArtifactShare`, pure Java). The share sheet still cuts the text at 100,000 characters and says so. VictorBots has no `FileProvider`/`ContentProvider` (the build uses the platform SDK only, with no `androidx`), declares no `<provider>`, and attaches no stream or URI grant to any share intent, so it cannot hand a file to another app. *Save a copy…* and *Save to the bot folder* remain the way to move a binary file.
