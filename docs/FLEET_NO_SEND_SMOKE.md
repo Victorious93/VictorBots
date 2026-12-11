@@ -4,7 +4,7 @@
 
 ## 1. Pin the downloads and check identity
 
-For acceptance, pick CI-green APKs from the minimum source commits below or verified descendants. These are source requirements, not download pins. Use [VictorBots #55](https://github.com/Victorious93/VictorBots/pull/55) or later for the preflight script so it checks the target ABI across all three APKs.
+For acceptance, pick CI-green APKs from the minimum source commits below or verified descendants. These are source requirements, not download pins. Use the current preflight script. It checks the target ABI and minimum Android API against all three APKs.
 
 | App | Minimum source commit | Why |
 | --- | --- | --- |
@@ -30,12 +30,13 @@ The Actions artifacts are temporary; the table pins the run, not a promise the d
 fe6d45fb4849584bccead5444d7ec95e83ee6b502f2818344d80c781cd44d153  victorsms-debug-x86_64.zip
 ```
 
-Extract only the intended APK from each verified ZIP and keep its original filename. Set `VB_APK`, `DCA_APK`, and `VS_APK` to those file paths. Run the preflight from the VictorBots checkout with Android SDK build-tools installed. For acceptance, keep `--acceptance-preflight` enabled so an omitted ABI or missing archive pin cannot produce a successful identity-only report. Use the trusted DroidCommand SHA-256 signer that VictorBots is already configured to pin, **not** a pin copied from an unverified candidate artifact.
+Extract only the intended APK from each verified ZIP and keep its original filename. Set `VB_APK`, `DCA_APK`, and `VS_APK` to those file paths. Run the preflight from the VictorBots checkout with Android SDK build-tools installed. For acceptance, keep `--acceptance-preflight` enabled so an omitted ABI/API or missing archive pin cannot produce a successful identity-only report. Use the trusted DroidCommand SHA-256 signer that VictorBots is already configured to pin, **not** a pin copied from an unverified candidate artifact.
 
 ```sh
 python3 scripts/verify-comms-apks.py \
   --build-tools "$ANDROID_HOME/build-tools/35.0.0" \
   --acceptance-preflight \
+  --device-api "$DEVICE_API" \
   --hosted-droidcommand \
   --droidcommand-pin "$TRUSTED_DCA_SHA256" \
   --archive-pin victorbots 7c5b563b56228c1688e10da85e78bd3057cb6bfd04e3654784dac9a59b7080c6 ./VictorBots-debug-apk.zip \
@@ -47,6 +48,8 @@ python3 scripts/verify-comms-apks.py \
 ```
 
 Keep the JSON with the exact artifact run IDs. For an acceptance x86_64 set, replace the historical values above with the new verified pins and require both `all_artifact_archives_verified: true` and `hosted_droidcommand_verified: true`. The ZIP pins check the selected APK bytes match the named entry in the pinned download. The DroidCommand flag checks the isolated build marker, x86_64 packaging, size and absence of a bundled installer. The script checks app IDs, APK signing, the VictorBots→DroidCommand pin, and records version, signer, and APK SHA-256. Commit labels come from the selected published runs; they are not extracted from or attested by the APK. It does not use ADB or install, sign, modify, or run the apps. If an artifact expired or signatures differ, stop and select a known replacement run with the same approved signing contract; record its exact commit. Check the other pairings in their owner screens rather than assuming that package name is authorization.
+
+Set `DEVICE_API` to the intended device's Android API number, not its Android marketing version (for example, read the API level on the designated test phone with `adb shell getprop ro.build.version.sdk`). If an APK's manifest reports a higher [minimum API](https://developer.android.com/guide/topics/manifest/uses-sdk-element), or its minimum is ambiguous, preflight stops. This is not proof of installation or runtime compatibility.
 
 Hosted preflight checks x86_64 across all three APKs automatically. For a spare ARM64 phone, use separately verified ARM64-compatible APKs and replace the x86_64-only flag with `--device-abi arm64-v8a`. An APK with no packaged native libraries is ABI-neutral for this check. The reported ABI is a packaging check, not proof of installation or app behavior. The hosted DroidCommand APK above is x86_64 only. Neither option requires Shizuku, root, a default-SMS role, or a configured model for this test.
 

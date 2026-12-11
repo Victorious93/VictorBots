@@ -172,6 +172,7 @@ role = apk.stem
 version = "1.0-fleet-hosted-test" if role == "droidcommand" else "0.2.0"
 assert sys.argv[1:3] == ["dump", "badging"]
 print(f"package: name='{{packages[role]}}' versionCode='2' versionName='{{version}}'")
+print("sdkVersion:'33'" if role == "victorsms" else "sdkVersion:'28'")
 """)
         self.fake_tool("apksigner", f"""
 assert sys.argv[1:3] == ["verify", "--print-certs"]
@@ -264,12 +265,47 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
                 self.assertIn(reason, result.stderr)
                 self.assertEqual("", result.stdout)
 
-        result = self.invoke(hosted=False, extra=strict + arm + pins)
+        result = self.invoke(hosted=False, extra=strict + arm + pins + ["--device-api", "34"])
         self.assertEqual(0, result.returncode, result.stderr)
         evidence = json.loads(result.stdout)
         self.assertTrue(evidence["all_artifact_archives_verified"])
         self.assertEqual("arm64-v8a", evidence["selected_device_abi"])
         self.assertFalse(evidence["three_app_handoff_run"])
+
+    def test_acceptance_rejects_a_package_newer_than_the_phone(self):
+        self.fake_zip("droidcommand", "lib/arm64-v8a/libfixture.so")
+        pins = self.archive_pins()
+        flags = ["--acceptance-preflight", "--device-abi", "arm64-v8a", *pins]
+        missing = self.invoke(hosted=False, extra=flags)
+        self.assertNotEqual(0, missing.returncode)
+        self.assertIn("target Android API", missing.stderr)
+        self.assertEqual("", missing.stdout)
+
+        too_old = self.invoke(hosted=False, extra=[*flags, "--device-api", "32"])
+        self.assertNotEqual(0, too_old.returncode)
+        self.assertIn("victorsms: requires Android API 33", too_old.stderr)
+        self.assertEqual("", too_old.stdout)
+
+        exact = self.invoke(hosted=False, extra=[*flags, "--device-api", "33"])
+        self.assertEqual(0, exact.returncode, exact.stderr)
+        evidence = json.loads(exact.stdout)
+        self.assertEqual(33, evidence["selected_device_api"])
+        self.assertEqual(33, evidence["apps"]["victorsms"]["min_sdk"])
+        self.assertFalse(evidence["three_app_handoff_run"])
+
+    def test_target_api_refuses_missing_preview_and_ambiguous_minimum(self):
+        for sdk_lines in ([], ["sdkVersion:'Preview'"], ["sdkVersion:'28'", "sdkVersion:'33'"]):
+            with self.subTest(sdk_lines=sdk_lines):
+                self.fake_tool("aapt", f"""
+packages = {dict(APP.PACKAGES)!r}
+print("package: name='" + packages[apk.stem] + "' versionCode='2' versionName='1.0'")
+for line in {sdk_lines!r}:
+    print(line)
+""")
+                result = self.invoke(hosted=False, extra=["--device-api", "34"])
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("missing or invalid minimum Android API", result.stderr)
+                self.assertEqual("", result.stdout)
 
     def test_all_three_archives_bind_downloaded_bytes_to_selected_apks(self):
         pins = self.archive_pins()
