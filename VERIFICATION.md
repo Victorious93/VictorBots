@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Redact tests (tests only, no source change) — 2026-12-11
+
+Change on top of `main` 1d6f894: new `tests/jvm/RedactTest.java` for `Redact.text` and `Redact.snippet`, which keep credentials out of anything shown, logged, stored in job logs or exported. Before this, `Redact` had only four spot checks inside `PolicyTest`.
+
+* Ran: `bash scripts/test-jvm.sh` (45 suites, no FAIL lines, 3,625 checks passed, 0 failed) before the final extra check was added; then `bash scripts/test-jvm.sh RedactTest` alone (34 checks, 0 failed). Covers: known-secret removal (including the 4-character floor and null), Authorization Bearer/Basic and bare bearer values, the 6-character floor, key=value forms (api_key, api-key, token, password, passwd, secret) and where the value ends, sk-/ghp_/xoxb- style keys and their word boundary, several secrets in one string, idempotence, and snippet whitespace collapsing, truncation, redact-before-truncate and null. One deliberate break (bearer floor 6 to 9) was caught by "bearer with a 6-char value is removed (at the floor)", then reverted.
+* Not run: the Android compile, the emulator, a device. No app code changed. The pinned test jars were fetched from Maven Central (one run hit HTTP 429 and was retried).
+
 ## Router tests (tests only, no source change) — 2026-12-11
 
 Change on top of `main` e4979ee: new `tests/jvm/RouterTest.java` for `Router.parse` (model routing reply) and `Router.heuristic` (keyword fallback used when the routing call is denied or unusable). `Router` had no direct test.
