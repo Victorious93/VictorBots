@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v8)
 
+### Tests (credential redaction; no source change)
+- `RedactTest` (34 checks) pins `Redact.text`/`Redact.snippet`: known secrets, bearer and Authorization values, key=value forms, sk-/ghp_/xoxb- style keys, their length floors and boundaries, and snippet truncation after redaction. Test-only. Not run on a device.
+
 ### Tests (Chief of Staff routing; no source change)
 - `RouterTest` (26 checks) pins how a routing reply and the keyword fallback choose who answers in team chat: at most three speakers, muted and unknown bots never chosen, the Chief answers when nothing matches. Test-only. Not run on a device.
 
