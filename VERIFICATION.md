@@ -1,5 +1,9 @@
 # Victorious Framework — VictorBots verification
 
+## PC runner: background child holding the output open — 2026-12-12
+- Reproduced with two new tests in `pc-runner/test_runner_guards.py` (both failed before the fix), then `test_runner_guards.py` (24), `test_runner.py` (15, 1 skipped) and `test_comfyui_preset` (4) passed on Linux.
+- Not run: `scripts/test-jvm.sh`, the app, and a runner on the owner's PC.
+
 ## A job whose reply could not be saved stays "Outcome unknown" — 2026-12-12
 
 Change in `JobMonitor.submit`; four new checks in `RunnerTest`, which drives the real Python runner over TLS.
