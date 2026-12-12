@@ -35,9 +35,90 @@ REDACT = [
 ]
 TERMINAL = {"completed", "failed", "cancelled"}
 
+# JSON nested one level inside another JSON string, e.g. {\"token\": \"abcd1234\"}.
+# Only that escaping level is handled. The escaped quotes are kept. Plain scan, linear time.
+_ESCAPED_KEY = re.compile(r"(?i)(?:api[_-]?key|token|secret|password|passwd)")
+_WORD = re.compile(r"[A-Za-z0-9_-]")
+_BS = chr(92)
+_EQ = _BS + '"'
+
+
+def _escaped_quote(s, p):
+    # Index after a single backslash + quote at p, or -1.
+    if s.startswith(_EQ, p) and (p == 0 or s[p - 1] != _BS):
+        return p + 2
+    return -1
+
+
+def _redact_escaped_json(s):
+    if _EQ not in s:
+        return s
+    out, copied, i = [], 0, 0
+    while True:
+        m = _ESCAPED_KEY.search(s, i)
+        if not m:
+            break
+        key_end = m.end()
+        i = key_end
+        if key_end < len(s) and _WORD.match(s[key_end]):
+            continue
+        p = _escaped_quote(s, key_end)
+        if p < 0:
+            p = key_end
+        while p < len(s) and s[p] in " \t":
+            p += 1
+        if p >= len(s) or s[p] not in ":=":
+            continue
+        p += 1
+        while p < len(s) and s[p] in " \t":
+            p += 1
+        v = _escaped_quote(s, p)
+        if v < 0:
+            continue
+        j, end, close = v, -1, -1
+        while j < len(s):
+            c = s[j]
+            if c in "\r\n\"":
+                end = close = j
+                break
+            if c != _BS:
+                j += 1
+                continue
+            k = j
+            while k < len(s) and s[k] == _BS:
+                k += 1
+            if k >= len(s) or s[k] != '"':
+                j = k
+                continue
+            mod = (k - j) % 4
+            if mod == 1:  # \" closes the value
+                end, close = k - 1, k + 1
+                break
+            if mod == 3:  # escaped quote inside the value
+                j = k + 1
+                continue
+            end, close = k, k  # the quote closes the enclosing string
+            break
+        if end < 0:
+            end = close = len(s)
+        if end == v:  # empty value is left, as for plain quoted values
+            i = v
+            continue
+        out.append(s[copied:v])
+        out.append("[redacted]")
+        copied = end
+        i = close
+    if not out:
+        return s
+    out.append(s[copied:])
+    return "".join(out)
+
 
 def redact(s):
-    for rx, rep in REDACT:
+    for rx, rep in REDACT[:2]:
+        s = rx.sub(rep, s)
+    s = _redact_escaped_json(s)
+    for rx, rep in REDACT[2:]:
         s = rx.sub(rep, s)
     return s
 
