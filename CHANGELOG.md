@@ -2,6 +2,11 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (app log redaction missed quoted secrets; no schema change)
+- The app's `Redact.text` had the same gap the PC runner had: `password = 'p4ssw0rd'` or `{"token": "abcd1234"}` passed through unredacted into anything that relies on it (job errors and stored results, routine errors, the audit log, notices). Quoted values are now removed in full, including spaces, escaped quotes and unterminated quotes (to the end of the line). The quotes are kept, so redacted JSON still parses.
+- Not covered: JSON nested inside another JSON string (`{\"token\": ...}`), and a bare number after a quoted key (`{"password": 12345678}`).
+- `RedactTest` gains 13 checks. Never run on a device; Android's regex engine (ICU) was not exercised.
+
 ### Tests (media review request state machine; no source change)
 
 - `MediaReviewRequestTest` (50 checks) pins `MediaReviewRequest`: constructor limits (conversation id format, folder/unsupported type/empty/over-128 KiB files, caption 0 to 1600 characters), the exact arguments and approval-mode actor sent, a `not_sent` leaving the same id retryable as a call, a lost reply or unreadable receipt becoming receipt-only (never a second call), and a finished request never being sent again.
