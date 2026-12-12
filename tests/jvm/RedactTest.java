@@ -63,6 +63,57 @@ public final class RedactTest {
     T.check("snippet redacts known secrets", !Redact.snippet("x wxyz1234 y", 50, "wxyz1234").contains("wxyz1234"));
     T.eq("snippet of null is empty", "", Redact.snippet(null, 10));
 
+
+    // JSON nested one level inside another JSON string (escaped quotes).
+    T.eq("escaped-quote JSON pair is redacted", "{\\\"token\\\": \\\"[redacted]\\\"}", Redact.text("{\\\"token\\\": \\\"abcd1234\\\"}"));
+    T.eq("JSON string holding JSON is redacted and keeps its shape", "{\"note\": \"{\\\"token\\\": \\\"[redacted]\\\"}\"}",
+        Redact.text("{\"note\": \"{\\\"token\\\": \\\"abcd1234\\\"}\"}"));
+    T.eq("escaped value with spaces is removed in full", "{\\\"token\\\": \\\"[redacted]\\\"}", Redact.text("{\\\"token\\\": \\\"a b c\\\"}"));
+    T.eq("escaped quote inside an escaped value does not end it", "{\\\"token\\\": \\\"[redacted]\\\"} tail", Redact.text("{\\\"token\\\": \\\"ab\\\\\\\"cd ef\\\"} tail"));
+    T.eq("escaped backslash before the closing escaped quote is removed too", "{\\\"token\\\": \\\"[redacted]\\\"} tail", Redact.text("{\\\"token\\\": \\\"abc\\\\\\\\\\\"} tail"));
+    T.eq("escaped key names are case-insensitive", "{\\\"Password\\\": \\\"[redacted]\\\"}", Redact.text("{\\\"Password\\\": \\\"Abcd 1234\\\"}"));
+    T.eq("escaped api-key is covered", "{\\\"api-key\\\": \\\"[redacted]\\\"}", Redact.text("{\\\"api-key\\\": \\\"abcd1234\\\"}"));
+    T.eq("unterminated escaped value is redacted to end of line", "{\\\"token\\\": \\\"[redacted]\nnext", Redact.text("{\\\"token\\\": \\\"leaky words\nnext"));
+    T.eq("empty escaped value is left", "{\\\"token\\\": \\\"\\\"}", Redact.text("{\\\"token\\\": \\\"\\\"}"));
+    T.eq("a longer escaped key name is not a secret", "{\\\"tokens\\\": \\\"5000\\\"}", Redact.text("{\\\"tokens\\\": \\\"5000\\\"}"));
+    T.eq("escaped redaction is idempotent", "{\\\"token\\\": \\\"[redacted]\\\"}", Redact.text(Redact.text("{\\\"token\\\": \\\"abcd1234\\\"}")));
+    T.check("snippet redacts escaped JSON secrets", !Redact.snippet("{\"note\": \"{\\\"secret\\\": \\\"abcd1234\\\"}\"}", 200).contains("abcd1234"));
+    StringBuilder lb = new StringBuilder("{\\\"token\\\": \\\"");
+    for (int n = 0; n < 100000; n++) lb.append(n % 3 == 0 ? "ab " : n % 3 == 1 ? "cd\\\\\\\"ef" : "gh\\\\\\\\");
+    lb.append("\\\"} tail");
+    T.eq("very long escaped value is redacted without overflow", "{\\\"token\\\": \\\"[redacted]\\\"} tail", Redact.text(lb.toString()));
+
+    // Bare numbers after a quoted secret key. Only the number is replaced.
+    T.eq("numeric JSON secret is redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": 12345678}"));
+    T.eq("numeric secret keeps following punctuation", "{\"password\":[redacted],\"n\":1}", Redact.text("{\"password\":12345678,\"n\":1}"));
+    T.eq("negative and exponent numbers are redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": -12.5e3}"));
+    T.eq("single-quoted key with a number", "'password': [redacted]", Redact.text("'password': 12345678"));
+    T.eq("numeric secret with an escaped quoted key", "{\\\"password\\\": [redacted]}", Redact.text("{\\\"password\\\": 12345678}"));
+    T.eq("4-digit numeric secret is redacted (at the floor)", "{\"token\": [redacted]}", Redact.text("{\"token\": 9999}"));
+    T.eq("3-digit numeric secret is left (below the 4-character floor)", "{\"token\": 999}", Redact.text("{\"token\": 999}"));
+    T.eq("a longer key name with a number is not a secret", "{\"tokens\": 5000}", Redact.text("{\"tokens\": 5000}"));
+    T.eq("ordinary number under a non-secret key is left", "{\"count\": 12345678}", Redact.text("{\"count\": 12345678}"));
+    T.eq("unquoted numeric secret keeps the existing rule", "password=[redacted]", Redact.text("password: 12345678"));
+    T.eq("unquoted short numeric value is left", "token: 123", Redact.text("token: 123"));
+    T.eq("numeric redaction is idempotent", "{\"password\": [redacted]}", Redact.text(Redact.text("{\"password\": 12345678}")));
+
+    // Private-key blocks, as the PC runner already redacts them.
+    T.eq("private key block is replaced whole", "x\n[redacted private key]\ny",
+        Redact.text("x\n-----BEGIN RSA PRIVATE KEY-----\nMIIabc\ndef==\n-----END RSA PRIVATE KEY-----\ny"));
+    T.eq("PKCS#8 private key block is replaced", "[redacted private key]", Redact.text("-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----"));
+    T.eq("encrypted private key block is replaced", "[redacted private key]", Redact.text("-----BEGIN ENCRYPTED PRIVATE KEY-----\nabc\n-----END ENCRYPTED PRIVATE KEY-----"));
+    T.eq("public key block is left", "-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----", Redact.text("-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----"));
+    String noEnd = "-----BEGIN PRIVATE KEY-----\nMIIE no end\ntoken=abcd1234";
+    T.eq("BEGIN without END is left, and the rest is still redacted normally", "-----BEGIN PRIVATE KEY-----\nMIIE no end\ntoken=[redacted]", Redact.text(noEnd));
+    T.eq("two private key blocks are both replaced", "[redacted private key] mid [redacted private key]",
+        Redact.text("-----BEGIN PRIVATE KEY-----\na\n-----END PRIVATE KEY----- mid -----BEGIN EC PRIVATE KEY-----\nb\n-----END EC PRIVATE KEY-----"));
+    T.eq("private key redaction is idempotent", "[redacted private key]", Redact.text(Redact.text("-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----")));
+    StringBuilder pb = new StringBuilder();
+    for (int n = 0; n < 20000; n++) pb.append("-----BEGIN PRIVATE KEY----- ");
+    long t0 = System.nanoTime();
+    String po = Redact.text(pb.toString());
+    T.check("many BEGIN markers without END finish quickly and stay unchanged", po.equals(pb.toString()) && System.nanoTime() - t0 < 10_000_000_000L);
+
     T.done();
   }
 }

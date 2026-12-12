@@ -8,6 +8,15 @@ Change in `JobMonitor.submit`; four new checks in `RunnerTest`, which drives the
 * Simulated: the save failure is a test database that rejects one update, not a real full disk.
 * Not run: no Android compile, emulator or device.
 
+## Escaped JSON and numeric secret redaction — 2026-12-12
+
+Change on top of `main` ce8c2e2, later rebased onto `main` d0d8b31 (#73, PC runner job queue); the only conflicts were in `CHANGELOG.md` and `VERIFICATION.md`, and both entries were kept: `Redact.java` redacts one-level escaped JSON secrets, numbers after quoted secret keys, and whole private-key blocks; `pc-runner/victorbots_runner.py` redacts one-level escaped JSON secrets; 33 new checks in `RedactTest`, one new test in `pc-runner/test_runner_guards.py`.
+
+* Ran after the rebase: `JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/test-jvm.sh`: 51 suites, 3964 passed, 0 failed; `RedactTest` 80 checks, 0 failed. `ANDROID_HOME=/workspace/android-sdk JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/build-sdk.sh`: exit 0, debug APK signed with the unchanged development signer SHA-256 `23cefc35...f5b82`. `cd pc-runner && python3 -I test_runner_guards.py`: 22 tests OK (17 before, 4 added by #73, 1 added here); `python3 -I test_runner.py`: 15 tests, 1 skipped, OK; `python3 -m unittest test_comfyui_preset`: 4 OK; `python3 -m unittest discover -s tests -p test_verify_comms_apks.py`: 19 OK.
+* Checked by hand on the JDK: a 1,000,022-character escaped value and a 560,000-character text of BEGIN markers without END both finished well under a second.
+* **Not run:** no device or emulator. The patterns were exercised only on the JDK regex engine, not Android's ICU one.
+* Still not covered: JSON escaped more than once (nested two or more levels deep); a numeric secret inside escaped JSON on the PC runner; the PC runner's existing rewriting of JSON punctuation and its 4-character match that includes a following `}`.
+
 ## PC runner job queue — 2026-12-12
 
 Change in `pc-runner/victorbots_runner.py`; four new tests in `test_runner_guards.py`.
