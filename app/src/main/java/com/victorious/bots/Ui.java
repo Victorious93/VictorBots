@@ -206,7 +206,7 @@ public final class Ui {
   }
 
   /** A form dialog whose Save button stays open until validation passes. */
-  public void form(String title, View body, String positive, Callable<Boolean> onSave, Runnable onError) {
+  public AlertDialog form(String title, View body, String positive, Callable<Boolean> onSave, Runnable onError) {
     AlertDialog dialog = new AlertDialog.Builder(c).setTitle(title).setView(scroll(body)).setNegativeButton("Cancel", null).setPositiveButton(positive, null).create();
     dialog.setOnShowListener(v -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w -> {
       try {
@@ -216,6 +216,7 @@ public final class Ui {
       }
     }));
     dialog.show();
+    return dialog;
   }
 
   public static String clip(String s, int n) {
