@@ -1,6 +1,7 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -122,6 +123,79 @@ class Redact(unittest.TestCase):
         self.assertEqual(vr.redact(plain), plain)
         once = vr.redact("api_key=hunter2hunter2 and sk-abcdefgh12345")
         self.assertEqual(vr.redact(once), once)
+
+
+class SchedulerQueue(unittest.TestCase):
+    """Queued jobs when the configuration changed or a cancel arrives. The scheduler thread is not started."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.ws = os.path.join(self.tmp.name, "ws")
+        os.makedirs(self.ws)
+        self.marker = os.path.join(self.tmp.name, "ran")
+        self.n = 0
+
+    def runner(self, mode="rw", commands=("mark", "old")):
+        argv = ["sh", "-c", "echo x >> '%s'" % self.marker]
+        r = vr.Runner(vr.Config({"token_sha256": "0" * 64, "state_dir": os.path.join(self.tmp.name, "state"),
+                                 "workspaces": {"w": {"path": self.ws, "mode": mode}},
+                                 "commands": {c: {"argv": argv, "workspace_write": True, "requires_approval": False} for c in commands}}))
+        self.addCleanup(r.store.db.close)
+        return r
+
+    def submit(self, r, cmd):
+        self.n += 1
+        return r.submit({"request_id": "request-%04d" % self.n, "workspace": "w", "tool": "cmd." + cmd})["id"]
+
+    def settle(self, r, jid):
+        for _ in range(100):
+            if r.job_view(jid)["state"] in vr.TERMINAL and jid not in r.running:
+                break
+            time.sleep(0.05)
+        return r.job_view(jid)["state"]
+
+    def test_job_for_a_removed_command_fails_and_does_not_block_the_queue(self):
+        first = self.runner()
+        gone, kept = self.submit(first, "old"), self.submit(first, "mark")
+        r = self.runner(commands=("mark",))
+        r.start_runnable()
+        self.assertEqual(self.settle(r, gone), "failed")
+        self.assertIn("no longer allows", r.job_view(gone)["error"])
+        self.assertEqual(self.settle(r, kept), "completed")
+
+    def test_queued_write_job_is_not_run_once_the_workspace_is_read_only(self):
+        jid = self.submit(self.runner(), "mark")
+        r = self.runner(mode="ro")
+        r.start_runnable()
+        self.assertEqual(self.settle(r, jid), "failed")
+        self.assertFalse(os.path.exists(self.marker))
+
+    def test_job_cancelled_after_the_scheduler_read_it_is_not_run(self):
+        r = self.runner()
+        jid = self.submit(r, "mark")
+        real = r.store.q
+
+        def cancel_after_read(sql, *a):
+            rows = real(sql, *a)
+            if "state='queued'" in sql:
+                r.finish(jid, "cancelled", error="cancelled before it started")
+            return rows
+
+        r.store.q = cancel_after_read
+        r.start_runnable()
+        r.store.q = real
+        self.assertEqual(r.running, {})
+        self.assertEqual(r.write_locks, set())
+        self.assertFalse(os.path.exists(self.marker))
+
+    def test_cancel_before_the_process_starts_prevents_it(self):
+        r = self.runner()
+        jid = self.submit(r, "mark")
+        h = vr.Job()
+        h.cancel.set()
+        self.assertIsNone(r.run_command(jid, "mark", self.ws, h))
+        self.assertFalse(os.path.exists(self.marker))
 
 
 if __name__ == "__main__":
