@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## A job whose reply could not be saved stays "Outcome unknown" — 2026-12-12
+
+Change in `JobMonitor.submit`; four new checks in `RunnerTest`, which drives the real Python runner over TLS.
+
+* Ran: `bash scripts/test-jvm.sh` (rc 0). With the previous `JobMonitor`, three of the new checks fail: the job returns to draft and can be cancelled on the phone although the runner has it.
+* Simulated: the save failure is a test database that rejects one update, not a real full disk.
+* Not run: no Android compile, emulator or device.
+
 ## PC runner job queue — 2026-12-12
 
 Change in `pc-runner/victorbots_runner.py`; four new tests in `test_runner_guards.py`.

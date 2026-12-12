@@ -44,6 +44,20 @@ public final class RunnerTest {
     return c.events(id, 0);
   }
 
+  /** The real database, except that any update starting with {@code prefix} fails like a full disk would. */
+  static Db failingOn(Db real, String prefix) {
+    return new Db() {
+      public List<JSONObject> rows(String sql, Object... args) { return real.rows(sql, args); }
+      public long insert(String sql, Object... args) { return real.insert(sql, args); }
+      public int update(String sql, Object... args) {
+        if (sql.startsWith(prefix)) throw new IllegalStateException("disk is full");
+        return real.update(sql, args);
+      }
+      public void exec(String sql) { real.exec(sql); }
+      public <V> V tx(Db.Work<V> work) { return real.tx(work); }
+    };
+  }
+
   public static void main(String[] a) throws Exception {
     dir = Files.createTempDirectory("vbrunner");
     sh("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", dir + "/k.pem", "-out", dir + "/c.pem", "-days", "2", "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost");
@@ -226,6 +240,17 @@ public final class RunnerTest {
     new RunnerClient(e.profiles.get(pc), "tok-secret-123").submit(jobs.get(unc2).requestId, "main", "cmd.ok", new JSONObject(), "x", sent);
     for (int i = 0; i < 100 && !jobs.get(unc2).state.terminal(); i++) { mon.pollOnce(); Thread.sleep(100); }
     T.eq("UNKNOWN job reconciled from the runner's record", Jobs.State.COMPLETED, jobs.get(unc2).state);
+
+    // The runner accepted the job but saving its reply fails on the phone: that is UNKNOWN, never "not sent".
+    long lost = jobs.create("Reply not saved", e.bot, 0, 0, "PC", pc, "cmd.ok", new JSONObject(), 0, 0);
+    Jobs flaky = new Jobs(failingOn(e.db, "UPDATE jobs SET remote_id"));
+    new JobMonitor(e.db, flaky, clients).submit(lost, "main");
+    T.eq("failure after the send is UNKNOWN, not back to draft", Jobs.State.UNKNOWN, jobs.get(lost).state);
+    T.check("the runner really has the job", new RunnerClient(e.profiles.get(pc), "tok-secret-123").byRequest(jobs.get(lost).requestId) != null);
+    jobs.cancelLocalDraft(lost);
+    T.eq("a sent job cannot be cancelled as if it were a draft", Jobs.State.UNKNOWN, jobs.get(lost).state);
+    for (int i = 0; i < 100 && !jobs.get(lost).state.terminal(); i++) { mon.pollOnce(); Thread.sleep(100); }
+    T.eq("the monitor then picks up the runner's result", Jobs.State.COMPLETED, jobs.get(lost).state);
 
     // Runner restart kills running work and says so
     Jobs.Remote sl2 = new RunnerClient(e.profiles.get(pc), "tok-secret-123").submit("req-slow-restart", "main", "cmd.slow", new JSONObject(), "slow", sent);

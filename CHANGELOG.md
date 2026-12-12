@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (PC job whose reply could not be saved; no schema change)
+- If the runner had received a job but saving its reply on the phone failed, the job went back to draft, as though nothing had been sent, and could be cancelled on the phone while it ran on the PC. It now shows "Outcome unknown" and is followed up by request id, without resending.
+
 ### Fixed (PC runner job queue; no protocol change)
 - A queued job whose workspace or command had been removed from the config made the scheduler raise on every tick, so no later job or routine ran. The job now fails with a reason and the queue carries on. A queued write job is also refused if its workspace has since become read-only.
 - A job cancelled just as the scheduler picked it up, or before its process had started, could still run. It no longer does.
