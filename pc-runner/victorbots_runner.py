@@ -293,24 +293,27 @@ class Runner:
         return self.job_view(jid)
 
     def cancel(self, jid):
-        j = self.store.q("SELECT state FROM jobs WHERE id=?", jid)
-        if not j:
-            raise KeyError("no such job")
-        st = j[0]["state"]
-        if st in TERMINAL:
-            return self.job_view(jid)
-        h = self.running.get(jid)
-        if st == "running" and h:
-            h.cancel.set()
-            self.kill(h)
-            self.event(jid, "stdout", "cancel requested by the owner")
-            for _ in range(60):
-                time.sleep(0.1)
-                if self.store.q("SELECT state FROM jobs WHERE id=?", jid)[0]["state"] in TERMINAL:
-                    break
-        else:
-            self.finish(jid, "cancelled", error="cancelled before it started")
-            self.event(jid, "stdout", "cancelled before it started")
+        # self.mx: the scheduler cannot start the job between reading its state and cancelling it.
+        with self.mx:
+            j = self.store.q("SELECT state FROM jobs WHERE id=?", jid)
+            if not j:
+                raise KeyError("no such job")
+            st = j[0]["state"]
+            if st in TERMINAL:
+                return self.job_view(jid)
+            h = self.running.get(jid)
+            if not (st == "running" and h):
+                self.finish(jid, "cancelled", error="cancelled before it started")
+                self.event(jid, "stdout", "cancelled before it started")
+                return self.job_view(jid)
+        # Outside the lock: the job thread needs it to finish.
+        h.cancel.set()
+        self.kill(h)
+        self.event(jid, "stdout", "cancel requested by the owner")
+        for _ in range(60):
+            time.sleep(0.1)
+            if self.store.q("SELECT state FROM jobs WHERE id=?", jid)[0]["state"] in TERMINAL:
+                break
         return self.job_view(jid)
 
     def kill(self, h):
@@ -350,15 +353,26 @@ class Runner:
             for j in self.store.q("SELECT * FROM jobs WHERE state='queued' ORDER BY created"):
                 if len(self.running) >= self.cfg.limits["max_running"]:
                     break
-                ws = self.cfg.workspaces[j["workspace"]]
-                writer = j["tool"].startswith("cmd.") and self.cfg.commands[j["tool"][4:]].get("workspace_write", False)
-                if writer and ws["isolation"] != "worktree":
-                    if j["workspace"] in self.write_locks:
-                        continue  # serialised behind the running writer
+                # A queued job outlives restarts, so the config may have changed since it was accepted.
+                # Refuse it here: an exception would stop every later job and routine on every tick.
+                ws = self.cfg.workspaces.get(j["workspace"])
+                cid = j["tool"][4:] if j["tool"].startswith("cmd.") else None
+                cmd = self.cfg.commands.get(cid) if cid is not None else None
+                writer = bool(cmd and cmd.get("workspace_write", False))
+                if ws is None or (cid is not None and cmd is None) or (writer and ws["mode"] != "rw"):
+                    why = "not run: the runner configuration no longer allows this job"
+                    self.finish(j["id"], "failed", error=why)
+                    self.event(j["id"], "stderr", why)
+                    continue
+                locked = writer and ws["isolation"] != "worktree"
+                if locked and j["workspace"] in self.write_locks:
+                    continue  # serialised behind the running writer
+                if self.store.x("UPDATE jobs SET state='running',started=? WHERE id=? AND state='queued'", now(), j["id"]) == 0:
+                    continue  # no longer queued; do not run it
+                if locked:
                     self.write_locks.add(j["workspace"])
                 h = Job()
                 self.running[j["id"]] = h
-                self.store.x("UPDATE jobs SET state='running',started=? WHERE id=? AND state='queued'", now(), j["id"])
                 threading.Thread(target=self.run_job, args=(dict(j), h, writer), daemon=True).start()
 
     def run_job(self, j, h, writer):
@@ -482,8 +496,12 @@ class Runner:
         env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "LC_ALL", "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT")}
         env.update(c.get("env", {}))
         timeout = min(int(c.get("timeout_s", 600)), self.cfg.limits["max_job_seconds"])
+        if h.cancel.is_set():
+            return None  # cancelled before the process was started
         p = subprocess.Popen(c["argv"], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True, text=True, errors="replace")
         h.proc = p
+        if h.cancel.is_set():
+            self.kill(h)  # cancel arrived while the process was starting
         self.store.x("UPDATE jobs SET pgid=? WHERE id=?", os.getpgid(p.pid), jid)
         self.event(jid, "stdout", "started: %s (timeout %ds)" % (" ".join(c["argv"][:1]) + (" …" if len(c["argv"]) > 1 else ""), timeout))
         deadline = now() + timeout

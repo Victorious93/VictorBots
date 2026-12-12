@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (PC runner job queue; no protocol change)
+- A queued job whose workspace or command had been removed from the config made the scheduler raise on every tick, so no later job or routine ran. The job now fails with a reason and the queue carries on. A queued write job is also refused if its workspace has since become read-only.
+- A job cancelled just as the scheduler picked it up, or before its process had started, could still run. It no longer does.
+
 ### Fixed (unsent composer text kept per conversation; no schema change)
 - **Never run on a device or emulator; compiled locally with `scripts/build-sdk.sh`.** Unsent text in a direct chat or team chat message box is now kept for that conversation. Leaving a conversation (back button, back arrow, opening another bot, a new conversation, choosing another conversation, quick-ask switching chats, opening a team, or navigating elsewhere) saves the text in the private settings file (`chat_drafts`) and clears the in-memory box, so one conversation's text no longer disappears and one team's text no longer shows up in another team. Opening the conversation again brings its text back if the box is empty. The text is also saved when the app is paused. Rotation still restores a direct chat's box from the saved-instance bundle, and a team chat's box now comes back from the stored draft after the activity is recreated.
 - **Edit & resend:** the text being edited is never stored as the conversation's unsent draft. Starting an edit saves the unsent text typed before it; cancelling the edit, or sending it, brings that earlier text back instead of clearing the box.
