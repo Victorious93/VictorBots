@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Quoted-secret redaction in the app — 2026-12-12
+
+Change on top of `main` b07ea82: `Redact.java` removes quoted and JSON-style values; 13 new checks in `RedactTest`.
+
+* Ran: `bash scripts/test-jvm.sh` (all 50 suites, rc 0); `RedactTest` 47 checks, 0 failed. The new checks were also run against the old `Redact.java` to confirm they fail there.
+* Not run: no local Android compile, no emulator or device. The patterns were exercised only on the JDK regex engine, not Android's ICU one.
+
 ## MediaReviewRequest test (tests only, no source change) — 2026-12-11
 
 Change on top of `main` b46e31e: new `tests/jvm/MediaReviewRequestTest.java`. Before this, `MediaReviewRequest` was covered only by one happy-path sequence in `CommsGateTest`.

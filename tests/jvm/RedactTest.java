@@ -31,6 +31,21 @@ public final class RedactTest {
     T.check("value stops at a quote", Redact.text("\"token=abcd9999\" and more").contains("and more"));
     T.check("value under 4 chars is left", Redact.text("token=ab").contains("ab"));
 
+    T.eq("single-quoted value removed", "password = '[redacted]'", Redact.text("password = 'p4ssw0rd'"));
+    T.eq("double-quoted value with spaces removed", "password=\"[redacted]\" ok", Redact.text("password=\"two words here\" ok"));
+    T.eq("JSON pair keeps its shape", "{\"token\": \"[redacted]\",\"n\":1}", Redact.text("{\"token\": \"abcd1234\",\"n\":1}"));
+    T.eq("prefixed JSON key is covered", "{\"client_secret\":\"[redacted]\"}", Redact.text("{\"client_secret\":\"a b c d\"}"));
+    T.eq("JSON key-like value stays valid JSON", "{\"api_key\":\"[redacted]\"}", Redact.text("{\"api_key\":\"sk-abcdefghijk\"}"));
+    T.eq("short quoted value removed", "token: '[redacted]'", Redact.text("token: 'ab'"));
+    T.eq("escaped quote does not end the value", "secret=\"[redacted]\" tail", Redact.text("secret=\"ab\\\"cd ef\" tail"));
+    T.eq("unterminated quote is redacted to end of line", "password=\"[redacted]\"\nnext", Redact.text("password=\"leaky words\nnext"));
+    T.eq("trailing backslash at a cut is consumed", "password=\"[redacted]\"", Redact.text("password=\"abc\\"));
+    T.eq("empty quoted value is left", "{\"token\":\"\"}", Redact.text("{\"token\":\"\"}"));
+    T.eq("a longer key name is not a secret", "{\"tokens\":\"5000\"}", Redact.text("{\"tokens\":\"5000\"}"));
+    T.eq("quoted redaction is idempotent", "password='[redacted]'", Redact.text(Redact.text("password='p4ss word'")));
+    String longValue = new String(new char[100000]).replace("\0", "a\\\"");
+    T.eq("very long escaped value does not overflow", "token=\"[redacted]\"", Redact.text("token=\"" + longValue + "\""));
+
     T.check("sk- key removed", !Redact.text("used sk-abcdefghijklmnop here").contains("abcdefghijkl"));
     T.check("ghp_ key removed", !Redact.text("ghp_abcdefghijklmnop1234").contains("abcdefghijkl"));
     T.check("xoxb- key removed", !Redact.text("xoxb-abcdefghijkl").contains("abcdefghijkl"));
