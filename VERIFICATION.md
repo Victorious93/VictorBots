@@ -7,6 +7,11 @@ Change on top of `main` b46e31e: new `tests/jvm/MediaReviewRequestTest.java`. Be
 * Ran: `bash scripts/test-jvm.sh` (all 49 suites, 0 FAIL lines); `MediaReviewRequestTest` 50 checks, 0 failed. Pure Java with a scripted `CommsClient.Transport`.
 * Not run: no emulator or device, no real droidcommand-AI. No mutation check was done.
 
+## Bot editor keeps unsaved edits across "Load models from DroidCommand" — 2026-12-11
+
+- **Not run:** emulator, device, TalkBack. The reopened editor was never seen on a screen.
+- JVM (2026-12-11, replayed onto `main` b46e31e): `bash scripts/test-jvm.sh` ran all 49 suites with no FAIL lines; `EditorDraftTest` 59 checks, 0 failed. `scripts/build-sdk.sh` (Android SDK 35, JDK 17) compiled the app and produced the debug APK.
+
 ## UsageStats test (tests only, no source change) — 2026-12-11
 
 Change on top of `main` fefdc8e: new `tests/jvm/UsageStatsTest.java`. Before this, only `UsageStats.costLabel` was checked (in `DiagnosticsTest`); `recent`, `Row.line` and `totals` had no direct checks.
