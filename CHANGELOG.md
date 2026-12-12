@@ -2,6 +2,12 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (app log redaction missed escaped JSON secrets and numeric secrets; no schema change)
+- The app's `Redact.text` left two gaps listed after the quoted-secret fix: JSON nested inside another JSON string (`{\\"token\\": \\"abcd1234\\"}`, or `{"note": "{\\"token\\": \\"abcd1234\\"}"}`) and a bare number after a quoted key (`{"password": 12345678}`). Both are now removed in anything that relies on `Redact.text`/`Redact.snippet` (job errors and stored results, routine errors, the audit log, notices). The escaped quotes stay, and for a number only the number is replaced (`{"password": [redacted]}`), so the surrounding punctuation is kept.
+- Escaped JSON is handled one escaping level deep, by a plain scan rather than a new regex. Escaped quotes inside the value, unterminated values (redacted to the end of the line) and empty values (left alone) follow the existing quoted-value behaviour. Numbers keep the existing 4-character floor, and the key must be quoted, so `{"token": 999}`, `token: 123`, `{"tokens": 5000}` and ordinary numbers under other keys are unchanged.
+- The app now also replaces whole private-key blocks (`-----BEGIN ... PRIVATE KEY-----` through `-----END ... PRIVATE KEY-----`) with `[redacted private key]`, as the PC runner already did. A BEGIN marker without an END marker is left alone, and the text after it is still redacted normally. The scan is linear, so many BEGIN markers without an END do not slow it down.
+- `RedactTest` gains 33 checks (47 to 80). `pc-runner/victorbots_runner.py` now redacts the same one-level nested escaped JSON form, keeping the escaped quotes; its other redaction output is unchanged, including its rewriting of `"key": "value"` to `key=[redacted]`. One new guard test. Never run on a device; Android's regex engine (ICU) was not exercised.
+
 ### Fixed (PC runner job queue; no protocol change)
 - A queued job whose workspace or command had been removed from the config made the scheduler raise on every tick, so no later job or routine ran. The job now fails with a reason and the queue carries on. A queued write job is also refused if its workspace has since become read-only.
 - A job cancelled just as the scheduler picked it up, or before its process had started, could still run. It no longer does.

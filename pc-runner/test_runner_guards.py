@@ -118,6 +118,20 @@ class Redact(unittest.TestCase):
         pem = "x\n-----BEGIN RSA PRIVATE KEY-----\nMIIabc\ndef==\n-----END RSA PRIVATE KEY-----\ny"
         self.assertEqual(vr.redact(pem), "x\n[redacted private key]\ny")
 
+    def test_json_nested_in_a_json_string_is_redacted(self):
+        cases = {
+            r'{\"token\": \"abcd1234\"}': r'{\"token\": \"[redacted]\"}',
+            r'{"note": "{\"token\": \"abcd1234\"}"}': r'{"note": "{\"token\": \"[redacted]\"}"}',
+            r'{\"token\": \"ab\\\"cd ef\"} tail': r'{\"token\": \"[redacted]\"} tail',
+            r'{\"tokens\": \"5000\"}': r'{\"tokens\": \"5000\"}',
+            r'{\"token\": \"\"}': r'{\"token\": \"\"}',
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertEqual(out, want)
+                self.assertEqual(vr.redact(out), out)
+
     def test_plain_text_is_unchanged_and_redaction_is_idempotent(self):
         plain = "built 3 files in 2s; tokens used: many"
         self.assertEqual(vr.redact(plain), plain)
