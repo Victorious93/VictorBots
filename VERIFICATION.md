@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## MediaReviewRequest test (tests only, no source change) — 2026-12-11
+
+Change on top of `main` b46e31e: new `tests/jvm/MediaReviewRequestTest.java`. Before this, `MediaReviewRequest` was covered only by one happy-path sequence in `CommsGateTest`.
+
+* Ran: `bash scripts/test-jvm.sh` (all 49 suites, 0 FAIL lines); `MediaReviewRequestTest` 50 checks, 0 failed. Pure Java with a scripted `CommsClient.Transport`.
+* Not run: no emulator or device, no real droidcommand-AI. No mutation check was done.
+
 ## Bot editor keeps unsaved edits across "Load models from DroidCommand" — 2026-12-11
 
 - **Not run:** emulator, device, TalkBack. The reopened editor was never seen on a screen.
