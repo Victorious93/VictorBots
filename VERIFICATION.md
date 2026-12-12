@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## PC runner job queue — 2026-12-12
+
+Change in `pc-runner/victorbots_runner.py`; four new tests in `test_runner_guards.py`.
+
+* Ran: `python3 -I test_runner_guards.py` (21 OK), `python3 -I test_runner.py` (15, 1 skipped), `test_comfyui_preset` (4 OK), `bash scripts/test-jvm.sh` (rc 0). The four new tests fail against the previous runner and pass with the fix.
+* Not run: no runner installed as a service on a real PC, no phone.
+
 ## Unsent composer text kept per conversation — 2026-12-12
 
 Change on top of `main` b07ea82: new `ChatDrafts` (pure Java), wiring in `MainActivity` and `TeamScreen`, new `tests/jvm/ChatDraftsTest.java`.
