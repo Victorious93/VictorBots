@@ -7,6 +7,15 @@ Change on top of `main` b07ea82: new `ChatDrafts` (pure Java), wiring in `MainAc
 * Ran: `JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/test-jvm.sh`: all 51 suites, no FAIL lines; `ChatDraftsTest` 108 checks, 0 failed. `ANDROID_HOME=/workspace/android-sdk JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/build-sdk.sh` compiled the app and produced the signed debug APK (exit 0).
 * **Not run:** no device, emulator or TalkBack; no paired DroidCommand reply. Keeping, restoring, rotation and Edit & resend behaviour of the message box were checked by source scans and code reading only, not by using the app.
 
+* After merging `main` `ed0f516` (#71, quoted-secret redaction) into this branch, the only conflicts were in `CHANGELOG.md` and `VERIFICATION.md`; both entries were kept. The same JVM suite and SDK build were rerun on that merge: 51 suites, 3931 passed, 0 failed; `ChatDraftsTest` 108/108; `RedactTest` 47/47; SDK build exit 0. Still not run on a device or emulator.
+
+## Quoted-secret redaction in the app — 2026-12-12
+
+Change on top of `main` b07ea82: `Redact.java` removes quoted and JSON-style values; 13 new checks in `RedactTest`.
+
+* Ran: `bash scripts/test-jvm.sh` (all 50 suites, rc 0); `RedactTest` 47 checks, 0 failed. The new checks were also run against the old `Redact.java` to confirm they fail there.
+* Not run: no local Android compile, no emulator or device. The patterns were exercised only on the JDK regex engine, not Android's ICU one.
+
 ## MediaReviewRequest test (tests only, no source change) — 2026-12-11
 
 Change on top of `main` b46e31e: new `tests/jvm/MediaReviewRequestTest.java`. Before this, `MediaReviewRequest` was covered only by one happy-path sequence in `CommsGateTest`.
