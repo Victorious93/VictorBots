@@ -48,6 +48,10 @@ public final class MainActivity extends Activity implements Host {
   private JobsScreen jobsScreen;
   private MoreScreens more;
   private byte[] artifactToSave;
+  /** The open bot editor (if any) and a snapshot of its unsaved fields; null when no editor is showing. */
+  private AlertDialog editorDialog;
+  private java.util.function.Supplier<EditorDraft> editorSource;
+  private EditorDraft restoreEditor;
 
   @Override
   public void onCreate(Bundle state) {
@@ -69,10 +73,16 @@ public final class MainActivity extends Activity implements Host {
       subId = state.getLong("subId");
       draft = state.getString("draft", "");
       imageBot = state.getLong("imageBot");
+      restoreEditor = EditorDraft.fromJson(state.getString("editorDraft"));
     } else {
       handleIncoming(getIntent());
     }
     render();
+    if (restoreEditor != null) {
+      EditorDraft d = restoreEditor;
+      restoreEditor = null;
+      reopenEditor(d.bot, d);
+    }
   }
 
   @Override
@@ -194,6 +204,8 @@ public final class MainActivity extends Activity implements Host {
     b.putString("draft", draft);
     b.putLong("imageBot", imageBot);
     b.putLong("editUser", editUserId);
+    EditorDraft open = editorSource == null ? null : editorSource.get();
+    if (open != null) b.putString("editorDraft", open.toJson());
     super.onSaveInstanceState(b);
   }
 
@@ -381,49 +393,89 @@ public final class MainActivity extends Activity implements Host {
 
   /** Bot editor: identity plus per-bot provider, model, policy, reasoning and project. */
   private void editBot(long id) {
+    editBot(id, null);
+  }
+
+  /** Reopens the editor with an unsaved draft; if the bot is gone or the screen fails, says so and keeps nothing stale. */
+  private void reopenEditor(long id, EditorDraft d) {
+    try {
+      editBot(id, d);
+    } catch (Exception e) {
+      error(e);
+    }
+  }
+
+  /** {@code draft} (null = none) wins over the saved row for every field, so edits survive a trip to DroidCommand. */
+  private void editBot(long id, EditorDraft draft) {
     JSONObject b = id == 0 ? new JSONObject() : app.store.bot(id);
+    if (draft != null && !draft.isFor(id)) draft = null;
+    if (editorDialog != null) { // never stack a second editor over a stale one
+      AlertDialog old = editorDialog;
+      editorDialog = null;
+      editorSource = null;
+      old.dismiss();
+    }
     LinearLayout form = ui.column();
     form.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
-    EditText name = ui.field(form, "Name", b.optString("name"), false), description = ui.field(form, "Description", b.optString("description"), false),
-        icon = ui.field(form, "Avatar symbol", b.optString("avatar", "✦"), false), instructions = ui.field(form, "Instructions", b.optString("instructions"), true);
+    EditText name = ui.field(form, "Name", draft != null ? draft.name : b.optString("name"), false), description = ui.field(form, "Description", draft != null ? draft.description : b.optString("description"), false),
+        icon = ui.field(form, "Avatar symbol", draft != null ? draft.avatar : b.optString("avatar", "✦"), false), instructions = ui.field(form, "Instructions", draft != null ? draft.instructions : b.optString("instructions"), true);
     instructions.setMinLines(5);
-    EditText project = ui.field(form, "Project (bots with the same project can share project memory when you allow it)", b.optString("project"), false);
+    EditText project = ui.field(form, "Project (bots with the same project can share project memory when you allow it)", draft != null ? draft.project : b.optString("project"), false);
     List<Profile> all = app.profiles.all();
     String[] pn = new String[all.size() + 1];
     pn[0] = "Inherit default (" + (app.profiles.defaultProfile() == null ? "none" : app.profiles.defaultProfile().name) + ")";
     int sel = 0;
+    long[] profileIds = new long[all.size()];
     for (int i = 0; i < all.size(); i++) {
       pn[i + 1] = all.get(i).describe();
+      profileIds[i] = all.get(i).id;
       if (all.get(i).id == b.optLong("profile")) sel = i + 1;
     }
+    if (draft != null) sel = draft.providerRow(profileIds);
     form.addView(ui.text("Provider", 12, Ui.ACCENT));
     Spinner provider = new Spinner(this);
     provider.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, pn));
     provider.setSelection(sel);
     form.addView(provider);
-    EditText model = ui.field(form, "Model override (blank = the profile's model)", b.optString("model"), false);
-    final String[] dcaPick = {b.optString("dca_model")};
+    EditText model = ui.field(form, "Model override (blank = the profile's model)", draft != null ? draft.model : b.optString("model"), false);
+    final String[] dcaPick = {draft != null ? draft.safeDcaModel() : b.optString("dca_model")};
     addDcaModelPicker(form, id, dcaPick);
-    String[] pol = {"", "pc_only", "pc_preferred"};
+    String[] pol = EditorDraft.POLICIES;
     String[] poln = {"Inherit the owner's policy", "Stricter: PC only for this bot", "Stricter: PC first, cloud only if I confirm"};
     form.addView(ui.text("Policy for this bot (can only be stricter than your global policy)", 12, Ui.ACCENT));
     Spinner policy = new Spinner(this);
     policy.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, poln));
     int ps = 0;
     for (int i = 0; i < pol.length; i++) if (pol[i].equals(b.optString("policy"))) ps = i;
+    if (draft != null) ps = draft.policyIndex();
     policy.setSelection(ps);
     form.addView(policy);
-    EditText reasoning = ui.field(form, "Reasoning effort to send (blank = not sent; only if your provider supports it)", b.optString("reasoning"), false);
-    ui.form(id == 0 ? "Create a specialist" : "Edit bot", form, "Save", () -> {
+    EditText reasoning = ui.field(form, "Reasoning effort to send (blank = not sent; only if your provider supports it)", draft != null ? draft.reasoning : b.optString("reasoning"), false);
+    final java.util.function.Supplier<EditorDraft> source = () -> {
+      int pi = provider.getSelectedItemPosition();
+      return new EditorDraft(id, name.getText().toString(), description.getText().toString(), icon.getText().toString(), instructions.getText().toString(),
+          project.getText().toString(), pi <= 0 || pi > profileIds.length ? 0 : profileIds[pi - 1], model.getText().toString(), dcaPick[0],
+          pol[Math.max(0, policy.getSelectedItemPosition())], reasoning.getText().toString());
+    };
+    AlertDialog shown = ui.form(id == 0 ? "Create a specialist" : "Edit bot", form, "Save", () -> {
       long saved = app.store.saveBot(id, name.getText().toString(), description.getText().toString(), instructions.getText().toString(), icon.getText().toString());
       int pi = provider.getSelectedItemPosition();
       String re = reasoning.getText().toString().trim();
       if (!re.matches("[a-z]{0,12}")) throw new IllegalArgumentException("Reasoning effort is a short lowercase word such as low, medium or high.");
       app.db.update("UPDATE bots SET profile=?,model=?,policy=?,project=?,reasoning=?,dca_model=? WHERE id=?", pi == 0 ? null : (Object) all.get(pi - 1).id, model.getText().toString().trim(), pol[policy.getSelectedItemPosition()], project.getText().toString().trim(), re, dcaPick[0], saved);
       PackInstall.markModified(app.db, saved);
+      prefs.edit().remove("dca_models_draft").apply();
       render();
       return true;
     }, null);
+    editorDialog = shown;
+    editorSource = source;
+    shown.setOnDismissListener(d -> {
+      if (editorDialog == shown) { // a replaced editor must not clear its successor
+        editorDialog = null;
+        editorSource = null;
+      }
+    });
   }
 
 
@@ -469,7 +521,7 @@ public final class MainActivity extends Activity implements Host {
       return;
     }
     form.addView(ui.button("Load models from DroidCommand", () -> loadDcaModels(botIdForEdit), false));
-    form.addView(ui.text("Loading opens DroidCommand and asks you to Allow. Nothing from any chat is sent. Unsaved edits in this form are not kept.", 11, Ui.MUTED));
+    form.addView(ui.text("Loading opens DroidCommand and asks you to Allow. Nothing from any chat is sent. Your edits in this form are kept and come back when you return.", 11, Ui.MUTED));
   }
 
   /** Owner-initiated. One DroidCommand request at a time. */
@@ -478,11 +530,15 @@ public final class MainActivity extends Activity implements Host {
       if (dcaBusy()) throw new IllegalStateException("A DroidCommand request is already pending. Finish it first.");
       DcaBridge.verify(this, prefs.getString("pin", DcaBridge.DEBUG_PIN));
       Intent request = DcaBridge.modelsRequest();
-      prefs.edit().putLong("dca_models_pending", System.currentTimeMillis()).putLong("dca_models_bot", editBotId).commit();
+      EditorDraft open = editorSource == null ? null : editorSource.get();
+      SharedPreferences.Editor pe = prefs.edit().putLong("dca_models_pending", System.currentTimeMillis()).putLong("dca_models_bot", editBotId);
+      if (open != null && open.isFor(editBotId)) pe.putString("dca_models_draft", open.toJson());
+      else pe.remove("dca_models_draft");
+      pe.commit(); // synchronous: the draft must be on disk before this app can be stopped
       try {
         startActivityForResult(request, DCA_MODELS);
       } catch (Exception e) {
-        prefs.edit().remove("dca_models_pending").remove("dca_models_bot").apply();
+        prefs.edit().remove("dca_models_pending").remove("dca_models_bot").remove("dca_models_draft").apply();
         throw new IllegalStateException("DroidCommand companion interface could not be opened. Install a compatible build.");
       }
     } catch (Exception e) {
@@ -492,7 +548,12 @@ public final class MainActivity extends Activity implements Host {
 
   private void onDcaModels(int result, Intent data) {
     long editBot = prefs.getLong("dca_models_bot", 0);
-    prefs.edit().remove("dca_models_pending").remove("dca_models_bot").apply();
+    EditorDraft keep = EditorDraft.forBot(prefs.getString("dca_models_draft", ""), editBot);
+    if (editorDialog != null && editorSource != null) { // the editor is still on screen: its current fields beat the stored copy
+      EditorDraft live = editorSource.get();
+      if (live != null && live.isFor(editBot)) keep = live;
+    }
+    prefs.edit().remove("dca_models_pending").remove("dca_models_bot").remove("dca_models_draft").apply();
     DcaModels.Listing l;
     if (result == RESULT_OK) {
       try {
@@ -500,6 +561,7 @@ public final class MainActivity extends Activity implements Host {
         l = DcaBridge.modelsResult(data);
       } catch (Exception e) {
         error(e);
+        if (editBot != 0) reopenEditor(editBot, keep);
         return;
       }
     } else {
@@ -512,9 +574,7 @@ public final class MainActivity extends Activity implements Host {
     } else if (result == RESULT_OK) {
       ui.info("No model list", l.note);
     }
-    if (editBot != 0) {
-      try { editBot(editBot); } catch (Exception e) { error(e); }
-    }
+    if (editBot != 0) reopenEditor(editBot, keep);
   }
 
   /** After unknown_model or a policy refusal: say so plainly and offer reload or clear. Never retries. */
