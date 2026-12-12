@@ -212,5 +212,35 @@ class SchedulerQueue(unittest.TestCase):
         self.assertFalse(os.path.exists(self.marker))
 
 
+class LeftoverProcesses(unittest.TestCase):
+    """A command can exit while something it started in the background still holds its output open."""
+
+    def run_argv(self, argv, timeout_s=60):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        r = vr.Runner(vr.Config({"token_sha256": "0" * 64, "state_dir": os.path.join(tmp.name, "state"),
+                                 "workspaces": {"w": {"path": tmp.name, "mode": "rw"}},
+                                 "commands": {"c": {"argv": argv, "timeout_s": timeout_s, "requires_approval": False}}}))
+        self.addCleanup(r.store.db.close)
+        jid = r.submit({"request_id": "request-leftover", "workspace": "w", "tool": "cmd.c"})["id"]
+        started = time.time()
+        r.start_runnable()
+        while jid in r.running and time.time() - started < 20:
+            time.sleep(0.1)
+        return r, jid, time.time() - started
+
+    def test_job_finishes_when_a_background_child_keeps_the_output_open(self):
+        r, jid, took = self.run_argv(["sh", "-c", "sleep 40 & echo started"])
+        self.assertEqual(r.job_view(jid)["state"], "completed")
+        self.assertLess(took, 20)
+        self.assertEqual(r.running, {})
+
+    def test_time_limit_applies_to_a_child_that_ignores_the_first_signal(self):
+        r, jid, took = self.run_argv(["sh", "-c", "(trap '' TERM; sleep 40) & sleep 40"], timeout_s=1)
+        self.assertEqual(r.job_view(jid)["state"], "failed")
+        self.assertIn("time limit", r.job_view(jid)["error"])
+        self.assertLess(took, 20)
+
+
 if __name__ == "__main__":
     unittest.main()

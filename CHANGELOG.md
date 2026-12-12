@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (PC command that left a background process stayed "running"; no protocol change)
+- If a runner command exited but something it had started in the background still held its output, the job stayed "running" for ever, kept its place in the queue and workspace lock, and neither the time limit nor Cancel ended it. Five seconds after the command exits, the runner now stops those processes. A background process that redirects its own output is not affected; one that moves to a new process group or session and keeps the output open is still not handled.
+
 ### Fixed (PC job whose reply could not be saved; no schema change)
 - If the runner had received a job but saving its reply on the phone failed, the job went back to draft, as though nothing had been sent, and could be cancelled on the phone while it ran on the PC. It now shows "Outcome unknown" and is followed up by request id, without resending.
 
