@@ -2,7 +2,7 @@
 
 **Everything below is PLANNED. None of it is built**, except where a section says "Already in the app" and cites the file. This document is a proposal for Don to accept, change or reject; it is not a promise and not a release schedule.
 
-Basis: `main` at `0aa52ba` (VictorBots 0.2.0 debug build, neon theme, VictorLinux preset, README screenshots), plus a read-only look at Victorious93/droidcommand-AI `main`, Victorious93/File-Manager and Victorious93/ShizukuV on 2026-11-17. Nothing here was run on a device.
+Basis: `main` at `0aa52ba` (VictorBots 0.2.0 debug build, neon theme, VictorLinux preset, README screenshots), plus a read-only look at Victorious93/droidcommand-AI `main`, Victorious93/VictorFiles and Victorious93/ShizukuV on 2026-11-17. Nothing here was run on a device.
 
 Labels used for every claim:
 
@@ -186,7 +186,7 @@ Each is a *text-only* helper. None claims it can act on a device or a PC. None t
 
 **Already in the app [Certain]:** attachments come from `ACTION_OPEN_DOCUMENT` with size and type limits; saving an artifact uses `ACTION_CREATE_DOCUMENT`; backups export through the document picker. There is no folder tree access and no per-bot folder today.
 
-**Verified about VictorFiles (Victorious93/File-Manager, application id `ai.victorious.filemanager`):**
+**Verified about VictorFiles (Victorious93/VictorFiles, application id `ai.victorious.filemanager`):**
 
 * **[Certain]** It is a standalone file manager; its README describes browsing, archives, editors, and root/Shizuku tools.
 * **[Certain]** Its manifest exports an `ACTION_SEND`/`SEND_MULTIPLE` (`*/*`) receiver and `VIEW` filters for some media types, and a `FileProvider`.
