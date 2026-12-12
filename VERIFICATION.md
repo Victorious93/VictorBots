@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Unsent composer text kept per conversation — 2026-12-12
+
+Change on top of `main` b07ea82: new `ChatDrafts` (pure Java), wiring in `MainActivity` and `TeamScreen`, new `tests/jvm/ChatDraftsTest.java`.
+
+* Ran: `JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/test-jvm.sh`: all 51 suites, exit 0, no FAIL lines; `ChatDraftsTest` 180 checks, 0 failed. `ANDROID_HOME=/workspace/android-sdk JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/build-sdk.sh` compiled the app and produced the signed debug APK (exit 0).
+* **Not run:** no device, emulator or TalkBack; no paired DroidCommand reply. Keeping, restoring, rotation and Edit & resend behaviour of the message box were checked by source scans and code reading only, not by using the app.
+
 ## MediaReviewRequest test (tests only, no source change) — 2026-12-11
 
 Change on top of `main` b46e31e: new `tests/jvm/MediaReviewRequestTest.java`. Before this, `MediaReviewRequest` was covered only by one happy-path sequence in `CommsGateTest`.

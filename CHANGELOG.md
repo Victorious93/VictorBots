@@ -2,6 +2,14 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (unsent composer text kept per conversation; no schema change)
+- **Never run on a device or emulator; compiled locally with `scripts/build-sdk.sh`.** Unsent text in a direct chat or team chat message box is now kept for that conversation. Leaving a conversation (back button, back arrow, opening another bot, a new conversation, choosing another conversation, quick-ask switching chats, opening a team, or navigating elsewhere) saves the text in the private settings file (`chat_drafts`) and clears the in-memory box, so one conversation's text no longer disappears and one team's text no longer shows up in another team. Opening the conversation again brings its text back if the box is empty. The text is also saved when the app is paused. Rotation still restores a direct chat's box from the saved-instance bundle, and a team chat's box now comes back from the stored draft after the activity is recreated.
+- **Edit & resend:** the text being edited is never stored as the conversation's unsent draft. Starting an edit saves the unsent text typed before it; cancelling the edit, or sending it, brings that earlier text back instead of clearing the box.
+- Deliberate text placed by navigation ("Discuss with another bot" puts a review prompt in the new conversation) is kept and saved as that new conversation's draft, not replaced by a stored draft.
+- After a message is actually sent, that conversation's stored draft is removed. Deleting a conversation, a bot (all its conversations) or a team chat drops the stored drafts of the deleted conversations.
+- New `ChatDrafts` (pure Java): a bounded JSON map of conversation id to text. Each draft is cut at 20,000 characters without splitting a surrogate pair; at most 50 conversations are kept (least recently saved dropped first); malformed, wrong-version or oversized stored JSON is ignored. No schema change, no new permission, no new component; not included in workspace export.
+- `ChatDraftsTest` covers round trips, per-conversation isolation, bounds, bad stored JSON, removal, and source-scans the wiring.
+
 ### Tests (media review request state machine; no source change)
 
 - `MediaReviewRequestTest` (50 checks) pins `MediaReviewRequest`: constructor limits (conversation id format, folder/unsupported type/empty/over-128 KiB files, caption 0 to 1600 characters), the exact arguments and approval-mode actor sent, a `not_sent` leaving the same id retryable as a call, a lost reply or unreadable receipt becoming receipt-only (never a second call), and a finished request never being sent again.

@@ -149,6 +149,7 @@ public final class MainActivity extends Activity implements Host {
       render();
       return;
     }
+    leaveConversation();
     List<JSONObject> chats = app.db.rows("SELECT id FROM chats WHERE bot=? AND kind='dm' ORDER BY id DESC LIMIT 1", id);
     long latest = chats.isEmpty() ? 0 : chats.get(0).optLong("id");
     JSONObject n = latest == 0 ? null : app.db.one("SELECT COUNT(*) AS n FROM messages WHERE chat=?", latest);
@@ -159,6 +160,7 @@ public final class MainActivity extends Activity implements Host {
     subId = 0;
     editUserId = 0;
     draft = "";
+    restoreDirectDraft();
     pending.clear();
     pendingMeta.clear();
     render();
@@ -181,6 +183,7 @@ public final class MainActivity extends Activity implements Host {
   @Override
   protected void onPause() {
     captureDraft();
+    saveOpenDraft(); // leaving the app keeps unsent composer text for this conversation
     voice.stop();
     foreground = false;
     app.changed = null;
@@ -212,6 +215,7 @@ public final class MainActivity extends Activity implements Host {
   @Override
   public void onBackPressed() {
     if (botId != 0 || chatId != 0) {
+      leaveConversation();
       botId = chatId = 0;
       editUserId = 0;
       draft = "";
@@ -240,6 +244,7 @@ public final class MainActivity extends Activity implements Host {
 
   @Override
   public void go(String t, String s, long id) {
+    leaveConversation();
     tab = t;
     sub = s;
     subId = id;
@@ -252,13 +257,73 @@ public final class MainActivity extends Activity implements Host {
     teamScreen.captureDraft();
   }
 
+  // ---- Unsent composer text kept per conversation (ChatDrafts, private settings file) ----
+  String storedDraft(long chat) {
+    return chat == 0 ? "" : ChatDrafts.get(prefs.getString(ChatDrafts.PREF, ""), chat);
+  }
+
+  void storeDraft(long chat, String text) {
+    if (chat == 0) return;
+    prefs.edit().putString(ChatDrafts.PREF, ChatDrafts.put(prefs.getString(ChatDrafts.PREF, ""), chat, text)).commit();
+  }
+
+  void dropStoredDrafts(List<Long> chats) {
+    if (chats == null || chats.isEmpty()) return;
+    prefs.edit().putString(ChatDrafts.PREF, ChatDrafts.removeAll(prefs.getString(ChatDrafts.PREF, ""), chats)).commit();
+  }
+
+  /**
+   * Call before leaving the open direct or team conversation. Captures the composer and stores its text for that
+   * conversation, unless the composer holds an in-progress edit (the text from before the edit was stored when the
+   * edit started). Then clears the in-memory drafts so they cannot appear in another conversation.
+   */
+  void leaveConversation() {
+    captureDraft();
+    if (botId != 0 && chatId != 0) {
+      if (editUserId == 0) storeDraft(chatId, draft);
+      draft = "";
+      editUserId = 0;
+    } else if (chatId != 0) {
+      teamScreen.leave(chatId, this);
+    }
+  }
+
+  /** On pause: keeps the open conversation's unsent text without leaving it. An in-progress edit is not stored. */
+  private void saveOpenDraft() {
+    if (botId != 0 && chatId != 0) {
+      if (editUserId == 0) storeDraft(chatId, draft);
+    } else if (chatId != 0) {
+      teamScreen.saveIfNotEditing(chatId, this);
+    }
+  }
+
+  /** When a direct conversation is opened with an empty composer, brings back its stored unsent text. */
+  private void restoreDirectDraft() {
+    if (draft.isEmpty() && editUserId == 0) draft = storedDraft(chatId);
+  }
+
+  /**
+   * After a direct message was actually recorded as sent: a normal send forgets the stored draft; a sent edit brings
+   * back the unsent text that was typed before the edit. A retry/regenerate leaves both alone.
+   */
+  private String afterSend(boolean replacement, boolean wasEdit) {
+    if (!replacement) {
+      storeDraft(chatId, "");
+      return "";
+    }
+    return wasEdit ? storedDraft(chatId) : "";
+  }
+
   void openTeam(long id) {
+    leaveConversation();
     botId = 0;
     chatId = id;
+    teamScreen.enter(id);
     render();
   }
 
   void closeChats() {
+    leaveConversation();
     botId = chatId = 0;
     tab = "Teams";
     render();
@@ -382,10 +447,13 @@ public final class MainActivity extends Activity implements Host {
   }
 
   private void openBot(long id) {
+    leaveConversation();
     botId = id;
     List<JSONObject> chats = app.db.rows("SELECT id FROM chats WHERE bot=? AND kind='dm' ORDER BY id DESC LIMIT 1", id);
     chatId = chats.isEmpty() ? app.store.newChat(id) : chats.get(0).optLong("id");
     draft = "";
+    editUserId = 0;
+    restoreDirectDraft();
     pending.clear();
     pendingMeta.clear();
     render();
@@ -612,7 +680,7 @@ public final class MainActivity extends Activity implements Host {
     Gateway.Plan plan = app.gateway.plan(botId, ChatProvider.route(app.db, chatId, botId), Policy.Purpose.CHAT, false, "");
     ChatProvider.Effective eff = ChatProvider.effective(app.db, app.profiles, chatId, botId);
     LinearLayout head = ui.row();
-    head.addView(ui.iconButton("‹", "Back to bots", () -> { botId = chatId = 0; editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); }), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
+    head.addView(ui.iconButton("‹", "Back to bots", () -> { leaveConversation(); botId = chatId = 0; editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); }), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
     LinearLayout title = ui.column();
     title.setPadding(ui.dp(12), 0, ui.dp(8), 0);
     title.addView(ui.heading(bot.optString("name"), 18));
@@ -662,7 +730,7 @@ public final class MainActivity extends Activity implements Host {
     }
     if (editUserId != 0) {
       page.addView(ui.text("Editing your last message. Sending replaces it and the reply after it. The old version is kept hidden on this phone, not sent anywhere.", 12, Ui.ACCENT));
-      page.addView(ui.chip("Cancel edit", "Cancel editing", () -> { editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); }));
+      page.addView(ui.chip("Cancel edit", "Cancel editing", () -> { editUserId = 0; draft = storedDraft(chatId); pending.clear(); pendingMeta.clear(); render(); }));
     }
     composer = new EditText(this);
     composer.setText(draft);
@@ -845,6 +913,9 @@ public final class MainActivity extends Activity implements Host {
   }
 
   private void startEdit(JSONObject userMsg) {
+    captureDraft();
+    // Keep the unsent text typed before the edit; the edit text itself is never stored as the draft.
+    if (editUserId == 0) storeDraft(chatId, draft);
     if (!loadStoredAttachments(userMsg.optLong("id"))) return;
     editUserId = userMsg.optLong("id");
     draft = userMsg.optString("body");
@@ -926,11 +997,11 @@ public final class MainActivity extends Activity implements Host {
   private void botMenu() {
     ui.choose("Bot & conversations", new String[] {"New conversation", "Conversation history", "Provider for this chat only", "Edit bot (provider, model, policy)", "Memory for this bot", "Suggest memories from this chat", "Summarise older turns", "Export this conversation to the bot folder", "Share this conversation…", "Change avatar image", "Delete this conversation", "Delete bot"}, which -> {
       switch (which) {
-        case 0: chatId = app.store.newChat(botId); editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); break;
+        case 0: leaveConversation(); chatId = app.store.newChat(botId); editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); break;
         case 1: chooseChat(); break;
         case 2: chatProviderMenu(); break;
         case 3: editBot(botId); break;
-        case 4: long b = botId; botId = chatId = 0; go("More", "memory", b); break;
+        case 4: long b = botId; leaveConversation(); botId = chatId = 0; go("More", "memory", b); break;
         case 5: suggestMemories(); break;
         case 6: summarise(); break;
         case 7: exportChat(); break;
@@ -986,20 +1057,35 @@ public final class MainActivity extends Activity implements Host {
     List<JSONObject> chats = app.db.rows("SELECT * FROM chats WHERE bot=? ORDER BY id DESC", botId);
     String[] labels = new String[chats.size()];
     for (int i = 0; i < labels.length; i++) labels[i] = chats.get(i).optString("title");
-    ui.choose("Conversations", labels, w -> { chatId = chats.get(w).optLong("id"); editUserId = 0; draft = ""; render(); });
+    ui.choose("Conversations", labels, w -> {
+      long next = chats.get(w).optLong("id");
+      if (next != chatId) {
+        leaveConversation();
+        chatId = next;
+        editUserId = 0;
+        draft = "";
+        restoreDirectDraft();
+      }
+      render();
+    });
   }
 
   private void confirmDelete(boolean whole) {
     ui.confirm(whole ? "Delete this bot and its chats?" : "Delete this conversation?", "This permanently deletes the selected local data" + (whole ? ", including this bot's memory" : "") + ".", "Delete", () -> {
+      List<Long> gone = new ArrayList<>();
       if (whole) {
+        for (JSONObject c : app.db.rows("SELECT id FROM chats WHERE bot=?", botId)) gone.add(c.optLong("id"));
         String image = app.store.bot(botId).optString("image");
         app.db.update("DELETE FROM bots WHERE id=?", botId);
         if (!image.isEmpty() && !image.contains("/")) new File(getFilesDir(), image).delete();
         botId = chatId = 0;
       } else {
+        gone.add(chatId);
         app.db.update("DELETE FROM chats WHERE id=?", chatId);
         chatId = app.store.newChat(botId);
       }
+      dropStoredDrafts(gone);
+      editUserId = 0;
       draft = "";
       render();
     });
@@ -1027,9 +1113,13 @@ public final class MainActivity extends Activity implements Host {
         String[] names = new String[bots.size()];
         for (int i = 0; i < names.length; i++) names[i] = bots.get(i).optString("name");
         ui.choose("Choose a specialist", names, n -> {
+          leaveConversation();
           botId = bots.get(n).optLong("id");
           chatId = app.store.newChat(botId);
+          editUserId = 0;
+          // Deliberate text: keep it, and remember it as this new conversation's unsent draft.
           draft = "Review this context and propose the next step:\n\n" + text;
+          storeDraft(chatId, draft);
           render();
         });
       }
@@ -1126,6 +1216,7 @@ public final class MainActivity extends Activity implements Host {
       Runnable go = () -> {
         try {
           if (app.db.count("SELECT COUNT(*) n FROM messages WHERE chat=? AND status='pending'", chatId) > 0) return;
+          boolean wasEdit = replace != null && editUserId != 0;
           if (replace != null) {
             ChatHistory.apply(app.db, chatId, replace);
             editUserId = 0;
@@ -1134,7 +1225,7 @@ public final class MainActivity extends Activity implements Host {
           for (int i = 0; i < pending.size(); i++) saveAttachment(userMsg, pendingMeta.get(i));
           app.db.update("UPDATE chats SET title=? WHERE id=? AND title='New conversation'", Ui.clip(input, 65), chatId);
           long reply = app.store.message(chatId, "system", "Waiting for " + plan.profile.name + "…", "pending");
-          draft = "";
+          draft = afterSend(replace != null, wasEdit);
           pending.clear();
           pendingMeta.clear();
           app.ask(reply, botId, built.plan.turns, Policy.Purpose.CHAT, confirmedCloud, profileOverride, plan.profile.streaming());
@@ -1181,6 +1272,7 @@ public final class MainActivity extends Activity implements Host {
     ui.confirm("Send to DroidCommand AI?", "This sends the bot instructions, approved memory and recent chat (character-budgeted, up to 60,000 characters; DroidCommand reports no token counts) to DroidCommand. DroidCommand then asks you to Allow. " + modelLine + " VictorBots cannot verify that destination.\n\nPolicy: " + plan.mode.label, "Send", () -> {
       try {
         if (app.store.pending(chatId)) return;
+        boolean wasEdit = replace != null && editUserId != 0;
         if (replace != null) {
           ChatHistory.apply(app.db, chatId, replace);
           editUserId = 0;
@@ -1188,7 +1280,7 @@ public final class MainActivity extends Activity implements Host {
         app.store.message(chatId, "user", input, "done");
         app.db.update("UPDATE chats SET title=? WHERE id=? AND title='New conversation'", Ui.clip(input, 65), chatId);
         long reply = app.store.message(chatId, "system", "Waiting for DroidCommand consent…", "pending");
-        draft = "";
+        draft = afterSend(replace != null, wasEdit);
         prefs.edit().putLong("dca_reply", reply).putLong("dca_chat", chatId).putString("dca_asked", asked).commit();
         try {
           startActivityForResult(request, DCA);
