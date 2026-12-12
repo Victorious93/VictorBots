@@ -17,6 +17,33 @@ final class TeamScreen {
   private String draft = "";
   /** Id of the owner message being edited in the open team chat (0 = none). Sending replaces that whole round. */
   private long editUserId = 0;
+  /** Team chat whose composer is (or was last) drawn; 0 = none. Used to restore a stored draft once per entry. */
+  private long shownChat = 0;
+  private MainActivity act() {
+    return (MainActivity) h.act();
+  }
+
+  /** Opening a team chat: show its own stored unsent text (the previous team's text was saved and cleared on leaving). */
+  void enter(long chatId) {
+    shownChat = chatId;
+    if (draft.isEmpty() && editUserId == 0) draft = act().storedDraft(chatId);
+  }
+
+  /** Leaving a team chat: store its unsent text unless an edit is in progress, then clear it from memory. */
+  void leave(long chatId, MainActivity a) {
+    captureDraft();
+    if (editUserId == 0) a.storeDraft(chatId, draft);
+    draft = "";
+    editUserId = 0;
+    composer = null;
+    shownChat = 0;
+  }
+
+  /** On pause: keep the open team chat's unsent text. An in-progress edit is not stored. */
+  void saveIfNotEditing(long chatId, MainActivity a) {
+    captureDraft();
+    if (editUserId == 0 && composer != null) a.storeDraft(chatId, draft);
+  }
 
   TeamScreen(Host h) {
     this.h = h;
@@ -100,6 +127,11 @@ final class TeamScreen {
     if (chat == null) {
       ((MainActivity) h.act()).closeChats();
       return;
+    }
+    if (shownChat != chatId) {
+      // Drawn again after the activity was recreated (rotation, process restart): the team draft is not in the
+      // saved-instance bundle, so bring back this team's stored unsent text.
+      enter(chatId);
     }
     Teams.Config cfg = Teams.Config.parse(chat.optString("config"));
     List<Mentions.Member> members = Teams.members(app.db, chatId);
@@ -187,7 +219,7 @@ final class TeamScreen {
     else if (round != null) page.addView(ui.text("Last round: " + round.optString("state") + (round.optString("reason").isEmpty() ? "" : " — " + round.optString("reason")) + " · " + round.optLong("turns") + " turns · " + round.optLong("tokens") + " tokens" + (round.optInt("tokens_estimated") == 1 ? " (partly estimated)" : " (reported)"), 11, Ui.MUTED));
     if (editUserId != 0) {
       page.addView(ui.text("Editing your last message. Sending replaces it and every reply after it in that round. The old version is kept hidden on this phone, not sent anywhere.", 12, Ui.ACCENT));
-      page.addView(ui.chip("Cancel edit", "Cancel editing", () -> { editUserId = 0; draft = ""; h.refresh(); }));
+      page.addView(ui.chip("Cancel edit", "Cancel editing", () -> { editUserId = 0; draft = act().storedDraft(chatId); h.refresh(); }));
     }
     composer = new EditText(h.act());
     composer.setText(draft);
@@ -210,12 +242,13 @@ final class TeamScreen {
           h.refresh();
           return;
         }
-        draft = "";
+        draft = act().storedDraft(chatId); // the edit was sent: bring back the unsent text from before the edit
         app.startRound(chatId, r.text, r);
         h.refresh();
         return;
       }
       draft = "";
+      act().storeDraft(chatId, ""); // sent: forget this team's stored draft
       app.startRound(chatId, text);
       h.refresh();
     }, true);
@@ -245,6 +278,9 @@ final class TeamScreen {
 
   private void startEdit(long chatId, JSONObject userMsg) {
     if (app.roundRunning(chatId)) return;
+    captureDraft();
+    // Keep the unsent text typed before the edit; the edit text itself is never stored as the draft.
+    if (editUserId == 0) act().storeDraft(chatId, draft);
     editUserId = userMsg.optLong("id");
     draft = userMsg.optString("body");
     h.refresh();
@@ -301,7 +337,8 @@ final class TeamScreen {
           ui.confirm("Delete this team chat?", "Messages in it are deleted. The bots, their own conversations and memory are not.", "Delete", () -> {
             app.stopRound(id);
             app.db.update("DELETE FROM chats WHERE id=?", id);
-            ((MainActivity) h.act()).closeChats();
+            ((MainActivity) h.act()).closeChats(); // leaving stores the composer text first...
+            act().dropStoredDrafts(java.util.Collections.singletonList(id)); // ...so the deleted chat's draft is dropped after
           });
       }
     });

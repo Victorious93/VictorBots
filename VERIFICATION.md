@@ -1,5 +1,14 @@
 # Victorious Framework — VictorBots verification
 
+## Unsent composer text kept per conversation — 2026-12-12
+
+Change on top of `main` b07ea82: new `ChatDrafts` (pure Java), wiring in `MainActivity` and `TeamScreen`, new `tests/jvm/ChatDraftsTest.java`.
+
+* Ran: `JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/test-jvm.sh`: all 51 suites, no FAIL lines; `ChatDraftsTest` 108 checks, 0 failed. `ANDROID_HOME=/workspace/android-sdk JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/build-sdk.sh` compiled the app and produced the signed debug APK (exit 0).
+* **Not run:** no device, emulator or TalkBack; no paired DroidCommand reply. Keeping, restoring, rotation and Edit & resend behaviour of the message box were checked by source scans and code reading only, not by using the app.
+
+* After merging `main` `ed0f516` (#71, quoted-secret redaction) into this branch, the only conflicts were in `CHANGELOG.md` and `VERIFICATION.md`; both entries were kept. The same JVM suite and SDK build were rerun on that merge: 51 suites, 3931 passed, 0 failed; `ChatDraftsTest` 108/108; `RedactTest` 47/47; SDK build exit 0. Still not run on a device or emulator.
+
 ## Quoted-secret redaction in the app — 2026-12-12
 
 Change on top of `main` b07ea82: `Redact.java` removes quoted and JSON-style values; 13 new checks in `RedactTest`.
