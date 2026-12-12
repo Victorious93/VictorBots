@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (PC job whose reply could not be saved; no schema change)
+- If the runner had received a job but saving its reply on the phone failed, the job went back to draft, as though nothing had been sent, and could be cancelled on the phone while it ran on the PC. It now shows "Outcome unknown" and is followed up by request id, without resending.
+
 ### Fixed (app log redaction missed escaped JSON secrets and numeric secrets; no schema change)
 - The app's `Redact.text` left two gaps listed after the quoted-secret fix: JSON nested inside another JSON string (`{\\"token\\": \\"abcd1234\\"}`, or `{"note": "{\\"token\\": \\"abcd1234\\"}"}`) and a bare number after a quoted key (`{"password": 12345678}`). Both are now removed in anything that relies on `Redact.text`/`Redact.snippet` (job errors and stored results, routine errors, the audit log, notices). The escaped quotes stay, and for a number only the number is replaced (`{"password": [redacted]}`), so the surrounding punctuation is kept.
 - Escaped JSON is handled one escaping level deep, by a plain scan rather than a new regex. Escaped quotes inside the value, unterminated values (redacted to the end of the line) and empty values (left alone) follow the existing quoted-value behaviour. Numbers keep the existing 4-character floor, and the key must be quoted, so `{"token": 999}`, `token: 123`, `{"tokens": 5000}` and ordinary numbers under other keys are unchanged.

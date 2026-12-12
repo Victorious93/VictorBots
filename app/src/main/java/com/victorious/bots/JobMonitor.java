@@ -71,7 +71,10 @@ public final class JobMonitor {
       if (!sent[0] && !e.mayHaveBeenProcessed) jobs.markNotSent(jobId, e.category.label + ": " + e.getMessage());
       else jobs.markUnknown(jobId, e.category.label + ": " + e.getMessage());
     } catch (Exception e) {
-      jobs.markNotSent(jobId, Redact.snippet(String.valueOf(e.getMessage()), 200));
+      // For example the runner answered but saving its reply failed: the job may be running there.
+      String why = Redact.snippet(String.valueOf(e.getMessage()), 200);
+      if (sent[0]) jobs.markUnknown(jobId, why);
+      else jobs.markNotSent(jobId, why);
     }
   }
 }

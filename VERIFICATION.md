@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## A job whose reply could not be saved stays "Outcome unknown" — 2026-12-12
+
+Change in `JobMonitor.submit`; four new checks in `RunnerTest`, which drives the real Python runner over TLS.
+
+* Ran: `bash scripts/test-jvm.sh` (rc 0). With the previous `JobMonitor`, three of the new checks fail: the job returns to draft and can be cancelled on the phone although the runner has it.
+* Simulated: the save failure is a test database that rejects one update, not a real full disk.
+* Not run: no Android compile, emulator or device.
+
 ## Escaped JSON and numeric secret redaction — 2026-12-12
 
 Change on top of `main` ce8c2e2, later rebased onto `main` d0d8b31 (#73, PC runner job queue); the only conflicts were in `CHANGELOG.md` and `VERIFICATION.md`, and both entries were kept: `Redact.java` redacts one-level escaped JSON secrets, numbers after quoted secret keys, and whole private-key blocks; `pc-runner/victorbots_runner.py` redacts one-level escaped JSON secrets; 33 new checks in `RedactTest`, one new test in `pc-runner/test_runner_guards.py`.
