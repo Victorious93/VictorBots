@@ -178,6 +178,9 @@ def now():
     return time.time()
 
 
+LEFTOVER_GRACE_S = 5  # how long output may stay open after a command has exited
+
+
 class Config:
     def __init__(self, d):
         self.raw = d
@@ -640,23 +643,37 @@ class Runner:
         total = 0
         timed_out = False
 
+        output_done = threading.Event()
+
         def watchdog():
             nonlocal timed_out
-            while p.poll() is None:
-                if now() > deadline:
-                    timed_out = True
-                    self.kill(h)
+            exited_at = None
+            while not output_done.wait(0.5):
+                if p.poll() is None:
+                    if not timed_out and now() > deadline:
+                        timed_out = True
+                        self.kill(h)
+                    continue
+                exited_at = exited_at or now()
+                if now() - exited_at >= LEFTOVER_GRACE_S:
+                    # The command ended but something it started still holds the output, which would keep
+                    # the job "running" for ever. start_new_session made p.pid the group id.
+                    self.event(jid, "stderr", "stopped processes the command left running")
+                    try: os.killpg(p.pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError): pass
                     return
-                time.sleep(0.5)
         threading.Thread(target=watchdog, daemon=True).start()
-        for line in p.stdout:
-            total += len(line)
-            if total > self.cfg.limits["max_output_bytes"]:
-                self.event(jid, "stderr", "output limit reached; the process was stopped")
-                self.kill(h)
-                break
-            self.event(jid, "stdout", line.rstrip("\n"))
-        p.wait()
+        try:
+            for line in p.stdout:
+                total += len(line)
+                if total > self.cfg.limits["max_output_bytes"]:
+                    self.event(jid, "stderr", "output limit reached; the process was stopped")
+                    self.kill(h)
+                    break
+                self.event(jid, "stdout", line.rstrip("\n"))
+            p.wait()
+        finally:
+            output_done.set()
         return -9999 if timed_out else p.returncode
 
     def collect_artifacts(self, jid, cid, workdir):
