@@ -26,7 +26,8 @@ VERSION = "0.1.0"
 PROTOCOL = 1
 SECRET_FILE_PATTERNS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa", "id_ed25519", "id_ecdsa", "*.kdbx", "credentials*", "secrets*", ".netrc", ".npmrc", ".pypirc", "local.properties"]
 # The longer "secret key" names come first: SECRET_KEY, SECRET_KEY_BASE, AWS_SECRET_ACCESS_KEY, secretAccessKey.
-_KEYS = r"(?:api[_-]?key|token|secret(?:[_-]?access)?[_-]?key(?:[_-]?base)?|secret|password|passwd)"
+# A version or number suffix is part of the name (TOKEN_SECRET_V2, password2); other suffixes are not.
+_KEYS = r"(?:(?:api[_-]?key|token|secret(?:[_-]?access)?[_-]?key(?:[_-]?base)?|secret|password|passwd)(?:[_-]?v?[0-9]{1,4})?)"
 _BEARER = re.compile(r"(?i)(authorization:?\s*(?:(?:bearer|basic)\s+)?|bearer\s+)[A-Za-z0-9._~+/=-]{6,}")
 # Quoted values: all of the value, including escaped quotes and spaces. The key, its quote, the
 # separator and the value's own quotes stay, so redacted JSON still parses. An empty value is left
