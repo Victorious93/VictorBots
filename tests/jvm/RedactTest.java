@@ -104,6 +104,40 @@ public final class RedactTest {
     T.eq("unquoted short numeric value is left", "token: 123", Redact.text("token: 123"));
     T.eq("numeric redaction is idempotent", "{\"password\": [redacted]}", Redact.text(Redact.text("{\"password\": 12345678}")));
 
+    // A bare word after a quoted secret key, as in the PC runner.
+    T.eq("bare word after a quoted key", "{\"password\": [redacted]}", Redact.text("{\"password\": hunter2hunter2}"));
+    T.eq("bare word with no space after the colon", "{\"api_key\":[redacted]}", Redact.text("{\"api_key\":sk_abc123}"));
+    T.eq("bare word under a single-quoted key", "{'token': [redacted]}", Redact.text("{'token': abcd9999}"));
+    T.eq("bare word under an escaped quoted key", "{\\\"password\\\": [redacted]}", Redact.text("{\\\"password\\\": hunter2hunter2}"));
+    T.eq("bare word after a quoted SECRET_KEY", "{\"SECRET_KEY\": [redacted]}", Redact.text("{\"SECRET_KEY\": hunter2hunter2}"));
+    T.eq("bare word keeps a comma and the next pair", "{\"password\": [redacted],\"n\": 1}", Redact.text("{\"password\": hunter2hunter2,\"n\": 1}"));
+    T.eq("bare word keeps whitespace and the next pair", "{\"password\": [redacted] , \"n\": 1}", Redact.text("{\"password\": hunter2hunter2 , \"n\": 1}"));
+    T.eq("bare word keeps every closing bracket", "[{\"token\": [redacted]}]", Redact.text("[{\"token\": abcd9999}]"));
+    T.eq("bare word keeps a newline and the next line", "{\"password\": [redacted]\nnext", Redact.text("{\"password\": hunter2hunter2\nnext"));
+    T.eq("bare word at exactly 4 characters is redacted (at the floor)", "{\"password\": [redacted]}", Redact.text("{\"password\": abcd}"));
+    T.eq("bare word under 4 characters is left", "{\"password\": abc}", Redact.text("{\"password\": abc}"));
+    T.eq("true is left", "{\"password\": true}", Redact.text("{\"password\": true}"));
+    T.eq("false is left", "{\"token\": false,\"n\": 1}", Redact.text("{\"token\": false,\"n\": 1}"));
+    T.eq("null is left", "{\"api_key\": null}", Redact.text("{\"api_key\": null}"));
+    T.eq("literal in other case is left", "{\"password\": NULL}", Redact.text("{\"password\": NULL}"));
+    T.eq("a word that only starts like a literal is redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": nullable1}"));
+    T.eq("bare word under a non-secret key is left", "{\"name\": hunter2hunter2}", Redact.text("{\"name\": hunter2hunter2}"));
+    T.eq("a longer key name is not a secret key", "{\"tokens\": hunter2hunter2}", Redact.text("{\"tokens\": hunter2hunter2}"));
+    T.eq("an array or object value is left", "{\"password\": [1,2],\"token\": {\"a\": 1}}", Redact.text("{\"password\": [1,2],\"token\": {\"a\": 1}}"));
+    T.eq("a short number is still left", "{\"password\": 123}", Redact.text("{\"password\": 123}"));
+    T.eq("a long number is still redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": 12345678}"));
+    T.eq("quoted value still redacted", "{\"password\": \"[redacted]\"}", Redact.text("{\"password\": \"hunter2hunter2\"}"));
+    T.eq("bare word redaction is idempotent", "{\"password\": [redacted]}", Redact.text(Redact.text("{\"password\": hunter2hunter2}")));
+    StringBuilder bw = new StringBuilder("{\"password\": ");
+    for (int n = 0; n < 200000; n++) bw.append('a');
+    long t1 = System.nanoTime();
+    String bo = Redact.text(bw.toString());
+    T.check("a very long bare value is redacted quickly", bo.equals("{\"password\": [redacted]") && System.nanoTime() - t1 < 10_000_000_000L);
+    StringBuilder bk = new StringBuilder();
+    for (int n = 0; n < 20000; n++) bk.append("\"password\": ab ");
+    long t2 = System.nanoTime();
+    T.check("many short bare values finish quickly and stay unchanged", Redact.text(bk.toString()).equals(bk.toString()) && System.nanoTime() - t2 < 10_000_000_000L);
+
     // Private-key blocks, as the PC runner already redacts them.
     T.eq("private key block is replaced whole", "x\n[redacted private key]\ny",
         Redact.text("x\n-----BEGIN RSA PRIVATE KEY-----\nMIIabc\ndef==\n-----END RSA PRIVATE KEY-----\ny"));

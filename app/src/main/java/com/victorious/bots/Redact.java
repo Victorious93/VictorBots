@@ -27,6 +27,14 @@ public final class Redact {
   private static final Pattern KV_NUMBER =
       Pattern.compile("(?i)([\"'](?:" + KEYS + ")\\\\?[\"'][ \\t]*[=:][ \\t]*)(-?+\\d++(?:\\.\\d++)?+(?:[eE][+-]?+\\d++)?+)(?![\\w.])");
 
+  // A bare word after a quoted secret key: {"password": hunter2hunter2} -> {"password": [redacted]}.
+  // The key and separator stay, and so do closing brackets and any punctuation after the value.
+  // JSON literals (true, false, null) and values under 4 characters are left alone. One greedy
+  // character class with nothing after it, so there is no backtracking. No possessive or atomic
+  // constructs are needed, so ICU on Android reads it the same way.
+  private static final Pattern KV_BARE =
+      Pattern.compile("(?i)([\"'](?:" + KEYS + ")\\\\?[\"'][ \\t]*[=:][ \\t]*)(?!\\[redacted\\])([^\\s\"',;]{4,})");
+
   // Whole private-key blocks, as the PC runner already does. A BEGIN marker without an END marker
   // is left alone rather than redacting the rest of the text.
   // Matched by a forward scan rather than a lazy ".*?" regex, which rescans the rest of the text
@@ -44,6 +52,7 @@ public final class Redact {
     out = KV_SINGLE.matcher(out).replaceAll("$1'[redacted]'");
     out = escapedJson(out);
     out = numbers(out);
+    out = bareWords(out);
     out = KV.matcher(out).replaceAll("$1=[redacted]");
     out = KEYLIKE.matcher(out).replaceAll("[redacted]");
     return out;
@@ -73,6 +82,25 @@ public final class Redact {
       if (b == null) b = new StringBuffer();
       m.appendReplacement(b, "");
       b.append(m.group(1)).append("[redacted]");
+    }
+    if (b == null) return s;
+    m.appendTail(b);
+    return b.toString();
+  }
+
+  private static String bareWords(String s) {
+    Matcher m = KV_BARE.matcher(s);
+    StringBuffer b = null;
+    while (m.find()) {
+      String v = m.group(2);
+      int end = v.length();
+      while (end > 0 && (v.charAt(end - 1) == '}' || v.charAt(end - 1) == ']' || v.charAt(end - 1) == ')')) end--;
+      String core = v.substring(0, end);
+      if (core.length() < 4) continue; // same floor as unquoted values
+      if (core.equalsIgnoreCase("true") || core.equalsIgnoreCase("false") || core.equalsIgnoreCase("null")) continue;
+      if (b == null) b = new StringBuffer();
+      m.appendReplacement(b, "");
+      b.append(m.group(1)).append("[redacted]").append(v, end, v.length());
     }
     if (b == null) return s;
     m.appendTail(b);
