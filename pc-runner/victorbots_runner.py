@@ -25,14 +25,28 @@ except ImportError:  # pragma: no cover
 VERSION = "0.1.0"
 PROTOCOL = 1
 SECRET_FILE_PATTERNS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa", "id_ed25519", "id_ecdsa", "*.kdbx", "credentials*", "secrets*", ".netrc", ".npmrc", ".pypirc", "local.properties"]
-REDACT = [
-    (re.compile(r"(?i)(authorization:?\s*(?:(?:bearer|basic)\s+)?|bearer\s+)[A-Za-z0-9._~+/=-]{6,}"), r"\1[redacted]"),
-    # Remove all of a quoted value, including escaped quotes and spaces.
-    (re.compile(r'''(?i)\b(api[_-]?key|token|secret|password|passwd)["']?[ \t]*[=:][ \t]*(?:"(?:\\[^\r\n]|[^"\\\r\n])*"?|'(?:\\[^\r\n]|[^'\\\r\n])*'?)'''), r"\1=[redacted]"),
-    (re.compile(r"(?i)(api[_-]?key|token|secret|password|passwd)[\"']?\s*[=:]\s*[^\s\"',;]{4,}"), r"\1=[redacted]"),
-    (re.compile(r"\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}"), "[redacted]"),
-    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S), "[redacted private key]"),
-]
+_KEYS = r"(?:api[_-]?key|token|secret|password|passwd)"
+_BEARER = re.compile(r"(?i)(authorization:?\s*(?:(?:bearer|basic)\s+)?|bearer\s+)[A-Za-z0-9._~+/=-]{6,}")
+# Quoted values: all of the value, including escaped quotes and spaces. The key, its quote, the
+# separator and the value's own quotes stay, so redacted JSON still parses. An empty value is left
+# alone and an unterminated quote is redacted to the end of its line. No alternation overlaps, so
+# a long value cannot cause backtracking.
+_QUOTED_KEY = r"""(?i)(""" + _KEYS + r"""["']?[ \t]*[=:][ \t]*)"""
+_KV_DOUBLE = re.compile(_QUOTED_KEY + r'''"(?=[^"\r\n])(?:\\[^\r\n]|[^"\\\r\n])*(?:"|\\(?![^\r\n]))?''')
+_KV_SINGLE = re.compile(_QUOTED_KEY + r"""'(?=[^'\r\n])(?:\\[^\r\n]|[^'\\\r\n])*(?:'|\\(?![^\r\n]))?""")
+# A bare JSON number after a quoted secret key, plain or one escaping level deep:
+# {"password": 12345678} and {\"password\": 12345678}. Only the number is replaced. The key must be
+# quoted, so unquoted "password: 123" keeps the unquoted rule and its 4-character floor.
+_KV_NUMBER = re.compile(r"""(?i)(["']""" + _KEYS + r"""\\?["'][ \t]*[=:][ \t]*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w.])""")
+# Unquoted values. After a quoted key the key, quote and separator stay and only the value is replaced
+# (a closing bracket stays); otherwise the rule is "key=[redacted]". A value that is already
+# [redacted] is left alone.
+_KV = re.compile(r"""(?i)(""" + _KEYS + r""")(["']?)(\s*[=:]\s*)(?!\[redacted\])([^\s"',;]{4,})""")
+_KEYLIKE = re.compile(r"\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}")
+# Whole private-key blocks, matched by a forward scan. A lazy ".*?" regex rescans the rest of the text
+# for every BEGIN marker that has no END marker, which is quadratic on a long log.
+_PEM_BEGIN = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+_PEM_END = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
 TERMINAL = {"completed", "failed", "cancelled"}
 
 # JSON nested one level inside another JSON string, e.g. {\"token\": \"abcd1234\"}.
@@ -114,13 +128,50 @@ def _redact_escaped_json(s):
     return "".join(out)
 
 
+def _redact_pem(s):
+    if "-----BEGIN " not in s:
+        return s
+    out, copied, pos = [], 0, 0
+    while True:
+        bm = _PEM_BEGIN.search(s, pos)
+        if not bm:
+            break
+        em = _PEM_END.search(s, bm.end())
+        if not em:  # no END after this BEGIN, so none after any later BEGIN either
+            break
+        out.append(s[copied:bm.start()])
+        out.append("[redacted private key]")
+        copied = pos = em.end()
+    if not out:
+        return s
+    out.append(s[copied:])
+    return "".join(out)
+
+
+def _redact_number(m):
+    # Same 4-character floor as the unquoted values.
+    return m.group(0) if len(m.group(2)) < 4 else m.group(1) + "[redacted]"
+
+
+def _redact_kv(m):
+    key, quote, sep, val = m.groups()
+    if not quote:
+        return key + "=[redacted]"
+    core = val.rstrip("}])")
+    if len(core) < 4:
+        return m.group(0)
+    return key + quote + sep + "[redacted]" + val[len(core):]
+
+
 def redact(s):
-    for rx, rep in REDACT[:2]:
-        s = rx.sub(rep, s)
+    s = _redact_pem(s)
+    s = _BEARER.sub(r"\1[redacted]", s)
+    s = _KV_DOUBLE.sub(r'\1"[redacted]"', s)
+    s = _KV_SINGLE.sub(r"\1'[redacted]'", s)
     s = _redact_escaped_json(s)
-    for rx, rep in REDACT[2:]:
-        s = rx.sub(rep, s)
-    return s
+    s = _KV_NUMBER.sub(_redact_number, s)
+    s = _KV.sub(_redact_kv, s)
+    return _KEYLIKE.sub("[redacted]", s)
 
 
 def now():
