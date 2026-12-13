@@ -39,9 +39,9 @@ _KV_SINGLE = re.compile(_QUOTED_KEY + r"""'(?=[^'\r\n])(?:\\[^\r\n]|[^'\\\r\n])*
 # quoted, so unquoted "password: 123" keeps the unquoted rule and its 4-character floor.
 _KV_NUMBER = re.compile(r"""(?i)(["']""" + _KEYS + r"""\\?["'][ \t]*[=:][ \t]*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w.])""")
 # Unquoted values. After a quoted key the key, quote and separator stay and only the value is replaced
-# (a closing bracket stays); otherwise the rule is "key=[redacted]". A value that is already
-# [redacted] is left alone.
-_KV = re.compile(r"""(?i)(""" + _KEYS + r""")(["']?)(\s*[=:]\s*)(?!\[redacted\])([^\s"',;]{4,})""")
+# (a closing bracket stays; true, false and null stay too); otherwise the rule is "key=[redacted]".
+# A value that is already [redacted] is left alone.
+_KV = re.compile(r"""(?i)(""" + _KEYS + r""")(\\"|["']?)(\s*[=:]\s*)(?!\[redacted\])([^\s"',;]{4,})""")
 _KEYLIKE = re.compile(r"\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}")
 # Whole private-key blocks, matched by a forward scan. A lazy ".*?" regex rescans the rest of the text
 # for every BEGIN marker that has no END marker, which is quadratic on a long log.
@@ -158,8 +158,8 @@ def _redact_kv(m):
     if not quote:
         return key + "=[redacted]"
     core = val.rstrip("}])")
-    if len(core) < 4:
-        return m.group(0)
+    if len(core) < 4 or core.lower() in ("true", "false", "null"):
+        return m.group(0)  # below the floor, or a JSON literal rather than a secret
     return key + quote + sep + "[redacted]" + val[len(core):]
 
 
