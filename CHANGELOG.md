@@ -2,6 +2,13 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (app log redaction missed a bare word after a quoted secret key; no schema change)
+- The app's `Redact.text` left `{"password": hunter2hunter2}` and `{"api_key":sk_abc123}` as they were: the quoted-value rules need a quote, the number rule needs digits, and the unquoted rule does not match once a quote sits between the key and the colon. A bare word after a quoted secret key (double, single or one-level escaped quotes) is now replaced by `[redacted]`. The key, quotes, colon, any closing `}`, `]` or `)`, and everything after (comma, whitespace, next pair) stay, so redacted JSON keeps its shape.
+- JSON literals `true`, `false` and `null` (any case) are left, since they are not secrets. Values under 4 characters keep the existing floor, non-secret keys (and longer names such as `tokens`) are untouched, and an array or object value is left. Numbers behave as before.
+- The new pattern is a single greedy character class with nothing after it, so it cannot backtrack (a 200,000-character value is tested), and it uses no possessive or atomic construct. The older patterns in this class already use possessive quantifiers, which ICU also supports; none of this has run on Android's regex engine.
+- The PC runner already redacted the bare word, but it also redacted `true`, `false` and `null` after a quoted key and skipped the escaped form (`{\"password\": hunter2hunter2}`). It now leaves the literals and redacts the escaped form, as the app does. Unquoted `password: true` is still redacted in both.
+- Tests: 24 new checks in `tests/jvm/RedactTest.java` (12 fail on the old code) and one new test in `pc-runner/test_runner_guards.py` (5 subtests fail on the old runner). Not run on a device.
+
 ### Fixed (`SECRET_KEY`-style names were not redacted; no protocol change)
 - `SECRET_KEY`, `SECRET_KEY_BASE`, `AWS_SECRET_ACCESS_KEY` and `secretAccessKey` values passed through unredacted in both the app and the PC runner, because only `secret` followed directly by `=` or `:` matched. Both now redact them, plain, quoted and one JSON escaping level deep. Never run on a device.
 
