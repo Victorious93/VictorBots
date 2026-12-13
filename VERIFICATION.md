@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## PC runner redaction gaps — 2026-12-12
+
+Change on top of `main` 09b7251: `redact()` in `pc-runner/victorbots_runner.py` rewritten to follow the app's `Redact.java` order; five new tests in `pc-runner/test_runner_guards.py`. No app source changed.
+
+* Ran: `cd pc-runner && python3 -I test_runner_guards.py`: 27 tests OK (22 before). With the previous runner, 15 failures occur in 4 of the 5 new tests (numbers, floor, punctuation, timing); the 20,000-marker test took about 41 s there, and the whole new run takes 0.2 s. `python3 -I test_runner.py`: 15 tests, 1 skipped, OK. `python3 -m unittest test_comfyui_preset`: 4 OK. `python3 -m unittest discover -s tests -p test_verify_comms_apks.py`: 19 OK. `JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/test-jvm.sh`: rc 0, 51 suites, 3968 PASS lines, no FAIL lines. `ANDROID_HOME=/workspace/android-sdk JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/build-sdk.sh`: debug APK signed, certificate SHA-256 `23cefc35...f5b82` unchanged.
+* Probed the app's `Redact.text` (compiled alone with javac) with `{\"password\": 12345678}`, `{"password": 12345678}` and 20,000 BEGIN markers: correct output, 106 ms. Not fixed (not asked): `{"password": hunter2hunter2}` is left as is by the app.
+* Not run: no device, no emulator, no Android ICU regex run. The runner changes were tested with Python 3.13 only.
+
 ## A job whose reply could not be saved stays "Outcome unknown" — 2026-12-12
 
 Change in `JobMonitor.submit`; four new checks in `RunnerTest`, which drives the real Python runner over TLS.

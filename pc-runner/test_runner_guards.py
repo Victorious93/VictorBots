@@ -138,6 +138,64 @@ class Redact(unittest.TestCase):
         once = vr.redact("api_key=hunter2hunter2 and sk-abcdefgh12345")
         self.assertEqual(vr.redact(once), once)
 
+    def test_numeric_secrets_after_a_quoted_key_keep_the_punctuation(self):
+        cases = {
+            '{"password": 12345678}': '{"password": [redacted]}',
+            '{"token":12345678,"x":1}': '{"token":[redacted],"x":1}',
+            '{"password": -12.5e3, "a": 1}': '{"password": [redacted], "a": 1}',
+            r'{\"password\": 12345678}': r'{\"password\": [redacted]}',
+            r'{\"token\": 123456, \"a\": 1}': r'{\"token\": [redacted], \"a\": 1}',
+            r'{"note": "{\"password\": 12345678}"}': r'{"note": "{\"password\": [redacted]}"}',
+            "{'secret': 99999999}": "{'secret': [redacted]}",
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertEqual(out, want)
+                self.assertEqual(vr.redact(out), out)
+
+    def test_numbers_below_the_floor_or_under_other_keys_are_left_alone(self):
+        for text in ('{"password": 123}', r'{\"password\": 123}', '{"tokens": 5000}', '{"count": 12345678}', "token: 123"):
+            with self.subTest(text=text):
+                self.assertEqual(vr.redact(text), text)
+
+    def test_redacted_json_keeps_its_key_quotes_and_colon(self):
+        cases = {
+            '{"password": "abcd1234"}': '{"password": "[redacted]"}',
+            "{'token': 'abcd1234'}": "{'token': '[redacted]'}",
+            '{"api_key":"fixture left \\"right\\"","n": 1}': '{"api_key":"[redacted]","n": 1}',
+            '{"password": hunter2hunter2}': '{"password": [redacted]}',
+            'password = "p4ssw0rd" tail': 'password = "[redacted]" tail',
+            'token=""': 'token=""',
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertEqual(out, want)
+                self.assertEqual(vr.redact(out), out)
+
+    def test_private_key_blocks_with_a_begin_marker_but_no_end(self):
+        marker = "-----BEGIN PRIVATE KEY-----\n"
+        text = marker + "password=hunter2hunter2\n"
+        self.assertEqual(vr.redact(text), marker + "password=[redacted]\n")
+        two = "a\n-----BEGIN RSA PRIVATE KEY-----\nxx\n-----END RSA PRIVATE KEY-----\nb\n-----BEGIN EC PRIVATE KEY-----\nyy\n-----END EC PRIVATE KEY-----\nc"
+        self.assertEqual(vr.redact(two), "a\n[redacted private key]\nb\n[redacted private key]\nc")
+        # An unmatched BEGIN before a complete block: the block ends at the first END, as before.
+        self.assertEqual(vr.redact(marker + "k\n-----END PRIVATE KEY-----\nz"), "[redacted private key]\nz")
+
+    def test_many_private_key_begin_markers_without_an_end_are_fast(self):
+        # A lazy ".*?" regex rescans the rest of the text per BEGIN marker: about 41 s on 20,000.
+        text = "-----BEGIN PRIVATE KEY-----\n" * 20000
+        t0 = time.monotonic()
+        out = vr.redact(text)
+        elapsed = time.monotonic() - t0
+        self.assertEqual(out, text)
+        self.assertLess(elapsed, 10.0, "redact took %.1fs on 20,000 BEGIN markers" % elapsed)
+        t0 = time.monotonic()
+        out = vr.redact(text + "-----END PRIVATE KEY-----\ntail")
+        self.assertEqual(out, "[redacted private key]\ntail")
+        self.assertLess(time.monotonic() - t0, 10.0)
+
 
 class SchedulerQueue(unittest.TestCase):
     """Queued jobs when the configuration changed or a cancel arrives. The scheduler thread is not started."""

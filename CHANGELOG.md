@@ -2,6 +2,12 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (PC runner redaction gaps; no protocol change)
+- A bare number after a quoted secret key is now redacted in the runner, plain or one escaping level deep: `{"password": 12345678}` becomes `{"password": [redacted]}` and `{\"password\": 12345678}` becomes `{\"password\": [redacted]}`. Numbers keep the 4-character floor (`{"password": 123}` is unchanged), and ordinary numbers under other keys are untouched. This matches the app's `Redact.java` (the app already handled the escaped form).
+- The runner no longer breaks JSON punctuation. It used to rewrite both `{"password": 12345678}` and `{"password": "abcd1234"}` to `{"password=[redacted]`. Now the key, its quotes, the separator and the value's own quotes stay and only the value is replaced (`{"password": "[redacted]"}`), as in the app. A bare word after a quoted key keeps a closing bracket (`{"password": [redacted]}`). An empty quoted value is now left alone, as in the app, and the quoted-value rule also catches keys such as `api_token`. Unquoted forms such as `password: 12345678` still become `password=[redacted]`.
+- The private-key block redaction is now a linear forward scan instead of a lazy regex. Text with 20,000 `-----BEGIN PRIVATE KEY-----` markers and no END marker took 41 to 126 s on this box in two runs and now takes under 0.1 s. Output is unchanged: whole blocks become `[redacted private key]`; a BEGIN with no END is left alone.
+- Five new tests in `pc-runner/test_runner_guards.py` (22 to 27), including a timing-bounded one (10 s limit). The app's `Redact.java` was checked with the same inputs and needed no change. Still open: a bare word after a quoted key (`{"password": hunter2hunter2}`) is not redacted by the app, and JSON escaped two or more levels deep is not redacted by either. Never run on a device.
+
 ### Fixed (PC job whose reply could not be saved; no schema change)
 - If the runner had received a job but saving its reply on the phone failed, the job went back to draft, as though nothing had been sent, and could be cancelled on the phone while it ran on the PC. It now shows "Outcome unknown" and is followed up by request id, without resending.
 
