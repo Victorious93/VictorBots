@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (redaction of versioned and prefixed secret names; no schema change)
+- `TOKEN_SECRET_V2`, `API_KEY_2`, `password2` and other names with a version or number suffix are now redacted in the app and the PC runner. Word suffixes (`token_count`) and plurals (`max_tokens`) keep their values.
+- In the app, a bare word or number under a quoted prefixed key (`{"client_secret": 12345678}`) was left as is, unlike the runner. It is now redacted.
+
 ### Fixed (app log redaction missed a bare word after a quoted secret key; no schema change)
 - The app's `Redact.text` left `{"password": hunter2hunter2}` and `{"api_key":sk_abc123}` as they were: the quoted-value rules need a quote, the number rule needs digits, and the unquoted rule does not match once a quote sits between the key and the colon. A bare word after a quoted secret key (double, single or one-level escaped quotes) is now replaced by `[redacted]`. The key, quotes, colon, any closing `}`, `]` or `)`, and everything after (comma, whitespace, next pair) stay, so redacted JSON keeps its shape.
 - JSON literals `true`, `false` and `null` (any case) are left, since they are not secrets. Values under 4 characters keep the existing floor, non-secret keys (and longer names such as `tokens`) are untouched, and an array or object value is left. Numbers behave as before.
