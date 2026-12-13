@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (`SECRET_KEY`-style names were not redacted; no protocol change)
+- `SECRET_KEY`, `SECRET_KEY_BASE`, `AWS_SECRET_ACCESS_KEY` and `secretAccessKey` values passed through unredacted in both the app and the PC runner, because only `secret` followed directly by `=` or `:` matched. Both now redact them, plain, quoted and one JSON escaping level deep. Never run on a device.
+
 ### Fixed (PC runner redaction gaps; no protocol change)
 - A bare number after a quoted secret key is now redacted in the runner, plain or one escaping level deep: `{"password": 12345678}` becomes `{"password": [redacted]}` and `{\"password\": 12345678}` becomes `{\"password\": [redacted]}`. Numbers keep the 4-character floor (`{"password": 123}` is unchanged), and ordinary numbers under other keys are untouched. This matches the app's `Redact.java` (the app already handled the escaped form).
 - The runner no longer breaks JSON punctuation. It used to rewrite both `{"password": 12345678}` and `{"password": "abcd1234"}` to `{"password=[redacted]`. Now the key, its quotes, the separator and the value's own quotes stay and only the value is replaced (`{"password": "[redacted]"}`), as in the app. A bare word after a quoted key keeps a closing bracket (`{"password": [redacted]}`). An empty quoted value is now left alone, as in the app, and the quoted-value rule also catches keys such as `api_token`. Unquoted forms such as `password: 12345678` still become `password=[redacted]`.

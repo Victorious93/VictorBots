@@ -25,7 +25,8 @@ except ImportError:  # pragma: no cover
 VERSION = "0.1.0"
 PROTOCOL = 1
 SECRET_FILE_PATTERNS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa", "id_ed25519", "id_ecdsa", "*.kdbx", "credentials*", "secrets*", ".netrc", ".npmrc", ".pypirc", "local.properties"]
-_KEYS = r"(?:api[_-]?key|token|secret|password|passwd)"
+# The longer "secret key" names come first: SECRET_KEY, SECRET_KEY_BASE, AWS_SECRET_ACCESS_KEY, secretAccessKey.
+_KEYS = r"(?:api[_-]?key|token|secret(?:[_-]?access)?[_-]?key(?:[_-]?base)?|secret|password|passwd)"
 _BEARER = re.compile(r"(?i)(authorization:?\s*(?:(?:bearer|basic)\s+)?|bearer\s+)[A-Za-z0-9._~+/=-]{6,}")
 # Quoted values: all of the value, including escaped quotes and spaces. The key, its quote, the
 # separator and the value's own quotes stay, so redacted JSON still parses. An empty value is left
@@ -51,7 +52,7 @@ TERMINAL = {"completed", "failed", "cancelled"}
 
 # JSON nested one level inside another JSON string, e.g. {\"token\": \"abcd1234\"}.
 # Only that escaping level is handled. The escaped quotes are kept. Plain scan, linear time.
-_ESCAPED_KEY = re.compile(r"(?i)(?:api[_-]?key|token|secret|password|passwd)")
+_ESCAPED_KEY = re.compile(r"(?i)" + _KEYS)
 _WORD = re.compile(r"[A-Za-z0-9_-]")
 _BS = chr(92)
 _EQ = _BS + '"'
