@@ -91,6 +91,18 @@ public final class RedactTest {
           Redact.text("{\\\"" + name + "\\\": \\\"fixture1234abcd\\\"}"));
     }
     T.eq("a path setting that only starts like a key is left", "secret_key_file=/etc/x", Redact.text("secret_key_file=/etc/x"));
+    for (String name : new String[] {"TOKEN_SECRET_V2", "API_KEY_2", "password2", "SECRET_KEY_V3"}) {
+      T.eq(name + " is redacted", name + "=[redacted]", Redact.text(name + "=fixture1234abcd"));
+      T.eq(name + " is redacted when quoted", "{\"" + name + "\": \"[redacted]\"}", Redact.text("{\"" + name + "\": \"fixture1234abcd\"}"));
+      T.eq(name + " is redacted as a bare word", "{\"" + name + "\": [redacted]}", Redact.text("{\"" + name + "\": fixture1234abcd}"));
+      T.eq(name + " is redacted in escaped JSON", "{\\\"" + name + "\\\": \\\"[redacted]\\\"}",
+          Redact.text("{\\\"" + name + "\\\": \\\"fixture1234abcd\\\"}"));
+    }
+    T.eq("bare word under a prefixed key", "{\"client_secret\": [redacted]}", Redact.text("{\"client_secret\": abcdef123}"));
+    T.eq("bare number under a prefixed key", "{\"client_secret\": [redacted]}", Redact.text("{\"client_secret\": 12345678}"));
+    T.eq("a prefixed plural is left", "{\"max_tokens\": 5000}", Redact.text("{\"max_tokens\": 5000}"));
+    T.eq("a count with a word suffix is left", "token_count=12345", Redact.text("token_count=12345"));
+    T.eq("a versioned count is left", "{\"tokens_v2\": 5000}", Redact.text("{\"tokens_v2\": 5000}"));
     T.eq("numeric JSON secret is redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": 12345678}"));
     T.eq("numeric secret keeps following punctuation", "{\"password\":[redacted],\"n\":1}", Redact.text("{\"password\":12345678,\"n\":1}"));
     T.eq("negative and exponent numbers are redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": -12.5e3}"));

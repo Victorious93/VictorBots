@@ -8,7 +8,10 @@ public final class Redact {
   private static final Pattern BEARER = Pattern.compile("(?i)((?:authorization:?\\s*(?:(?:bearer|basic)\\s+)?)|(?:bearer\\s+))[A-Za-z0-9._~+/=-]{6,}");
   private static final Pattern KEYLIKE = Pattern.compile("\\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}");
   // The longer "secret key" names come first: SECRET_KEY, SECRET_KEY_BASE, AWS_SECRET_ACCESS_KEY, secretAccessKey.
-  private static final String KEYS = "api[_-]?key|token|secret(?:[_-]?access)?[_-]?key(?:[_-]?base)?|secret|password|passwd";
+  // A version or number suffix is part of the name: TOKEN_SECRET_V2, API_KEY_2, password2. Other suffixes
+  // are not, so token_count and secret_name keep their values.
+  private static final String KEYS =
+      "(?:api[_-]?key|token|secret(?:[_-]?access)?[_-]?key(?:[_-]?base)?|secret|password|passwd)(?:[_-]?v?[0-9]{1,4})?";
   private static final Pattern KV =
       Pattern.compile("(?i)(" + KEYS + ")\\s*[=:]\\s*[^\\s\"',;]{4,}");
 
@@ -21,11 +24,15 @@ public final class Redact {
   private static final Pattern KV_SINGLE =
       Pattern.compile(QUOTED_KEY + "'(?=[^'\r\n])[^'\\\\\r\n]*+(?:\\\\.[^'\\\\\r\n]*+)*+(?:'|\\\\(?![^\r\n]))?");
 
+  // The start of a longer key name (client_secret, AWS_SECRET_ACCESS_KEY, TOKEN_SECRET_V2). Bounded, so it
+  // cannot make a long line slow.
+  private static final String PREFIX = "[A-Za-z0-9_-]{0,64}?";
+
   // A bare JSON number after a quoted secret key: {"password": 12345678} -> {"password": [redacted]}.
   // Only the number is replaced. The key must be quoted, so unquoted "password: 123" keeps the
   // existing unquoted rule and its 4-character floor.
   private static final Pattern KV_NUMBER =
-      Pattern.compile("(?i)([\"'](?:" + KEYS + ")\\\\?[\"'][ \\t]*[=:][ \\t]*)(-?+\\d++(?:\\.\\d++)?+(?:[eE][+-]?+\\d++)?+)(?![\\w.])");
+      Pattern.compile("(?i)([\"']" + PREFIX + "(?:" + KEYS + ")\\\\?[\"'][ \\t]*[=:][ \\t]*)(-?+\\d++(?:\\.\\d++)?+(?:[eE][+-]?+\\d++)?+)(?![\\w.])");
 
   // A bare word after a quoted secret key: {"password": hunter2hunter2} -> {"password": [redacted]}.
   // The key and separator stay, and so do closing brackets and any punctuation after the value.
@@ -33,7 +40,7 @@ public final class Redact {
   // character class with nothing after it, so there is no backtracking. No possessive or atomic
   // constructs are needed, so ICU on Android reads it the same way.
   private static final Pattern KV_BARE =
-      Pattern.compile("(?i)([\"'](?:" + KEYS + ")\\\\?[\"'][ \\t]*[=:][ \\t]*)(?!\\[redacted\\])([^\\s\"',;]{4,})");
+      Pattern.compile("(?i)([\"']" + PREFIX + "(?:" + KEYS + ")\\\\?[\"'][ \\t]*[=:][ \\t]*)(?!\\[redacted\\])([^\\s\"',;]{4,})");
 
   // Whole private-key blocks, as the PC runner already does. A BEGIN marker without an END marker
   // is left alone rather than redacting the rest of the text.

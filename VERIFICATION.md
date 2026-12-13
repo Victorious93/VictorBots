@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Versioned and prefixed secret key names — 2026-12-13
+
+Change in `Redact.java` and `pc-runner/victorbots_runner.py`: names with a version or number suffix (`TOKEN_SECRET_V2`, `API_KEY_2`, `password2`) are redacted; word suffixes (`token_count`) and plurals (`max_tokens`) are not. In the app, a bare word or number under a quoted *prefixed* key (`"client_secret": 12345678`) was also left in place, unlike the runner; it is now redacted.
+
+* Ran: `bash scripts/test-jvm.sh` (rc 0; test jars fetched from Google's Maven Central mirror after repo1 returned 429, checksums verified by the fetch script); `python3 -I test_runner_guards.py` (32 OK), `test_runner.py` (15, 1 skipped), `test_comfyui_preset` (4 OK).
+* Not run: no Android build, emulator or device; Android's ICU regex engine not exercised.
+* Still not covered: word suffixes after a secret word (for example `SECRET_PROD`), JSON escaped two or more levels deep, a bare word containing a space. The older note below about `TOKEN_SECRET_V2` is superseded.
+
 ## App redaction of a bare word after a quoted secret key — 2026-12-13
 
 Change on top of `main` df59ee4: `Redact.java` (new `KV_BARE` pattern and `bareWords()`) and `pc-runner/victorbots_runner.py` (JSON literals kept, escaped key form).

@@ -82,6 +82,17 @@ class Redact(unittest.TestCase):
                 self.assertEqual(vr.redact(escaped % (name, "fixture1234abcd")), escaped % (name, "[redacted]"))
         self.assertEqual(vr.redact("secret_key_file=/etc/x"), "secret_key_file=/etc/x")
 
+    def test_versioned_secret_key_names(self):
+        for name in ("TOKEN_SECRET_V2", "API_KEY_2", "password2", "SECRET_KEY_V3"):
+            with self.subTest(name=name):
+                self.assertEqual(vr.redact(name + "=fixture1234abcd"), name + "=[redacted]")
+                self.assertEqual(vr.redact('{"%s": "fixture1234abcd"}' % name), '{"%s": "[redacted]"}' % name)
+                self.assertEqual(vr.redact('{"%s": fixture1234abcd}' % name), '{"%s": [redacted]}' % name)
+                escaped = r'{\"%s\": \"%s\"}'
+                self.assertEqual(vr.redact(escaped % (name, "fixture1234abcd")), escaped % (name, "[redacted]"))
+        self.assertEqual(vr.redact("token_count=12345"), "token_count=12345")
+        self.assertEqual(vr.redact('{"tokens_v2": 5000}'), '{"tokens_v2": 5000}')
+
     def test_key_value_secrets(self):
         for text in ("api_key=hunter2hunter2", "TOKEN: abcd1234", "password = 'p4ssw0rd'", "passwd:xyz789", "secret=abcd"):
             with self.subTest(text=text):
