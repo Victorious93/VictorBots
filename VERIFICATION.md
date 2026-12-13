@@ -8,6 +8,10 @@ Change on top of `main` 09b7251: `redact()` in `pc-runner/victorbots_runner.py` 
 * Probed the app's `Redact.text` (compiled alone with javac) with `{\"password\": 12345678}`, `{"password": 12345678}` and 20,000 BEGIN markers: correct output, 106 ms. Not fixed (not asked): `{"password": hunter2hunter2}` is left as is by the app.
 * Not run: no device, no emulator, no Android ICU regex run. The runner changes were tested with Python 3.13 only.
 
+## PC runner: background child holding the output open — 2026-12-12
+- Reproduced with two new tests in `pc-runner/test_runner_guards.py` (both failed before the fix), then `test_runner_guards.py` (24), `test_runner.py` (15, 1 skipped) and `test_comfyui_preset` (4) passed on Linux.
+- Not run: `scripts/test-jvm.sh`, the app, and a runner on the owner's PC.
+
 ## A job whose reply could not be saved stays "Outcome unknown" — 2026-12-12
 
 Change in `JobMonitor.submit`; four new checks in `RunnerTest`, which drives the real Python runner over TLS.
