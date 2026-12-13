@@ -40,9 +40,10 @@ provider or DroidCommand integration unless it was actually tested.
 ## Where the next work is
 
 Per `docs/ROADMAP.md` §10 (2026-12-12), VictorBots' own items are built but not released or
-device-tested. The remaining items wait on droidcommand-AI: PR #397 (`COMPANION_ASSIST` model
-choice), the `discover` tier report, and the first privileged named capabilities (owner decides
-the list). Those changes belong in droidcommand-AI, not here.
+device-tested. The remaining items wait on droidcommand-AI: the `discover` tier report and the
+first privileged named capabilities (owner decides the list). Its PR #397 (`COMPANION_ASSIST`
+model choice) merged on 2026-12-03; no paired reply has been observed on a device. Those changes
+belong in droidcommand-AI, not here.
 
 ---
 _Victorious Framework · VictorBots_
