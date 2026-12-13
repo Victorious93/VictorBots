@@ -5,6 +5,15 @@
 * Checked: GitHub reports #397 merged on 2026-12-03 (`8c95b22`), and droidcommand-AI `main` has the `models` task, `default_id` and `model_used`. The merged contract was not re-compared field by field with `DcaModels`.
 * Not run: documentation only; no tests, build or device.
 
+## PC runner redaction gaps — 2026-12-12
+
+Change on top of `main` 09b7251, later merged with `main` f669a9c (#78); the only conflicts were in `CHANGELOG.md` and `VERIFICATION.md`, and both entries were kept: `redact()` in `pc-runner/victorbots_runner.py` rewritten to follow the app's `Redact.java` order; five new tests in `pc-runner/test_runner_guards.py`. No app source changed.
+
+* Ran: `cd pc-runner && python3 -I test_runner_guards.py`: 29 tests OK after merging `main` f669a9c (#78, which added two tests; 24 before this change). With the previous runner, 15 failures occur in 4 of the 5 new tests (numbers, floor, punctuation, timing); the 20,000-marker test took about 41 s there, and the whole new run takes 0.2 s. `python3 -I test_runner.py`: 15 tests, 1 skipped, OK. `python3 -m unittest test_comfyui_preset`: 4 OK. `python3 -m unittest discover -s tests -p test_verify_comms_apks.py`: 19 OK. `JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/test-jvm.sh`: rc 0, 51 suites, 3968 PASS lines, no FAIL lines. `ANDROID_HOME=/workspace/android-sdk JAVA_HOME=/workspace/jdk/jdk-17 bash scripts/build-sdk.sh`: debug APK signed, certificate SHA-256 `23cefc35...f5b82` unchanged.
+* Probed the app's `Redact.text` (compiled alone with javac) with `{\"password\": 12345678}`, `{"password": 12345678}` and 20,000 BEGIN markers: correct output, 106 ms. Not fixed (not asked): `{"password": hunter2hunter2}` is left as is by the app.
+* After merging `main` f669a9c (#78): runner guards 29 OK, `test_runner.py` 15 OK (1 skipped), comfyui preset 4 OK, verify_comms_apks 19 OK, SDK build exit 0 with the unchanged debug certificate. The first full JVM run failed 2 `RunnerTest` checks ("logs stored and redacted", "replayed events are ignored"; 3929 passed, 2 failed) while the box load average was above 100. `RunnerTest` alone then passed twice (65/65), and a full rerun passed: 51 suites, 3931 passed, 0 failed. [Likely] a timing flake under load, not this change; the PR CI is the independent check.
+* Not run: no device, no emulator, no Android ICU regex run. The runner changes were tested with Python 3.13 only.
+
 ## PC runner: background child holding the output open — 2026-12-12
 - Reproduced with two new tests in `pc-runner/test_runner_guards.py` (both failed before the fix), then `test_runner_guards.py` (24), `test_runner.py` (15, 1 skipped) and `test_comfyui_preset` (4) passed on Linux.
 - Not run: `scripts/test-jvm.sh`, the app, and a runner on the owner's PC.
