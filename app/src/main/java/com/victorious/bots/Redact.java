@@ -7,13 +7,15 @@ import java.util.regex.Pattern;
 public final class Redact {
   private static final Pattern BEARER = Pattern.compile("(?i)((?:authorization:?\\s*(?:(?:bearer|basic)\\s+)?)|(?:bearer\\s+))[A-Za-z0-9._~+/=-]{6,}");
   private static final Pattern KEYLIKE = Pattern.compile("\\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}");
+  // The longer "secret key" names come first: SECRET_KEY, SECRET_KEY_BASE, AWS_SECRET_ACCESS_KEY, secretAccessKey.
+  private static final String KEYS = "api[_-]?key|token|secret(?:[_-]?access)?[_-]?key(?:[_-]?base)?|secret|password|passwd";
   private static final Pattern KV =
-      Pattern.compile("(?i)(api[_-]?key|token|secret|password|passwd)\\s*[=:]\\s*[^\\s\"',;]{4,}");
+      Pattern.compile("(?i)(" + KEYS + ")\\s*[=:]\\s*[^\\s\"',;]{4,}");
 
   // Quoted and JSON-style values, spaces and escaped quotes included. The quotes stay, so redacted
   // JSON still parses. An unterminated quote is redacted to the end of its line. The loops are
   // possessive: a backtracking alternation overflows the stack on long values.
-  private static final String QUOTED_KEY = "(?i)((?:api[_-]?key|token|secret|password|passwd)[\"']?[ \\t]*[=:][ \\t]*)";
+  private static final String QUOTED_KEY = "(?i)((?:" + KEYS + ")[\"']?[ \\t]*[=:][ \\t]*)";
   private static final Pattern KV_DOUBLE =
       Pattern.compile(QUOTED_KEY + "\"(?=[^\"\r\n])[^\"\\\\\r\n]*+(?:\\\\.[^\"\\\\\r\n]*+)*+(?:\"|\\\\(?![^\r\n]))?");
   private static final Pattern KV_SINGLE =
@@ -23,7 +25,7 @@ public final class Redact {
   // Only the number is replaced. The key must be quoted, so unquoted "password: 123" keeps the
   // existing unquoted rule and its 4-character floor.
   private static final Pattern KV_NUMBER =
-      Pattern.compile("(?i)([\"'](?:api[_-]?key|token|secret|password|passwd)\\\\?[\"'][ \\t]*[=:][ \\t]*)(-?+\\d++(?:\\.\\d++)?+(?:[eE][+-]?+\\d++)?+)(?![\\w.])");
+      Pattern.compile("(?i)([\"'](?:" + KEYS + ")\\\\?[\"'][ \\t]*[=:][ \\t]*)(-?+\\d++(?:\\.\\d++)?+(?:[eE][+-]?+\\d++)?+)(?![\\w.])");
 
   // Whole private-key blocks, as the PC runner already does. A BEGIN marker without an END marker
   // is left alone rather than redacting the rest of the text.
@@ -85,12 +87,12 @@ public final class Redact {
    */
   private static String escapedJson(String s) {
     if (s.indexOf("\\\"") < 0) return s;
-    String lower = s.toLowerCase(java.util.Locale.ROOT);
+    Matcher word = SECRET_WORD.matcher(s);
     StringBuilder b = null;
     int copied = 0;
     int i = 0;
     while (i < s.length()) {
-      int keyEnd = secretWordEnd(lower, i);
+      int keyEnd = secretWordEnd(word, s, i);
       if (keyEnd < 0) { i++; continue; }
       int p = escapedQuote(s, keyEnd);          // optional \" after the key
       if (p < 0) p = keyEnd;
@@ -131,17 +133,13 @@ public final class Redact {
     return b.append(s, copied, s.length()).toString();
   }
 
-  private static final String[] SECRET_WORDS = {"api_key", "api-key", "apikey", "token", "secret", "password", "passwd"};
+  private static final Pattern SECRET_WORD = Pattern.compile("(?i)(?:" + KEYS + ")");
 
   /** If a secret key word starts at i and is not continued by a longer word, returns its end, else -1. */
-  private static int secretWordEnd(String lower, int i) {
-    for (String w : SECRET_WORDS) {
-      if (!lower.startsWith(w, i)) continue;
-      int e = i + w.length();
-      if (e < lower.length() && isWord(lower.charAt(e))) return -1;
-      return e;
-    }
-    return -1;
+  private static int secretWordEnd(Matcher word, String s, int i) {
+    if (!word.region(i, s.length()).lookingAt()) return -1;
+    int e = word.end();
+    return e < s.length() && isWord(s.charAt(e)) ? -1 : e;
   }
 
   private static boolean isWord(char c) {

@@ -84,6 +84,13 @@ public final class RedactTest {
     T.eq("very long escaped value is redacted without overflow", "{\\\"token\\\": \\\"[redacted]\\\"} tail", Redact.text(lb.toString()));
 
     // Bare numbers after a quoted secret key. Only the number is replaced.
+    for (String name : new String[] {"AWS_SECRET_ACCESS_KEY", "SECRET_KEY", "SECRET_KEY_BASE", "secretAccessKey"}) {
+      T.eq(name + " is redacted", name + "=[redacted]", Redact.text(name + "=fixture1234abcd"));
+      T.eq(name + " is redacted when quoted", "{\"" + name + "\": \"[redacted]\"}", Redact.text("{\"" + name + "\": \"fixture1234abcd\"}"));
+      T.eq(name + " is redacted in escaped JSON", "{\\\"" + name + "\\\": \\\"[redacted]\\\"}",
+          Redact.text("{\\\"" + name + "\\\": \\\"fixture1234abcd\\\"}"));
+    }
+    T.eq("a path setting that only starts like a key is left", "secret_key_file=/etc/x", Redact.text("secret_key_file=/etc/x"));
     T.eq("numeric JSON secret is redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": 12345678}"));
     T.eq("numeric secret keeps following punctuation", "{\"password\":[redacted],\"n\":1}", Redact.text("{\"password\":12345678,\"n\":1}"));
     T.eq("negative and exponent numbers are redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": -12.5e3}"));

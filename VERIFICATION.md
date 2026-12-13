@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## `SECRET_KEY`-style names in redaction — 2026-12-13
+
+Change in `Redact.java` and `pc-runner/victorbots_runner.py`: `SECRET_KEY`, `SECRET_KEY_BASE`, `AWS_SECRET_ACCESS_KEY` and `secretAccessKey` were passed through.
+
+* Ran: `bash scripts/test-jvm.sh` with JDK 17 (rc 0); `cd pc-runner && python3 -I test_runner_guards.py` (30 OK) and `python3 -I test_runner.py` (15, 1 skipped).
+* Not run: no Android build, emulator or device; Android's ICU regex engine not exercised.
+* Still not covered: other names containing a secret word (for example `TOKEN_SECRET_V2`), and JSON escaped two or more levels deep.
+
 ## Docs: droidcommand-AI PR #397 is merged — 2026-12-13
 
 * Checked: GitHub reports #397 merged on 2026-12-03 (`8c95b22`), and droidcommand-AI `main` has the `models` task, `default_id` and `model_used`. The merged contract was not re-compared field by field with `DcaModels`.
