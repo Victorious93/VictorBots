@@ -174,6 +174,29 @@ class Redact(unittest.TestCase):
                 self.assertEqual(out, want)
                 self.assertEqual(vr.redact(out), out)
 
+    def test_bare_words_after_a_quoted_key_and_json_literals(self):
+        cases = {
+            '{"password": hunter2hunter2}': '{"password": [redacted]}',
+            '{"api_key":sk_abc123}': '{"api_key":[redacted]}',
+            "{'token': abcd9999}": "{'token': [redacted]}",
+            r'{\"password\": hunter2hunter2}': r'{\"password\": [redacted]}',
+            '{"password": hunter2hunter2,"n": 1}': '{"password": [redacted],"n": 1}',
+            '[{"token": abcd9999}]': '[{"token": [redacted]}]',
+            '{"password": true}': '{"password": true}',
+            '{"token": false,"n": 1}': '{"token": false,"n": 1}',
+            '{"api_key": null}': '{"api_key": null}',
+            '{"password": NULL}': '{"password": NULL}',
+            '{"password": nullable1}': '{"password": [redacted]}',
+            '{"password": abc}': '{"password": abc}',
+            '{"name": hunter2hunter2}': '{"name": hunter2hunter2}',
+            '{"password": [1,2]}': '{"password": [1,2]}',
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertEqual(out, want)
+                self.assertEqual(vr.redact(out), out)
+
     def test_private_key_blocks_with_a_begin_marker_but_no_end(self):
         marker = "-----BEGIN PRIVATE KEY-----\n"
         text = marker + "password=hunter2hunter2\n"
