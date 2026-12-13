@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## App redaction of a bare word after a quoted secret key — 2026-12-13
+
+Change on top of `main` df59ee4: `Redact.java` (new `KV_BARE` pattern and `bareWords()`) and `pc-runner/victorbots_runner.py` (JSON literals kept, escaped key form).
+
+* Ran: `scripts/test-jvm.sh` with JDK 17 (rc 0, 0 failed; `RedactTest` 104 passed, 12 failed on the old `Redact.java`); `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` (rc 0); in `pc-runner/`: `test_runner_guards.py` 30 OK (5 subtests fail on the old runner), `test_runner.py` 15 OK (1 skipped), `test_comfyui_preset` 4 OK; `tests/test_verify_comms_apks.py` 19 OK.
+* Not run: no device or emulator; Android's ICU regex engine not exercised. The pattern uses no possessive or atomic construct, but that is read from the ICU documentation, not tested.
+* Still not covered: JSON escaped two or more levels deep; a bare word whose value contains a space; a bare word under a key such as `TOKEN_SECRET_V2`.
+
 ## Docs: droidcommand-AI PR #397 is merged — 2026-12-13
 
 * Checked: GitHub reports #397 merged on 2026-12-03 (`8c95b22`), and droidcommand-AI `main` has the `models` task, `default_id` and `model_used`. The merged contract was not re-compared field by field with `DcaModels`.
