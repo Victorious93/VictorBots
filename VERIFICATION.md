@@ -1,5 +1,10 @@
 # Victorious Framework — VictorBots verification
 
+## Docs: droidcommand-AI PR #397 is merged — 2026-12-13
+
+* Checked: GitHub reports #397 merged on 2026-12-03 (`8c95b22`), and droidcommand-AI `main` has the `models` task, `default_id` and `model_used`. The merged contract was not re-compared field by field with `DcaModels`.
+* Not run: documentation only; no tests, build or device.
+
 ## PC runner redaction gaps — 2026-12-12
 
 Change on top of `main` 09b7251, later merged with `main` f669a9c (#78); the only conflicts were in `CHANGELOG.md` and `VERIFICATION.md`, and both entries were kept: `redact()` in `pc-runner/victorbots_runner.py` rewritten to follow the app's `Redact.java` order; five new tests in `pc-runner/test_runner_guards.py`. No app source changed.
