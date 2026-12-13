@@ -1,5 +1,10 @@
 # Victorious Framework — VictorBots verification
 
+## Docs: droidcommand-AI PR #397 is merged — 2026-12-13
+
+* Checked: GitHub reports #397 merged on 2026-12-03 (`8c95b22`), and droidcommand-AI `main` has the `models` task, `default_id` and `model_used`. The merged contract was not re-compared field by field with `DcaModels`.
+* Not run: documentation only; no tests, build or device.
+
 ## PC runner: background child holding the output open — 2026-12-12
 - Reproduced with two new tests in `pc-runner/test_runner_guards.py` (both failed before the fix), then `test_runner_guards.py` (24), `test_runner.py` (15, 1 skipped) and `test_comfyui_preset` (4) passed on Linux.
 - Not run: `scripts/test-jvm.sh`, the app, and a runner on the owner's PC.
