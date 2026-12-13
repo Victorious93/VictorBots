@@ -8,6 +8,15 @@ Change on top of `main` df59ee4: `Redact.java` (new `KV_BARE` pattern and `bareW
 * Not run: no device or emulator; Android's ICU regex engine not exercised. The pattern uses no possessive or atomic construct, but that is read from the ICU documentation, not tested.
 * Still not covered: JSON escaped two or more levels deep; a bare word whose value contains a space; a bare word under a key such as `TOKEN_SECRET_V2`.
 
+## `SECRET_KEY`-style names in redaction — 2026-12-13
+
+Change in `Redact.java` and `pc-runner/victorbots_runner.py`: `SECRET_KEY`, `SECRET_KEY_BASE`, `AWS_SECRET_ACCESS_KEY` and `secretAccessKey` were passed through.
+
+* Ran: `bash scripts/test-jvm.sh` with JDK 17 (rc 0); `cd pc-runner && python3 -I test_runner_guards.py` (30 OK) and `python3 -I test_runner.py` (15, 1 skipped).
+* Not run: no Android build, emulator or device; Android's ICU regex engine not exercised.
+* Still not covered: other names containing a secret word (for example `TOKEN_SECRET_V2`), and JSON escaped two or more levels deep.
+* After merging `main` (#82): its bare-word pattern now uses the shared key list, so `{"SECRET_KEY": value}` is redacted in the app too (one new check). Re-ran `scripts/test-jvm.sh` (rc 0), `test_runner_guards.py` (31 OK), `test_runner.py` (15, 1 skipped), `test_comfyui_preset` (OK). No APK build.
+
 ## Docs: droidcommand-AI PR #397 is merged — 2026-12-13
 
 * Checked: GitHub reports #397 merged on 2026-12-03 (`8c95b22`), and droidcommand-AI `main` has the `models` task, `default_id` and `model_used`. The merged contract was not re-compared field by field with `DcaModels`.
