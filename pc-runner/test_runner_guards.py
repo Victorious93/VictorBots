@@ -73,6 +73,15 @@ class Redact(unittest.TestCase):
         self.assertNotIn("abcdef123456", vr.redact("curl -H 'authorization: basic dXNlcjpwYXNz'"))
         self.assertNotIn("abc.def-123", vr.redact("sent bearer abc.def-123 to server"))
 
+    def test_secret_key_variable_names(self):
+        for name in ("AWS_SECRET_ACCESS_KEY", "SECRET_KEY", "SECRET_KEY_BASE", "secretAccessKey"):
+            with self.subTest(name=name):
+                self.assertEqual(vr.redact(name + "=fixture1234abcd"), name + "=[redacted]")
+                self.assertEqual(vr.redact('{"%s": "fixture1234abcd"}' % name), '{"%s": "[redacted]"}' % name)
+                escaped = r'{\"%s\": \"%s\"}'
+                self.assertEqual(vr.redact(escaped % (name, "fixture1234abcd")), escaped % (name, "[redacted]"))
+        self.assertEqual(vr.redact("secret_key_file=/etc/x"), "secret_key_file=/etc/x")
+
     def test_key_value_secrets(self):
         for text in ("api_key=hunter2hunter2", "TOKEN: abcd1234", "password = 'p4ssw0rd'", "passwd:xyz789", "secret=abcd"):
             with self.subTest(text=text):

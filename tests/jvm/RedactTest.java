@@ -84,6 +84,13 @@ public final class RedactTest {
     T.eq("very long escaped value is redacted without overflow", "{\\\"token\\\": \\\"[redacted]\\\"} tail", Redact.text(lb.toString()));
 
     // Bare numbers after a quoted secret key. Only the number is replaced.
+    for (String name : new String[] {"AWS_SECRET_ACCESS_KEY", "SECRET_KEY", "SECRET_KEY_BASE", "secretAccessKey"}) {
+      T.eq(name + " is redacted", name + "=[redacted]", Redact.text(name + "=fixture1234abcd"));
+      T.eq(name + " is redacted when quoted", "{\"" + name + "\": \"[redacted]\"}", Redact.text("{\"" + name + "\": \"fixture1234abcd\"}"));
+      T.eq(name + " is redacted in escaped JSON", "{\\\"" + name + "\\\": \\\"[redacted]\\\"}",
+          Redact.text("{\\\"" + name + "\\\": \\\"fixture1234abcd\\\"}"));
+    }
+    T.eq("a path setting that only starts like a key is left", "secret_key_file=/etc/x", Redact.text("secret_key_file=/etc/x"));
     T.eq("numeric JSON secret is redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": 12345678}"));
     T.eq("numeric secret keeps following punctuation", "{\"password\":[redacted],\"n\":1}", Redact.text("{\"password\":12345678,\"n\":1}"));
     T.eq("negative and exponent numbers are redacted", "{\"password\": [redacted]}", Redact.text("{\"password\": -12.5e3}"));
@@ -102,6 +109,7 @@ public final class RedactTest {
     T.eq("bare word with no space after the colon", "{\"api_key\":[redacted]}", Redact.text("{\"api_key\":sk_abc123}"));
     T.eq("bare word under a single-quoted key", "{'token': [redacted]}", Redact.text("{'token': abcd9999}"));
     T.eq("bare word under an escaped quoted key", "{\\\"password\\\": [redacted]}", Redact.text("{\\\"password\\\": hunter2hunter2}"));
+    T.eq("bare word after a quoted SECRET_KEY", "{\"SECRET_KEY\": [redacted]}", Redact.text("{\"SECRET_KEY\": hunter2hunter2}"));
     T.eq("bare word keeps a comma and the next pair", "{\"password\": [redacted],\"n\": 1}", Redact.text("{\"password\": hunter2hunter2,\"n\": 1}"));
     T.eq("bare word keeps whitespace and the next pair", "{\"password\": [redacted] , \"n\": 1}", Redact.text("{\"password\": hunter2hunter2 , \"n\": 1}"));
     T.eq("bare word keeps every closing bracket", "[{\"token\": [redacted]}]", Redact.text("[{\"token\": abcd9999}]"));
