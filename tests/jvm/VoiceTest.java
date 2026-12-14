@@ -158,7 +158,7 @@ public final class VoiceTest {
     T.check("no microphone permission", !mf.contains("RECORD_AUDIO"));
     T.eq("uses-permission entries unchanged (INTERNET, RECEIVE_BOOT_COMPLETED, POST_NOTIFICATIONS)", 3, count(mf, "<uses-permission"));
     T.check("TTS package visibility is a query, not a permission", mf.contains("android.intent.action.TTS_SERVICE") && mf.indexOf("TTS_SERVICE") > mf.indexOf("<queries>") && mf.indexOf("TTS_SERVICE") < mf.indexOf("</queries>"));
-    T.check("no new exported component", count(mf, "android:exported=\"true\"") == 2);
+    T.check("no exported component beyond MainActivity, QuickAskTile and the text-only ShareActivity (ShareInTest checks that one)", count(mf, "android:exported=\"true\"") == 3);
 
     // dictated text is typed text: the one send path is unchanged
     String sendBody = body(mainc, "private void send()");

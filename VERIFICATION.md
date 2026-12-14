@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Share text to a bot and "Ask a bot" — 2026-12-14
+
+New `ShareIn.java` and `ShareInbox.java` (pure Java), `ShareActivity.java` (Android, exported for two text/plain filters only) and `MainActivity.handleShareOpen`; manifest gains that one activity.
+
+* Ran: `scripts/test-jvm.sh` with JDK 17 (rc 0, 4412 passed, 0 failed; `ShareInTest` 112, `ArtifactShareTest` 437); `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` (rc 0, debug signer SHA-256 `23cefc35…0a6f5b82`); in `pc-runner/`: `test_runner_guards.py` 37 OK, `test_runner.py` 15 OK (1 skipped), `test_comfyui_preset` 4 OK; `tests/test_verify_comms_apks.py` 20 OK.
+* Not run: no emulator or device. The Share sheet and text-selection entries were never shown, the picker was never drawn, and nothing was handed to a real chat. That an editable field keeps its text (no result is returned) is read from the `ACTION_PROCESS_TEXT` contract, not observed. Whether a given app offers PROCESS_TEXT or shares in `text/plain` is up to that app. No TalkBack run; the preview and each bot button carry a spoken description (source checks only).
+* Not covered: a share that arrives only as `ClipData` (no `EXTRA_TEXT`) shows "no text to ask about"; the hand-over lives in the app process, so if Android kills it between the picker and the chat the share is lost and must be repeated.
+
 ## Guided "Connect DroidCommand" setup — 2026-12-14
 
 New `ConnectWizard.java` (pure Java) and `ConnectScreen.java` (Android); entry points in `MainActivity` (Bots first-run card, chat ⇄ picker, `DCA_TEST` result, shared busy rule), `MoreScreens` (menu, route, DroidCommand link button) and `ProvidersScreen` (DroidCommand card). The pin, `DcaBridge`, the manifest and the COMPANION_ASSIST request are unchanged.

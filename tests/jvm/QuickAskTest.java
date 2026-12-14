@@ -116,7 +116,7 @@ public final class QuickAskTest {
     T.check("widget provider meta-data", man.contains("android.appwidget.provider") && man.contains("@xml/ask_widget_info"));
     T.check("shortcut meta-data on the launcher activity", man.contains("android.app.shortcuts") && man.contains("@xml/shortcuts"));
     T.eq("quick-ask action declared once", 1, man.split("com.victorious.bots.QUICK_ASK", -1).length - 1);
-    T.eq("exactly two exported components (MainActivity and QuickAskTile)", 2, man.split("android:exported=\"true\"", -1).length - 1);
+    T.eq("exactly three exported components (MainActivity, QuickAskTile and the text-only ShareActivity)", 3, man.split("android:exported=\"true\"", -1).length - 1);
     T.check("tile service is exported and requires BIND_QUICK_SETTINGS_TILE",
         man.contains("android:name=\".QuickAskTile\"")
             && man.contains("android:permission=\"android.permission.BIND_QUICK_SETTINGS_TILE\"")
