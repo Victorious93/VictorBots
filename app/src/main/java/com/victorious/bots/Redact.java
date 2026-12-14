@@ -29,10 +29,11 @@ public final class Redact {
   private static final String PREFIX = "[A-Za-z0-9_-]{0,64}?";
 
   // A bare JSON number after a quoted secret key: {"password": 12345678} -> {"password": [redacted]}.
+  // The key's closing quote may be escaped any number of times: {\\\"password\\\": 12345678}.
   // Only the number is replaced. The key must be quoted, so unquoted "password: 123" keeps the
   // existing unquoted rule and its 4-character floor.
   private static final Pattern KV_NUMBER =
-      Pattern.compile("(?i)([\"']" + PREFIX + "(?:" + KEYS + ")\\\\?[\"'][ \\t]*[=:][ \\t]*)(-?+\\d++(?:\\.\\d++)?+(?:[eE][+-]?+\\d++)?+)(?![\\w.])");
+      Pattern.compile("(?i)([\"']" + PREFIX + "(?:" + KEYS + ")\\\\*[\"'][ \\t]*[=:][ \\t]*)(-?+\\d++(?:\\.\\d++)?+(?:[eE][+-]?+\\d++)?+)(?![\\w.])");
 
   // A bare word after a quoted secret key: {"password": hunter2hunter2} -> {"password": [redacted]}.
   // The key and separator stay, and so do closing brackets and any punctuation after the value.
@@ -40,7 +41,7 @@ public final class Redact {
   // character class with nothing after it, so there is no backtracking. No possessive or atomic
   // constructs are needed, so ICU on Android reads it the same way.
   private static final Pattern KV_BARE =
-      Pattern.compile("(?i)([\"']" + PREFIX + "(?:" + KEYS + ")\\\\?[\"'][ \\t]*[=:][ \\t]*)(?!\\[redacted\\])([^\\s\"',;]{4,})");
+      Pattern.compile("(?i)([\"']" + PREFIX + "(?:" + KEYS + ")\\\\*[\"'][ \\t]*[=:][ \\t]*)(?!\\[redacted\\])([^\\s\"',;]{4,})");
 
   // Whole private-key blocks, as the PC runner already does. A BEGIN marker without an END marker
   // is left alone rather than redacting the rest of the text.
@@ -104,6 +105,7 @@ public final class Redact {
       while (end > 0 && (v.charAt(end - 1) == '}' || v.charAt(end - 1) == ']' || v.charAt(end - 1) == ')')) end--;
       String core = v.substring(0, end);
       if (core.length() < 4) continue; // same floor as unquoted values
+      if (core.indexOf('\\') >= 0 && core.replace("\\", "").isEmpty()) continue; // only the backslashes of an escaped quote
       if (core.equalsIgnoreCase("true") || core.equalsIgnoreCase("false") || core.equalsIgnoreCase("null")) continue;
       if (b == null) b = new StringBuffer();
       m.appendReplacement(b, "");
@@ -115,8 +117,11 @@ public final class Redact {
   }
 
   /**
-   * JSON nested one level inside another JSON string: {\"token\": \"abcd1234\"}. Only that one
-   * escaping level is handled. A plain scan, not a regex, so long values cannot overflow the stack.
+   * JSON nested inside another JSON string, at any depth: {\"token\": \"abcd1234\"},
+   * {\\\"token\\\": \\\"abcd1234\\\"} and deeper. An odd run of backslashes before a quote is an
+   * escaped quote. The run before the value's opening quote says how deep the value is, and the
+   * same run closes it. A longer odd run inside is a deeper escaped quote and belongs to the value.
+   * A plain scan, not a regex, so long values cannot overflow the stack.
    * The escaped quotes stay. An unterminated value is redacted to the end of its line; an empty one
    * is left, as for plain quoted values.
    */
@@ -129,14 +134,16 @@ public final class Redact {
     while (i < s.length()) {
       int keyEnd = secretWordEnd(word, s, i);
       if (keyEnd < 0) { i++; continue; }
-      int p = escapedQuote(s, keyEnd);          // optional \" after the key
-      if (p < 0) p = keyEnd;
+      int p = keyEnd;
+      int kr = quoteRun(s, keyEnd);             // optional escaped quote after the key, any depth
+      if (kr > 0) p = keyEnd + kr + 1;
       while (p < s.length() && (s.charAt(p) == ' ' || s.charAt(p) == '\t')) p++;
       if (p >= s.length() || (s.charAt(p) != ':' && s.charAt(p) != '=')) { i = keyEnd; continue; }
       p++;
       while (p < s.length() && (s.charAt(p) == ' ' || s.charAt(p) == '\t')) p++;
-      int v = escapedQuote(s, p);               // opening \" of the value
-      if (v < 0) { i = keyEnd; continue; }
+      int n = quoteRun(s, p);                   // backslashes before the opening quote of the value
+      if (n == 0) { i = keyEnd; continue; }
+      int v = p + n + 1;
       // Walk the value. Inside one escaping level, \" closes it; \\\" is an escaped quote in the
       // value; \\\\ is an escaped backslash. Any other backslash run before a quote ends the
       // enclosing string, so stop before that quote.
@@ -152,10 +159,15 @@ public final class Redact {
         int run = k - j;
         boolean quote = k < s.length() && s.charAt(k) == '"';
         if (!quote) { j = k; continue; }
-        int mod = run % 4;
-        if (mod == 1) { end = k - 1; close = k + 1; break; }   // \" closes the value
-        if (mod == 3) { j = k + 1; continue; }                  // escaped quote inside the value
-        end = k; close = k; break;                              // even run: the quote is not escaped, it ends the enclosing string
+        if (n == 1) {
+          int mod = run % 4;
+          if (mod == 1) { end = k - 1; close = k + 1; break; }   // \" closes the value
+          if (mod == 3) { j = k + 1; continue; }                  // escaped quote inside the value
+          end = k; close = k; break;                              // even run: the quote is not escaped, it ends the enclosing string
+        }
+        if (run == n) { end = j; close = k + 1; break; }          // the same run that opened the value closes it
+        if (run > n && run % 2 == 1) { j = k + 1; continue; }     // a deeper escaped quote inside the value
+        end = j; close = j; break;                                // a shallower or even run ends the enclosing string
       }
       if (end < 0) { end = s.length(); close = s.length(); }
       if (end == v) { i = v; continue; }        // empty value
@@ -181,10 +193,16 @@ public final class Redact {
     return c == '_' || c == '-' || (c < 128 && Character.isLetterOrDigit(c));
   }
 
-  /** If a single backslash followed by a quote starts at p, returns the index after the quote, else -1. */
-  private static int escapedQuote(String s, int p) {
-    if (p + 1 < s.length() && s.charAt(p) == '\\' && s.charAt(p + 1) == '"' && (p == 0 || s.charAt(p - 1) != '\\')) return p + 2;
-    return -1;
+  /**
+   * If an odd run of backslashes followed by a quote starts at p (and the run does not start earlier),
+   * returns the length of the run, else 0. An even run is an escaped backslash and a plain quote.
+   */
+  private static int quoteRun(String s, int p) {
+    if (p >= s.length() || s.charAt(p) != '\\' || (p > 0 && s.charAt(p - 1) == '\\')) return 0;
+    int k = p;
+    while (k < s.length() && s.charAt(k) == '\\') k++;
+    if (k >= s.length() || s.charAt(k) != '"') return 0;
+    return ((k - p) & 1) == 1 ? k - p : 0;
   }
 
   public static String snippet(String s, int max, String... known) {
