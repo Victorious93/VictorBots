@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## GitHub presence and documentation — 2026-12-14
+
+Documentation only, on top of `main` 83ada6d (#91): MIT `LICENSE`, rewritten README top, `docs/FEATURES.md`, `CONTRIBUTING.md`, `SECURITY.md`, issue and pull request templates, CHANGELOG. Ten screenshots were copied unchanged from the CI emulator smoke test artifact `emulator-smoke-screenshots` of run 49314783389 (`main` 83ada6d, API 30 emulator); the six existing 0.2.0 screenshots are unchanged. No app, runner or workflow code changed.
+
+* Ran: see the pull request for the local test results. Relative links and anchors in the new and changed Markdown files were checked by script; the issue templates parse as YAML.
+* Not run: no emulator or device by this change. The screenshots are emulator captures, not a physical phone.
+
 ## README status of droidcommand-AI PR #397 — 2026-12-14
 
 Documentation only. README still called droidcommand-AI #397 unmerged; `gh api` shows it merged on 2026-12-03, as `docs/ROADMAP.md` already said. No code changed, so no build or tests were run here; nothing about the model picker is newly verified.

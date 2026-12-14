@@ -2,6 +2,13 @@
 
 ## Unreleased (schema v8)
 
+### Added (GitHub presence and documentation; no code change)
+- MIT license in `LICENSE` (© 2026 Victorious Framework). The README license section now says so and lists the third-party notices that are kept: the Apache-2.0 Gradle wrapper and the MIT pack validator copied from `victorbots-packs` for tests.
+- README top rewritten: hero with the pitch, CI, license, Android 9+ and version badges, what it is, screenshots, key features, how it pairs with DroidCommand AI, a quick start that builds the debug APK from source (there is no Release yet), privacy and security highlights, and a documentation index. The existing detailed feature table and lower sections are kept.
+- `docs/FEATURES.md`: feature list, plus ten real screenshots from the CI emulator smoke test on `main` `83ada6d` (API 30 emulator), copied unchanged into `docs/screenshots/`.
+- `CONTRIBUTING.md`, `SECURITY.md`, bug and feature issue templates, and a pull request template.
+- Documentation only; no app, runner or CI code changed. Not run on a device.
+
 ### Fixed (phone routines were usually recorded as missed; no schema change)
 - Android wakes phone routines from a 15-minute periodic job that is not lined up with the scheduled time, but a run more than 90 seconds late counted as missed, and "skip" is the default. A daily routine on an awake phone was therefore usually skipped with "The phone was not awake". A phone run is now missed only when it is more than 30 minutes late, so a run can start up to 30 minutes after its time. PC routines are unchanged. Not run on a device.
 
