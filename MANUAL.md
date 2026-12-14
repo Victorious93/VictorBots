@@ -12,7 +12,7 @@ Plain rules first: **a bot's words are never proof that work happened**, **nothi
 | Team rounds, memory suggestions, summaries | each bot's own profile | A bot whose profile is unreachable reports its failure; others continue. |
 | PC jobs and PC routines | your PC runner | Phone offline: they keep running; the phone shows the last reported state and catches up when it reconnects. PC offline: a job you start fails to send (you are told); a routine's scheduled time is *missed* or run once later, per its setting. |
 | DroidCommand jobs | this phone, in DroidCommand, after you tap **Allow** there | DroidCommand missing/old: refused, job becomes *outcome unknown*, never repeated. |
-| Phone routines | this phone, when Android wakes the app (about every 15 min at best; later in battery saver) | Phone off: the run is *missed* (or run once when it wakes). |
+| Phone routines | this phone, when Android wakes the app (about every 15 min at best; later in battery saver) | A run can start up to 30 minutes after its set time. Later than that (for example the phone was off), it is *missed* (or run once when it wakes). |
 
 ## 2. Provider profiles (cloud)
 

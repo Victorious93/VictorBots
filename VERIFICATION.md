@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Phone routines recorded as missed on an awake phone — 2026-12-14
+
+Change in `Routines.java` (`GRACE_MS` 90 s → 30 min, new `PERIOD_MS`) and `RoutineService.java` (uses `PERIOD_MS`; same value as before).
+
+* Ran: `bash scripts/test-jvm.sh` (rc 0). With `GRACE_MS` back at 90 s, `RoutineAttachTest` has 2 failures.
+* Not run: no Android build, emulator or device. That Android runs a periodic job anywhere inside its period is read from the `JobInfo.Builder.setPeriodic` contract, not measured here. Doze can defer longer than 30 minutes; such a run is still reported missed.
+
 ## Redaction of JSON escaped two or more levels deep — 2026-12-13
 
 Change on top of `main` 1228108 (#83): `Redact.java` (`escapedJson` handles any odd backslash run before a quote; `KV_NUMBER` and `KV_BARE` accept any number of backslashes before the key's closing quote) and `pc-runner/victorbots_runner.py` (same rule in `_redact_escaped_json`, `_KV_NUMBER` and `_KV`).
