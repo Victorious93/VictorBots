@@ -26,6 +26,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 | Memory | More → Memory | Per bot, editable, searchable, deletable. Optional project-shared memory, off by default. Suggestions are inert until accepted. |
 | Skills | More → Skills | Four bundled workflows plus your own. A skill is only text and grants nothing. |
 | Bot packs | More → Bot packs | Official `Victorious93/victorbots-packs` store or a public GitHub repository, pinned to a commit, with a review screen. Installed bots start in Approval mode. |
+| Character card import | Bots screen → Import character card… (also More → Bot packs) | Character Card V2, V1 and simple V3 from a `.json`, a `.png` with a `chara`/`ccv3` chunk, or pasted JSON. Every field is shown on a review screen; nothing is saved until you tap Create this bot. Optional avatar from the PNG. See [MANUAL](../MANUAL.md). |
 
 ## Work and automation
 

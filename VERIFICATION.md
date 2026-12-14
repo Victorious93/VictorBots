@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Character card import — 2026-12-14
+
+New `CharacterCard.java` (pure Java) and `CardScreen.java` (Android); `MainActivity` gains `readBoundedBytes`, `saveAvatarBytes` (split out of the existing avatar saver), request code `CARD` and the Bots-screen button; `MoreScreens` and `PackScreens` gain the route and entry card. No manifest, permission or schema change.
+
+* Ran: `scripts/test-jvm.sh` with JDK 17 (rc 0, 4626 passed, 0 failed; `CharacterCardTest` 99); `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` (rc 0, debug signer SHA-256 `23cefc35…0a6f5b82`); in `pc-runner/`: `test_runner_guards.py` 37 OK, `test_runner.py` 15 OK (1 skipped), `test_comfyui_preset` 4 OK; `tests/test_verify_comms_apks.py` 20 OK.
+* Not run: no emulator or device. The file picker was never opened, no real card from a card site was imported, the review screen and image preview were never drawn, no bot was created through the screen and no avatar was saved from a card. Test PNGs are built in the test (1×1 header, no image data), so real image decoding is not covered. No TalkBack run (source checks only).
+* Not covered: compressed `iTXt` cards are refused rather than inflated; lorebooks, V3 assets and alternate greetings are not imported; the screen's state is lost if Android recreates the activity (pick the file again).
+
 ## Share text to a bot and "Ask a bot" — 2026-12-14
 
 New `ShareIn.java` and `ShareInbox.java` (pure Java), `ShareActivity.java` (Android, exported for two text/plain filters only) and `MainActivity.handleShareOpen`; manifest gains that one activity.
