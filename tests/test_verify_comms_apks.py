@@ -169,7 +169,12 @@ class FleetApkCommandTest(unittest.TestCase):
         self.fake_tool("aapt", f"""
 packages = {dict(APP.PACKAGES)!r}
 role = apk.stem
-version = "1.0-fleet-hosted-test" if role == "droidcommand" else "0.2.0"
+version = "0.2.0"
+if role == "droidcommand":
+    import zipfile
+    with zipfile.ZipFile(apk) as zipped:
+        version = ("1.0-fleet-hosted-test" if any(n.startswith("lib/") for n in zipped.namelist())
+                   else "0.0.0-fleet-draft-fixture")
 assert sys.argv[1:3] == ["dump", "badging"]
 print(f"package: name='{{packages[role]}}' versionCode='2' versionName='{{version}}'")
 print("sdkVersion:'33'" if role == "victorsms" else "sdkVersion:'28'")
@@ -249,8 +254,45 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
             pins.extend(("--archive-pin", role, digest, str(archive)))
         return pins
 
+    def report_args(self, api, **overrides):
+        report = {
+            "package": "ai.droidcommand.app",
+            "version_name": "0.0.0-fleet-draft-fixture",
+            "min_sdk": 28,
+            "native_libraries": False,
+            "ci_payload_match": True,
+            "signer_verified": True,
+            "device_tested": False,
+            "ci_commit": self.COMMIT,
+            "ci_archive_sha256": "d" * 64,
+            "sha256": hashlib.sha256(self.paths["droidcommand"].read_bytes()).hexdigest(),
+            "signer_sha256": self.PIN,
+            "signature_device_api": api,
+        }
+        path = self.root / "verified.json"
+        path.write_text(json.dumps({**report, **overrides}), encoding="utf-8")
+        return ["--isolated-droidcommand-report", str(path)]
+
+    def test_arm_acceptance_refuses_missing_or_cross_bound_fixture_evidence(self):
+        self.fake_zip("droidcommand", "classes.dex")
+        flags = ["--acceptance-preflight", "--device-abi", "arm64-v8a", "--device-api", "34",
+                 *self.archive_pins()]
+        for extra in ([], self.report_args(34, sha256="f" * 64)):
+            result = self.invoke(hosted=False, extra=flags + extra)
+            self.assertEqual(1, result.returncode, result.stderr)
+            self.assertEqual("", result.stdout)
+            self.assertIn("fixture", result.stderr)
+        for key, value in (("signature_device_api", 35), ("ci_payload_match", 1),
+                           ("signer_sha256", "f" * 64), ("ci_commit", "f" * 40),
+                           ("native_libraries", True), ("device_tested", True),
+                           ("ci_archive_sha256", "not-a-digest")):
+            with self.subTest(key=key):
+                result = self.invoke(hosted=False, extra=flags + self.report_args(34, **{key: value}))
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertEqual("", result.stdout)
+
     def test_acceptance_requires_all_archive_pins_and_explicit_variant(self):
-        self.fake_zip("droidcommand", "lib/arm64-v8a/libfixture.so")
+        self.fake_zip("droidcommand", "classes.dex")
         pins = self.archive_pins()
         strict = ["--acceptance-preflight"]
         arm = ["--device-abi", "arm64-v8a"]
@@ -265,15 +307,16 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
                 self.assertIn(reason, result.stderr)
                 self.assertEqual("", result.stdout)
 
-        result = self.invoke(hosted=False, extra=strict + arm + pins + ["--device-api", "34"])
+        result = self.invoke(hosted=False, extra=strict + arm + pins + ["--device-api", "34"] + self.report_args(34))
         self.assertEqual(0, result.returncode, result.stderr)
         evidence = json.loads(result.stdout)
         self.assertTrue(evidence["all_artifact_archives_verified"])
         self.assertEqual("arm64-v8a", evidence["selected_device_abi"])
+        self.assertTrue(evidence["isolated_droidcommand_report_matched"])
         self.assertFalse(evidence["three_app_handoff_run"])
 
     def test_acceptance_rejects_a_package_newer_than_the_phone(self):
-        self.fake_zip("droidcommand", "lib/arm64-v8a/libfixture.so")
+        self.fake_zip("droidcommand", "classes.dex")
         pins = self.archive_pins()
         flags = ["--acceptance-preflight", "--device-abi", "arm64-v8a", *pins]
         missing = self.invoke(hosted=False, extra=flags)
@@ -281,12 +324,12 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
         self.assertIn("target Android API", missing.stderr)
         self.assertEqual("", missing.stdout)
 
-        too_old = self.invoke(hosted=False, extra=[*flags, "--device-api", "32"])
+        too_old = self.invoke(hosted=False, extra=[*flags, "--device-api", "32", *self.report_args(32)])
         self.assertNotEqual(0, too_old.returncode)
         self.assertIn("victorsms: requires Android API 33", too_old.stderr)
         self.assertEqual("", too_old.stdout)
 
-        exact = self.invoke(hosted=False, extra=[*flags, "--device-api", "33"])
+        exact = self.invoke(hosted=False, extra=[*flags, "--device-api", "33", *self.report_args(33)])
         self.assertEqual(0, exact.returncode, exact.stderr)
         evidence = json.loads(exact.stdout)
         self.assertEqual(33, evidence["selected_device_api"])
