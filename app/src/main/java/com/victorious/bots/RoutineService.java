@@ -26,7 +26,7 @@ public final class RoutineService extends JobService {
       js.cancel(JOB_ID);
       return;
     }
-    js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(c, RoutineService.class)).setPeriodic(15 * 60 * 1000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
+    js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(c, RoutineService.class)).setPeriodic(Routines.PERIOD_MS).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
   }
 
   /** Builds and stores one routine run: user instruction + model reply, in a chat named after the routine. */

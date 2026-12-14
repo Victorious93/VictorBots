@@ -46,6 +46,13 @@ public final class RoutineAttachTest {
     // run_once policy runs a late one.
     e.db.update("UPDATE routines SET missed='run_once',next_run=?", due - 7_200_000);
     T.eq("run_once policy runs a late routine once", 1, Routines.tick(e.db, due + 9000, ok).started);
+    // Android wakes the app somewhere inside each period, so ordinary lateness is not a missed run.
+    e.db.update("UPDATE routines SET missed='skip',next_run=?", due + 20_000);
+    Routines.Tick late = Routines.tick(e.db, due + 20_000 + 2 * Routines.PERIOD_MS - 1000, ok);
+    T.eq("a run nearly two periods late still runs under 'skip'", 1, late.succeeded);
+    T.eq("  and is not reported as missed", 0, late.missed);
+    e.db.update("UPDATE routines SET next_run=?", due + 30_000);
+    T.eq("later than two periods is missed", 1, Routines.tick(e.db, due + 30_000 + 2 * Routines.PERIOD_MS + 1000, ok).missed);
     // Failure is recorded as failed (e.g. policy refused), not success.
     e.db.update("UPDATE routines SET next_run=?", due + 60_000);
     Routines.Tick f = Routines.tick(e.db, due + 61_000, r -> { throw new Gateway.Denied("Policy keeps unattended work on your PC; it never falls back to cloud."); });
