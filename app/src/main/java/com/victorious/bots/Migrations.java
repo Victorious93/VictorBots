@@ -10,7 +10,7 @@ import java.util.List;
  * foreign_key_check afterwards.
  */
 public final class Migrations {
-  public static final int VERSION = 8;
+  public static final int VERSION = 9;
 
   /** The schema shipped in VictorBots 0.1.0 (database version 1), unchanged. */
   public static List<String> v1() {
@@ -246,6 +246,23 @@ public final class Migrations {
     return s;
   }
 
+  /**
+   * 0.8.x: chat search. A full-text index over finished messages ({@code status='done'}), the same FTS4 module the
+   * memory search has used since v1, kept in step by triggers so every insert path (chat, teams, routines, restore)
+   * is covered without code changes. A message is indexed when it is finished, dropped when it is replaced or
+   * deleted (also by cascade), and streaming updates of a waiting reply touch only an absent row. Existing finished
+   * messages are indexed once during the upgrade. Additive: no existing table or column changes.
+   */
+  public static List<String> v9() {
+    List<String> s = new ArrayList<>();
+    s.add("CREATE VIRTUAL TABLE messages_fts USING fts4(body)");
+    s.add("INSERT INTO messages_fts(docid,body) SELECT id,body FROM messages WHERE status='done'");
+    s.add("CREATE TRIGGER messages_fts_ai AFTER INSERT ON messages WHEN new.status='done' BEGIN INSERT INTO messages_fts(docid,body) VALUES(new.id,new.body); END");
+    s.add("CREATE TRIGGER messages_fts_au AFTER UPDATE OF body,status ON messages BEGIN DELETE FROM messages_fts WHERE docid=old.id; INSERT INTO messages_fts(docid,body) SELECT new.id,new.body WHERE new.status='done'; END");
+    s.add("CREATE TRIGGER messages_fts_ad AFTER DELETE ON messages BEGIN DELETE FROM messages_fts WHERE docid=old.id; END");
+    return s;
+  }
+
   public static void run(Db db, List<String> sql) {
     for (String s : sql) db.exec(s);
   }
@@ -260,6 +277,7 @@ public final class Migrations {
     if (from < 6) run(db, v6());
     if (from < 7) run(db, v7());
     if (from < 8) run(db, v8());
+    if (from < 9) run(db, v9());
   }
 
   private Migrations() {}

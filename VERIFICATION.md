@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Chat search (schema v9) — 2026-12-14
+
+New `ChatSearch.java` (pure Java) and `SearchScreen.java` (Android); `Migrations.v9` (FTS4 `messages_fts` plus three triggers, backfill of finished messages); `MainActivity.openAt`, a one-time scroll to the found message in direct and team chats, menu entries and a Bots-screen button; `Ui.markFound`; `MoreScreens` route and menu item.
+
+* Ran: `scripts/test-jvm.sh` with JDK 17 (rc 0, 4725 passed, 0 failed; `ChatSearchTest` 84, run against a real SQLite database through the JDBC test driver, including the v8→v9 upgrade); `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` (rc 0, debug signer SHA-256 `23cefc35…0a6f5b82`); in `pc-runner/`: `test_runner_guards.py` OK, `test_runner.py` OK (1 skipped), `test_comfyui_preset` OK; `tests/test_verify_comms_apks.py` OK.
+* Not run: no emulator or device. The search screen, the highlight, opening a chat at a message and the outline were never drawn. The v9 upgrade (FTS4 table, triggers, backfill) ran on the desktop SQLite of the JDBC driver, not on Android's SQLite; FTS4 itself is already used by memory search since v1. How long the backfill takes on a phone with a large history was not measured. No TalkBack run (source checks only).
+* Not covered: FTS4's default tokenizer folds case for ASCII letters only, so non-ASCII words must match case exactly; words inside other words are not found; Markdown symbols show as typed in snippets.
+
 ## Character card import — 2026-12-14
 
 New `CharacterCard.java` (pure Java) and `CardScreen.java` (Android); `MainActivity` gains `readBoundedBytes`, `saveAvatarBytes` (split out of the existing avatar saver), request code `CARD` and the Bots-screen button; `MoreScreens` and `PackScreens` gain the route and entry card. No manifest, permission or schema change.

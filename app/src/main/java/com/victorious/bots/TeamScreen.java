@@ -122,6 +122,13 @@ final class TeamScreen {
     }, null);
   }
 
+  /** A message to scroll to once when this team chat is drawn next (chat search); 0 = none. Never saved. */
+  private long focusMessage;
+
+  void focus(long messageId) {
+    focusMessage = messageId;
+  }
+
   void chat(LinearLayout page, long chatId) {
     JSONObject chat = app.db.one("SELECT * FROM chats WHERE id=?", chatId);
     if (chat == null) {
@@ -155,12 +162,14 @@ final class TeamScreen {
     // Only the last owner message can be edited or re-run, and not while a round is running or anything is pending.
     final long roundUser = running ? 0 : ChatHistory.teamRoundUserId(ChatHistory.from(items));
     if (editUserId != 0 && editUserId != roundUser) editUserId = 0;
+    View focus = null;
     for (JSONObject m : items) {
       boolean user = m.optString("role").equals("user");
       boolean notice = m.optString("kind").equals("notice");
       String status = m.optString("status");
       String raw = m.optString("body");
       LinearLayout b = ui.card(messages);
+      if (focusMessage != 0 && m.optLong("id") == focusMessage) focus = b;
       b.setBackground((user ? ui.bg(Ui.USER_BUBBLE, 18, Ui.ACCENT2) : ui.bg(Ui.CARD, 18)));
       long author = m.optLong("author");
       String label = user ? "YOU" : notice ? "NOTICE" : (names.containsKey(author) ? names.get(author).toUpperCase(Locale.ROOT) : "BOT");
@@ -213,7 +222,15 @@ final class TeamScreen {
     }
     ScrollView sv = ui.scroll(messages);
     page.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
-    sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+    if (focusMessage != 0 && focus == null) ui.toast("That message is no longer shown in this chat");
+    focusMessage = 0;
+    if (focus != null) {
+      View target = focus;
+      Ui.markFound(ui, target);
+      sv.post(() -> sv.scrollTo(0, Math.max(0, target.getTop() - ui.dp(12))));
+    } else {
+      sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+    }
     JSONObject round = app.db.one("SELECT * FROM rounds WHERE chat=? ORDER BY id DESC LIMIT 1", chatId);
     if (running) page.addView(ui.button("■  Stop this round", () -> app.stopRound(chatId), false));
     else if (round != null) page.addView(ui.text("Last round: " + round.optString("state") + (round.optString("reason").isEmpty() ? "" : " — " + round.optString("reason")) + " · " + round.optLong("turns") + " turns · " + round.optLong("tokens") + " tokens" + (round.optInt("tokens_estimated") == 1 ? " (partly estimated)" : " (reported)"), 11, Ui.MUTED));
@@ -311,7 +328,7 @@ final class TeamScreen {
   private void menu(JSONObject chat, Teams.Config cfg, List<Mentions.Member> members) {
 
     long id = chat.optLong("id");
-    ui.choose("Team chat", new String[] {"Reply mode and limits…", "Mute / unmute a member…", "Add a member…", "Remove a member…", "Delete this chat"}, w -> {
+    ui.choose("Team chat", new String[] {"Reply mode and limits…", "Mute / unmute a member…", "Add a member…", "Remove a member…", "Delete this chat", "Search this chat"}, w -> {
       switch (w) {
         case 0: limits(id, cfg); break;
         case 1: {
@@ -333,6 +350,7 @@ final class TeamScreen {
           ui.choose("Remove", n, k -> { try { Teams.removeMember(app.db, id, members.get(k).id); h.refresh(); } catch (IllegalArgumentException e) { ui.info("Not removed", e.getMessage()); } });
           break;
         }
+        case 5: h.go("More", "search", id); break;
         default:
           ui.confirm("Delete this team chat?", "Messages in it are deleted. The bots, their own conversations and memory are not.", "Delete", () -> {
             app.stopRound(id);

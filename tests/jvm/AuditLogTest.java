@@ -69,7 +69,7 @@ public final class AuditLogTest {
     T.eq("and recovers", 1, b.list().size());
 
     // No schema change was needed.
-    T.eq("schema is v8 (per-bot DroidCommand model only; the audit log needs no table)", 8, Migrations.VERSION);
+    T.eq("schema is v9 (chat search index only; the audit log needs no table)", 9, Migrations.VERSION);
     T.done();
   }
 }
