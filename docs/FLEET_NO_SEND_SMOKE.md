@@ -26,12 +26,14 @@ The [isolated DroidCommand evidence run](https://github.com/Victorious93/droidco
 
 Only after verification, use a **new local ZIP** containing the one verified signed APK for the preflight's DroidCommand archive pin. For example, choose an unused output path and run `zip -j "$DCA_ZIP" "$DCA_APK"`, then `sha256sum "$DCA_ZIP"`. Keep that digest separate from the Actions evidence ZIP. The local ZIP only binds the tested file bytes; it is not an Actions artifact, a new source attestation, or a substitute for the independent signer pin. Save the signed-fixture verifier’s JSON output locally. Preflight requires that report and matches its APK digest, signer, source commit and target API to the selected APK. A hand-edited or untrusted report is not proof; generate it with the pinned fixture verifier and the exact evidence ZIP. Keep the owner's signing key local; do not put it in either ZIP. There is currently no eligible signed kit.
 
-These peer archives were listed for green runs on December 14, 2026. They are candidates, not verified APKs; check expiration, download hashes, identities, and signers before use. If either expires, replace it with a fresh eligible exact-head artifact, not an older APK:
+These newer peer archives were listed on December 14, 2026. The hashes below identify the ZIPs, not the APK signers. Check expiration, exact-run provenance, download hashes, identities and signers before use. If either expires, replace it with a fresh eligible exact-head artifact.
 
 | Candidate | Exact head | GitHub-listed ZIP SHA-256 |
 | --- | --- | --- |
-| [VictorBots debug](https://github.com/Victorious93/VictorBots/actions/runs/49244357284/artifacts/16731265909) | `fd48a4d747c8ac8588844761e07b54496e803aaf` | `f65d74df3e52a66206a5492e9566ece13333938a0c2f28a87d665b5be2768353` |
-| [VictorSMS standard ARM64](https://github.com/Victorious93/victorsms/actions/runs/49239417305/artifacts/16727719988) | `3709dc70eed2f0fa1592e97a285d41d37f6fd3da` | `b4dfa92a129640ab15138f52fe0c005bceb4f2017f2fe6bcd0a354a91b7da80a` |
+| [VictorBots debug](https://github.com/Victorious93/VictorBots/actions/runs/49314783123/artifacts/16769245174) | `83ada6d427cbcb1c35a7847c61f9e60b2cf88312` | `1231d69438bf4afc15decb45c5b899eac151d72f15e3930eb43b8e19918e0b8e` |
+| [VictorSMS standard ARM64](https://github.com/Victorious93/victorsms/actions/runs/49365638616/artifacts/16796642079) | `ecf3eb28717b0a4e3e10a7a8a535a714c2f8b8c4` | `d682e54522e42c2a5ed710bd4afe5d51dcffd9aecc2529383f10bb0b15ac8d4c` |
+
+The VictorBots SDK build and documented-signer check passed; its optional Gradle job failed. Its [separate exact-head emulator run](https://github.com/Victorious93/VictorBots/actions/runs/49314783389) passed. All jobs on the VictorSMS run passed. Neither established a signed DroidCommand fixture or a three-app acceptance result.
 
 ### Historical evidence (not eligible for acceptance)
 
@@ -78,3 +80,20 @@ Use the target's [Android API level](https://developer.android.com/guide/topics/
 5. Revoke the fixture conversation’s assistant access and verify it is no longer listable. A preexisting handoff screen must not stage another draft after revocation. Record refusal or why the check could not be attempted. Then revoke VictorSMS's test pairing and verify a read-back from the old receipt and a new staging attempt are refused. The negative staging checks must not create a second draft. Remove the fixture and clear the test device after recording results.
 
 Record each outcome separately: APK identity; pairing/discovery; one distinct draft; decline and status; revocation; Android/ABI; and whether local inference was used. Use pass/fail/not-run per row. Record no delivery callback separately. Mark it not run unless the integration test observes an explicit zero with instrumentation; no SIM, a UI status, or the receiver-only test cannot prove the combined callback assertion. Do not enable sending or insert a SIM to collect evidence. Record synthetic IDs only; do not capture tokens, real messages, or personal accounts. An emulator result is not physical-device verification.
+
+
+### Acceptance record (copy for one run)
+
+Use **pass**, **fail**, or **not run** for each row. A blank or missing observation is not a pass. Keep the actual evidence local; this summary does not need the draft ID, recipient, message text, credentials, or conversation identifier. The APK pins belong in the table above.
+
+| Check | Status | Minimal evidence to record |
+| --- | --- | --- |
+| Package identity and separate isolation | Not run | Both verifier results matched; target API, ABI and device type |
+| Scoped pairing and fixture discovery | Not run | Only approved synthetic archive was listed |
+| Exactly one draft staged | Not run | One distinct staged draft; negative staging did not add another |
+| Owner declined and correlated read-back | Not run | Same draft matched; `declined` / `owner_declined` / `delivery_confirmed: false` |
+| Conversation and pairing revocation | Not run | Expected list, stage and status refusals observed |
+| No delivery callback | Not run | Instrumentation observed zero for this run; no SIM or UI text is not proof |
+| No inference | Not run | Used **Write without AI**, no model involved |
+
+Only all passing rows on the authorized setup establish the intended acceptance. Name the first blocked stage if any row is not run; never turn a partial result into a full pass.
