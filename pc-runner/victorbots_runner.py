@@ -52,7 +52,8 @@ _PEM_END = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
 TERMINAL = {"completed", "failed", "cancelled"}
 
 # JSON nested inside another JSON string at any depth, e.g. {\"token\": \"abcd1234\"} or
-# {\\\"token\\\": \\\"abcd1234\\\"}. An odd run of backslashes before a quote is an escaped quote.
+# {\\\"token\\\": \\\"abcd1234\\\"}, and the same with single quotes (Python or JavaScript style):
+# {\'token\': \'abcd1234\'}. An odd run of backslashes before a quote is an escaped quote.
 # The run before the value's opening quote says how deep the value is, and the same run closes it;
 # a longer odd run inside is a deeper escaped quote and belongs to the value. The escaped quotes
 # are kept. Plain scan, linear time.
@@ -60,23 +61,25 @@ _ESCAPED_KEY = re.compile(r"(?i)" + _KEYS)
 _WORD = re.compile(r"[A-Za-z0-9_-]")
 _BS = chr(92)
 _EQ = _BS + '"'
+_ESQ = _BS + "'"
+_QUOTES = "\"'"
 
 
 def _quote_run(s, p):
-    # Length of an odd run of backslashes that starts at p and is followed by a quote, else 0.
+    # Length of an odd run of backslashes that starts at p and is followed by a quote (" or '), else 0.
     # An even run is an escaped backslash and a plain quote.
     if p >= len(s) or s[p] != _BS or (p > 0 and s[p - 1] == _BS):
         return 0
     k = p
     while k < len(s) and s[k] == _BS:
         k += 1
-    if k >= len(s) or s[k] != '"':
+    if k >= len(s) or s[k] not in _QUOTES:
         return 0
     return k - p if (k - p) % 2 == 1 else 0
 
 
 def _redact_escaped_json(s):
-    if _EQ not in s:
+    if _EQ not in s and _ESQ not in s:
         return s
     out, copied, i = [], 0, 0
     while True:
@@ -91,6 +94,8 @@ def _redact_escaped_json(s):
         kr = _quote_run(s, key_end)
         if kr:
             p = key_end + kr + 1
+        elif key_end < len(s) and s[key_end] in _QUOTES:  # plain quote after the key
+            p = key_end + 1
         while p < len(s) and s[p] in " \t":
             p += 1
         if p >= len(s) or s[p] not in ":=":
@@ -101,11 +106,12 @@ def _redact_escaped_json(s):
         n = _quote_run(s, p)
         if not n:
             continue
+        vq = s[p + n]  # the value's quote character, " or '
         v = p + n + 1
         j, end, close = v, -1, -1
         while j < len(s):
             c = s[j]
-            if c in "\r\n\"":
+            if c in "\r\n" or c == vq:
                 end = close = j
                 break
             if c != _BS:
@@ -114,7 +120,7 @@ def _redact_escaped_json(s):
             k = j
             while k < len(s) and s[k] == _BS:
                 k += 1
-            if k >= len(s) or s[k] != '"':
+            if k >= len(s) or s[k] != vq:
                 j = k
                 continue
             run = k - j

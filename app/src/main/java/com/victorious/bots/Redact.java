@@ -118,15 +118,16 @@ public final class Redact {
 
   /**
    * JSON nested inside another JSON string, at any depth: {\"token\": \"abcd1234\"},
-   * {\\\"token\\\": \\\"abcd1234\\\"} and deeper. An odd run of backslashes before a quote is an
-   * escaped quote. The run before the value's opening quote says how deep the value is, and the
+   * {\\\"token\\\": \\\"abcd1234\\\"} and deeper, and the same with single quotes
+   * (Python or JavaScript style): {\'token\': \'abcd1234\'}. An odd run of backslashes before a
+   * quote, double or single, is an escaped quote. The run before the value's opening quote says how deep the value is, and the
    * same run closes it. A longer odd run inside is a deeper escaped quote and belongs to the value.
    * A plain scan, not a regex, so long values cannot overflow the stack.
    * The escaped quotes stay. An unterminated value is redacted to the end of its line; an empty one
    * is left, as for plain quoted values.
    */
   private static String escapedJson(String s) {
-    if (s.indexOf("\\\"") < 0) return s;
+    if (s.indexOf("\\\"") < 0 && s.indexOf("\\'") < 0) return s;
     Matcher word = SECRET_WORD.matcher(s);
     StringBuilder b = null;
     int copied = 0;
@@ -137,12 +138,14 @@ public final class Redact {
       int p = keyEnd;
       int kr = quoteRun(s, keyEnd);             // optional escaped quote after the key, any depth
       if (kr > 0) p = keyEnd + kr + 1;
+      else if (keyEnd < s.length() && (s.charAt(keyEnd) == '"' || s.charAt(keyEnd) == '\'')) p = keyEnd + 1; // plain quote after the key
       while (p < s.length() && (s.charAt(p) == ' ' || s.charAt(p) == '\t')) p++;
       if (p >= s.length() || (s.charAt(p) != ':' && s.charAt(p) != '=')) { i = keyEnd; continue; }
       p++;
       while (p < s.length() && (s.charAt(p) == ' ' || s.charAt(p) == '\t')) p++;
       int n = quoteRun(s, p);                   // backslashes before the opening quote of the value
       if (n == 0) { i = keyEnd; continue; }
+      char vq = s.charAt(p + n);                // the value's quote character, " or '
       int v = p + n + 1;
       // Walk the value. Inside one escaping level, \" closes it; \\\" is an escaped quote in the
       // value; \\\\ is an escaped backslash. Any other backslash run before a quote ends the
@@ -152,12 +155,12 @@ public final class Redact {
       while (j < s.length()) {
         char c = s.charAt(j);
         if (c == '\r' || c == '\n') { end = j; close = j; break; }
-        if (c == '"') { end = j; close = j; break; }
+        if (c == vq) { end = j; close = j; break; }
         if (c != '\\') { j++; continue; }
         int k = j;
         while (k < s.length() && s.charAt(k) == '\\') k++;
         int run = k - j;
-        boolean quote = k < s.length() && s.charAt(k) == '"';
+        boolean quote = k < s.length() && s.charAt(k) == vq;
         if (!quote) { j = k; continue; }
         if (n == 1) {
           int mod = run % 4;
@@ -194,14 +197,14 @@ public final class Redact {
   }
 
   /**
-   * If an odd run of backslashes followed by a quote starts at p (and the run does not start earlier),
+   * If an odd run of backslashes followed by a quote (" or ') starts at p (and the run does not start earlier),
    * returns the length of the run, else 0. An even run is an escaped backslash and a plain quote.
    */
   private static int quoteRun(String s, int p) {
     if (p >= s.length() || s.charAt(p) != '\\' || (p > 0 && s.charAt(p - 1) == '\\')) return 0;
     int k = p;
     while (k < s.length() && s.charAt(k) == '\\') k++;
-    if (k >= s.length() || s.charAt(k) != '"') return 0;
+    if (k >= s.length() || (s.charAt(k) != '"' && s.charAt(k) != '\'')) return 0;
     return ((k - p) & 1) == 1 ? k - p : 0;
   }
 
