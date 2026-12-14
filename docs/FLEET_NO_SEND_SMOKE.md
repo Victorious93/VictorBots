@@ -24,7 +24,7 @@ Before accepting a DroidCommand test artifact, link its exact build definition a
 
 The [isolated DroidCommand evidence run](https://github.com/Victorious93/droidcommand-AI/actions/runs/49249297512) verifies the unsigned package at `825597c0c4766e9338fdfd8ebb82fd2e6037196a`. Its [report ZIP](https://github.com/Victorious93/droidcommand-AI/actions/runs/49249297512/artifacts/16731984592) has GitHub-listed SHA-256 `36851c132d8651f0b66ccbedbb467860d72afc98b90857a2fb19b6a24a974643`. It contains **no APK**. Follow the [owner signing and exact-payload verification instructions](https://github.com/Victorious93/droidcommand-AI/blob/825597c0c4766e9338fdfd8ebb82fd2e6037196a/fleet-draft-fixture/host-checks/README.md#signer-handoff-for-an-isolated-test-device). Require the same verification result to report `ci_payload_match: true`, `signer_verified: true`, and `signature_device_api` matching the intended device. It must still report `device_tested: false`; this is not an install or handoff result.
 
-Only after verification, use a **new local ZIP** containing the one verified signed APK for the preflight's DroidCommand archive pin. For example, choose an unused output path and run `zip -j "$DCA_ZIP" "$DCA_APK"`, then `sha256sum "$DCA_ZIP"`. Keep that digest separate from the Actions evidence ZIP. The local ZIP only binds the tested file bytes; it is not an Actions artifact, a new source attestation, or a substitute for the independent signer pin. Verify that the preflight's DroidCommand `apk_sha256` matches the signed-fixture report. Keep the owner's signing key local; do not put it in either ZIP. There is currently no eligible signed kit.
+Only after verification, use a **new local ZIP** containing the one verified signed APK for the preflight's DroidCommand archive pin. For example, choose an unused output path and run `zip -j "$DCA_ZIP" "$DCA_APK"`, then `sha256sum "$DCA_ZIP"`. Keep that digest separate from the Actions evidence ZIP. The local ZIP only binds the tested file bytes; it is not an Actions artifact, a new source attestation, or a substitute for the independent signer pin. Save the signed-fixture verifier’s JSON output locally. Preflight requires that report and matches its APK digest, signer, source commit and target API to the selected APK. A hand-edited or untrusted report is not proof; generate it with the pinned fixture verifier and the exact evidence ZIP. Keep the owner's signing key local; do not put it in either ZIP. There is currently no eligible signed kit.
 
 These peer archives were listed for green runs on December 14, 2026. They are candidates, not verified APKs; check expiration, download hashes, identities, and signers before use. If either expires, replace it with a fresh eligible exact-head artifact, not an older APK:
 
@@ -55,6 +55,7 @@ python3 scripts/verify-comms-apks.py \
   --acceptance-preflight \
   --device-api "${DEVICE_API:?}" \
   --device-abi arm64-v8a \
+  --isolated-droidcommand-report "${DCA_REPORT:?}" \
   --droidcommand-pin "${TRUSTED_DCA_SHA256:?}" \
   --archive-pin victorbots "${VB_ZIP_SHA256:?}" "${VB_ZIP:?}" \
   --archive-pin droidcommand "${DCA_ZIP_SHA256:?}" "${DCA_ZIP:?}" \
@@ -64,7 +65,7 @@ python3 scripts/verify-comms-apks.py \
   --victorsms "${VS_COMMIT:?}" "${VS_APK:?}"
 ```
 
-Keep the JSON with the run record. Require `all_artifact_archives_verified: true` and `selected_device_abi: arm64-v8a`; the separate fixture verifier, not a hosted flag, establishes isolation. ZIP pins bind selected APK bytes to their archive. Commit labels are supplied by the operator, **not** extracted from or attested by the APK. Identity preflight alone cannot establish source ancestry, installation, runtime compatibility, or a successful handoff. Verify the other pairings in their owner screens instead of treating a package name as permission.
+Keep the JSON with the run record. Require `all_artifact_archives_verified: true`, `selected_device_abi: arm64-v8a`, and `isolated_droidcommand_report_matched: true`; the separate fixture verifier, not a hosted flag, establishes isolation. ZIP pins bind selected APK bytes to their archive. Commit labels are supplied by the operator, **not** extracted from or attested by the APK. Identity preflight alone cannot establish source ancestry, installation, runtime compatibility, or a successful handoff. Verify the other pairings in their owner screens instead of treating a package name as permission.
 
 Use the target's [Android API level](https://developer.android.com/guide/topics/manifest/uses-sdk-element), not its version name. Preflight refuses a higher or ambiguous minimum API and a wrong ABI. Use only an authorized isolated test device without a SIM or live accounts; a primary phone should not change its default SMS app for this test. Neither root, Shizuku, nor a provider model is needed. An architecture label alone does not establish build isolation; do not substitute an ordinary APK or drop the isolation checks to get a passing result.
 
