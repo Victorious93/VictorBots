@@ -24,7 +24,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity implements Host {
-  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47, DCA_MODELS = 48, VOICE = 49, DCA_TEST = 50;
+  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47, DCA_MODELS = 48, VOICE = 49, DCA_TEST = 50, CARD = 51;
   private BotApp app;
   private Ui ui;
   private SharedPreferences prefs;
@@ -457,6 +457,7 @@ public final class MainActivity extends Activity implements Host {
       c.addView(ui.button("Open conversation  →", () -> openBot(id), false));
     }
     body.addView(ui.button("＋  Create a bot", () -> editBot(0), true));
+    body.addView(ui.button("Import character card…", () -> go("More", "cards", 0), false));
     connect.homeCard(body); // below the bot list, so the first screen and its first bot stay where they were
     ui.gap(body, 10);
     body.addView(ui.text("Victorious Framework · v0.2\nChat answers are text. Only a job the backend reports completed counts as work done.", 12, Ui.MUTED));
@@ -1397,6 +1398,13 @@ public final class MainActivity extends Activity implements Host {
           ui.toast("Bot folder chosen");
         }
         else if (request == IMPORT && data.getData() != null) more.importChosen(readBounded(data.getData(), Backup.MAX_BYTES));
+        else if (request == CARD && data.getData() != null) {
+          try {
+            more.cardFile(readBoundedBytes(data.getData(), CharacterCard.MAX_FILE));
+          } catch (IOException e) {
+            more.cardReadFailed(e.getMessage());
+          }
+        }
         else if (request == SAVE_ARTIFACT && data.getData() != null && artifactToSave != null) {
           try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
             out.write(artifactToSave);
@@ -1485,6 +1493,11 @@ public final class MainActivity extends Activity implements Host {
   }
 
   private String readBounded(Uri uri, int max) throws IOException {
+    return new String(readBoundedBytes(uri, max), java.nio.charset.StandardCharsets.UTF_8);
+  }
+
+  /** Reads a picked document once, refusing more than {@code max} bytes. No lasting access is taken. */
+  private byte[] readBoundedBytes(Uri uri, int max) throws IOException {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     try (InputStream in = getContentResolver().openInputStream(uri)) {
       if (in == null) throw new IOException("Cannot open the file.");
@@ -1495,7 +1508,7 @@ public final class MainActivity extends Activity implements Host {
         out.write(b, 0, n);
       }
     }
-    return new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+    return out.toByteArray();
   }
 
   private void handleAttach(Intent data) {
@@ -1541,7 +1554,6 @@ public final class MainActivity extends Activity implements Host {
   }
 
   private void saveAvatar(Uri uri, long id) throws Exception {
-    app.store.bot(id);
     ByteArrayOutputStream data = new ByteArrayOutputStream();
     try (InputStream in = getContentResolver().openInputStream(uri)) {
       if (in == null) throw new IOException("Cannot open image");
@@ -1552,7 +1564,16 @@ public final class MainActivity extends Activity implements Host {
         data.write(b, 0, n);
       }
     }
-    byte[] bytes = data.toByteArray();
+    saveAvatarBytes(data.toByteArray(), id);
+  }
+
+  /**
+   * Shrinks an image to at most 512 pixels and stores it as the bot's avatar (app-private file, never exported). It is
+   * decoded and re-encoded, so text chunks in the source (such as a character card) are not kept in the stored file.
+   */
+  void saveAvatarBytes(byte[] bytes, long id) throws Exception {
+    app.store.bot(id);
+    if (bytes == null || bytes.length > 8 * 1024 * 1024) throw new IOException("Choose an image under 8 MB.");
     BitmapFactory.Options options = new BitmapFactory.Options();
     options.inJustDecodeBounds = true;
     BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
