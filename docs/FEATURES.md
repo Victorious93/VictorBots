@@ -10,6 +10,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 | Starter bots | Bots tab | Chief of Staff, Android Engineer, QA Auditor and Knowledge Keeper. |
 | Separate conversations | Chat screen | Each conversation is stored on the phone. Unsent composer text is kept per conversation. |
 | Chat through DroidCommand AI | Chat screen | Same-phone `COMPANION_ASSIST` text replies. See [How it pairs with DroidCommand AI](../README.md#how-it-pairs-with-droidcommand-ai). |
+| Connect DroidCommand (guided setup) | More → Connect DroidCommand; also a first-run card on the Bots screen, the DroidCommand provider card and the chat's ⇄ picker | Four checks with a fix for each: installed, signing certificate against the pin, pairing and Allow in DroidCommand, and one fixed test ask. Not run on a device yet; see [MANUAL troubleshooting](../MANUAL.md). |
 | Chat through an HTTPS provider | More → Providers | OpenAI-compatible `/chat/completions` over HTTPS, cloud or PC profiles. |
 | Per-bot and per-chat provider | Bot editor, chat menu | A bot inherits the default profile or picks its own profile and model; a chat can switch provider. |
 | Markdown replies | Chat and team chats | Small subset: bold, italic, inline code, code blocks, lists, headings, `http`/`https` links. No HTML. |
