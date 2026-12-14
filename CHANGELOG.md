@@ -2,6 +2,13 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (secrets in escaped single-quoted values were not redacted; no schema change)
+- Python- or JavaScript-style text such as `{'password': \'hunter2hunter2\'}` and `\'api_key\': \'sk-abc\'` passed through unredacted in both the app and the PC runner, at any depth (`\\\'`, `\\\\\\\'` and deeper). The escaped-JSON scan now treats an odd run of backslashes before a single quote like one before a double quote: the run before the value's opening quote sets its depth and the same run closes it, a longer odd run inside is a deeper escaped quote and stays in the value, and a shallower run ends the enclosing string.
+- A plain quote after the key with an escaped value is covered too, for both quote kinds: `{'password': \'x\'}` and `{"password": \"x\"}` (the second one also leaked before).
+- Behavior kept: key, separators and quoting stay and only the value becomes `[redacted]`; `true`/`false`/`null`, values under 4 characters in bare form, non-secret and longer key names (`token_count`), empty values, and a value made only of backslashes are left; unquoted `password: true` is still redacted; redaction is idempotent. Escaped apostrophes in ordinary text (`don\'t`) are untouched.
+- Speed: still a linear scan. Tests redact 2 to 4 million characters (pairs, an unterminated value, 3 million backslashes after a key, 2 million backslashes in a key quote, many keys with no value) within a 3 s limit; measured 0.3 to 0.9 s each.
+- Tests: 72 new checks in `tests/jvm/RedactTest.java` (32 fail on the old code) and two new tests in `pc-runner/test_runner_guards.py` (28 failing subtests on the old runner). Not run on a device; Android's ICU regex engine is not exercised.
+
 ### Fixed (secrets in JSON escaped two or more levels deep were not redacted; no schema change)
 - Redaction handled JSON escaped one level (`{\"password\": \"x\"}`) but not JSON inside JSON inside a string, where each quote is written with three, seven or more backslashes. `{\\\"password\\\": \\\"hunter2hunter2\\\"}` passed through unredacted in both the app and the PC runner. Any odd run of backslashes before a quote now counts as an escaped quote. The run before a value's opening quote sets its depth and the same run closes it; a longer odd run inside is a deeper escaped quote and stays in the value; a shallower run ends the enclosing string and is kept.
 - A bare word or number after a deep-escaped key (`{\\\"password\\\": hunter2hunter2}`) is redacted too: the key's closing quote may now carry any number of backslashes in the app's bare-word and number patterns and in the runner's.
