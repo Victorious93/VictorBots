@@ -165,13 +165,13 @@ def main():
     parser.add_argument("--build-tools", type=Path, required=True, help="Android SDK build-tools directory containing aapt and apksigner")
     parser.add_argument("--droidcommand-pin", required=True, help="DroidCommand signer already expected by VictorBots, SHA-256 hex")
     parser.add_argument("--hosted-droidcommand", action="store_true",
-                        help="require the isolated x86_64 DroidCommand APK for hosted testing")
+                        help="check historical x86_64 APK identity only; not valid for acceptance")
     parser.add_argument("--device-abi", choices=("arm64-v8a", "x86_64"),
                         help="check the same device ABI across all APKs (hosted mode implies x86_64)")
     parser.add_argument("--device-api", type=int,
                         help="Android API level of the intended device (not the OS version name)")
     parser.add_argument("--acceptance-preflight", action="store_true",
-                        help="require a target ABI/API, all three archive pins and the isolated x86_64 variant where applicable")
+                        help="require ARM64, a target API, all three archive pins and a matched isolated fixture report")
     parser.add_argument("--isolated-droidcommand-report", type=Path,
                         help="local signed-fixture verifier report, required for ARM64 acceptance")
     parser.add_argument("--archive-pin", action="append", nargs=3, default=[],
@@ -185,6 +185,8 @@ def main():
     if args.device_api is not None and not 1 <= args.device_api <= 9999:
         parser.error("device API must be a positive Android API level")
     device_abi = "x86_64" if args.hosted_droidcommand else args.device_abi
+    if args.acceptance_preflight and device_abi not in (None, "arm64-v8a"):
+        parser.error("acceptance preflight requires the isolated ARM64 fixture; legacy x86_64 is identity-only")
     pin = args.droidcommand_pin.replace(":", "")
     if not HEX64.fullmatch(pin):
         parser.error("DroidCommand pin must be a SHA-256 certificate digest")
@@ -202,8 +204,6 @@ def main():
                 raise ValueError("acceptance preflight requires all three archive pins")
             if device_abi is None:
                 raise ValueError("acceptance preflight requires a target device ABI")
-            if device_abi == "x86_64" and not args.hosted_droidcommand:
-                raise ValueError("acceptance preflight requires the isolated x86_64 DroidCommand variant")
             if args.device_api is None:
                 raise ValueError("acceptance preflight requires the target Android API level")
             if arm_acceptance and args.isolated_droidcommand_report is None:
