@@ -21,6 +21,7 @@ final class MoreScreens {
   private final ProvidersScreen providers;
   private final PackScreens packs;
   private final ConnectScreen connect;
+  private final CardScreen cards;
   private String memTab = "active", memSearch = "";
   private long pcRunsFor;
   private java.util.List<org.json.JSONObject> pcRuns;
@@ -32,6 +33,7 @@ final class MoreScreens {
     this.providers = new ProvidersScreen(h);
     this.packs = new PackScreens(h);
     this.connect = new ConnectScreen(h);
+    this.cards = new CardScreen(h);
   }
 
   void render(LinearLayout body, String sub, long id) {
@@ -50,12 +52,23 @@ final class MoreScreens {
       case "backup": back(body); backup(body); return;
       case "dca": back(body); dcaLink(body); return;
       case "connect": back(body); connect.render(body); return;
+      case "cards": back(body); cards.render(body); return;
       case "tiers": back(body); tiers(body); return;
       case "folders": back(body); folders(body); return;
       case "voice": back(body); voice(body); return;
       case "packs": back(body); packs.render(body); return;
       default: menu(body);
     }
+  }
+
+  void cardFile(byte[] bytes) {
+    cards.onFile(bytes);
+    h.go("More", "cards", 0);
+  }
+
+  void cardReadFailed(String why) {
+    cards.onReadFailed(why);
+    h.go("More", "cards", 0);
   }
 
   private void back(LinearLayout body) {
@@ -77,6 +90,7 @@ final class MoreScreens {
         {"backup", "Backup & restore", "Versioned export; restore with preview and conflict handling."},
         {"folders", "Bot folders", "One folder you choose; each bot saves files and chat exports only in its own subfolder."},
         {"voice", "Voice", "Dictation into the message box and read-aloud of a reply. Both off until you turn them on."},
+        {"cards", "Import a character card", "Character Card V1, V2 or V3 from a .json or .png file, or pasted. You review every field before the bot is created."},
         {"packs", "Bot packs", "Install bots from the official store or a public GitHub repository, after you review the source and instructions."},
         {"dca", "DroidCommand link", "Pairing, pinned certificate, text chat vs execution."},
         {"tiers", "Capability tiers", "Non-root, Shizuku and root: what DroidCommand reports, your switches and the audit log. VictorBots never runs privileged actions."},

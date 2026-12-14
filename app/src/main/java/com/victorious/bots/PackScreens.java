@@ -111,6 +111,11 @@ final class PackScreens {
       reviewFromRepo(repoInput, refInput, packIdInput);
     }, true));
 
+    LinearLayout card = ui.card(body);
+    card.addView(ui.heading("Import a character card", 17));
+    card.addView(ui.text("Character Card V1, V2 or V3 from a .json or .png file, or pasted JSON. You review every field before the bot is created.", 12, Ui.MUTED));
+    card.addView(ui.button("Import character card…", () -> h.go("More", "cards", 0), false));
+
     LinearLayout mine = ui.card(body);
     mine.addView(ui.heading("Clone, edit or publish a bot", 17));
     mine.addView(ui.text("Copy a bot to change it safely, build a new bot on it, or share it as a pack. Publishing opens GitHub in your browser so you can propose it to the store as a pull request.", 12, Ui.MUTED));
