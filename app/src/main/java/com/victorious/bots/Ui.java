@@ -143,6 +143,15 @@ public final class Ui {
     return b;
   }
 
+  /** Outlines a message found by chat search with a neon ring drawn over its own background. */
+  static void markFound(Ui ui, View v) {
+    GradientDrawable d = new GradientDrawable();
+    d.setColor(0x00000000);
+    d.setCornerRadius(ui.dp(18));
+    d.setStroke(ui.dp(2), ACCENT);
+    v.setForeground(d);
+  }
+
   public LinearLayout card(LinearLayout parent) {
     LinearLayout l = column();
     l.setPadding(dp(18), dp(16), dp(18), dp(16));
