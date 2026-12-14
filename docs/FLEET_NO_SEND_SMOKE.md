@@ -22,7 +22,16 @@ Before accepting a DroidCommand test artifact, link its exact build definition a
 
 ### Separate draft-only fixture path
 
-The [isolated DroidCommand evidence run](https://github.com/Victorious93/droidcommand-AI/actions/runs/49223647726) verifies the unsigned package contents. It supplies neither an APK nor a trusted signer. Follow the [isolated fixture signer and payload handoff](https://github.com/Victorious93/droidcommand-AI/blob/a857ec9845fb875be7181d6fbd7606f74e2022ca/fleet-draft-fixture/host-checks/README.md#signer-handoff-for-an-isolated-test-device) before a signed candidate is eligible. Record the unsigned evidence ZIP and exact commit separately from the locally verified signed APK and its own pinned artifact ZIP. Never substitute the old hosted build. On an authorized ARM64 test device, use the identity preflight below with `--device-abi arm64-v8a` instead of `--hosted-droidcommand` and retain the separate packaged-isolation, signed-payload and independently trusted signer checks. The older x86_64 flag is not compatible with the new draft-only fixture's version; do not loosen it or use the hosted picker. There is currently no eligible signed kit.
+The [isolated DroidCommand evidence run](https://github.com/Victorious93/droidcommand-AI/actions/runs/49249297512) verifies the unsigned package at `825597c0c4766e9338fdfd8ebb82fd2e6037196a`. Its [report ZIP](https://github.com/Victorious93/droidcommand-AI/actions/runs/49249297512/artifacts/16731984592) has GitHub-listed SHA-256 `36851c132d8651f0b66ccbedbb467860d72afc98b90857a2fb19b6a24a974643`. It contains **no APK**. Follow the [owner signing and exact-payload verification instructions](https://github.com/Victorious93/droidcommand-AI/blob/825597c0c4766e9338fdfd8ebb82fd2e6037196a/fleet-draft-fixture/host-checks/README.md#signer-handoff-for-an-isolated-test-device). Require the same verification result to report `ci_payload_match: true`, `signer_verified: true`, and `signature_device_api` matching the intended device. It must still report `device_tested: false`; this is not an install or handoff result.
+
+Only after verification, use a **new local ZIP** containing the one verified signed APK for the preflight's DroidCommand archive pin. For example, choose an unused output path and run `zip -j "$DCA_ZIP" "$DCA_APK"`, then `sha256sum "$DCA_ZIP"`. Keep that digest separate from the Actions evidence ZIP. The local ZIP only binds the tested file bytes; it is not an Actions artifact, a new source attestation, or a substitute for the independent signer pin. Verify that the preflight's DroidCommand `apk_sha256` matches the signed-fixture report. Keep the owner's signing key local; do not put it in either ZIP. There is currently no eligible signed kit.
+
+These peer archives were listed for green runs on December 14, 2026. They are candidates, not verified APKs; check expiration, download hashes, identities, and signers before use. If either expires, replace it with a fresh eligible exact-head artifact, not an older APK:
+
+| Candidate | Exact head | GitHub-listed ZIP SHA-256 |
+| --- | --- | --- |
+| [VictorBots debug](https://github.com/Victorious93/VictorBots/actions/runs/49244357284/artifacts/16731265909) | `fd48a4d747c8ac8588844761e07b54496e803aaf` | `f65d74df3e52a66206a5492e9566ece13333938a0c2f28a87d665b5be2768353` |
+| [VictorSMS standard ARM64](https://github.com/Victorious93/victorsms/actions/runs/49239417305/artifacts/16727719988) | `3709dc70eed2f0fa1592e97a285d41d37f6fd3da` | `b4dfa92a129640ab15138f52fe0c005bceb4f2017f2fe6bcd0a354a91b7da80a` |
 
 ### Historical evidence (not eligible for acceptance)
 
@@ -30,22 +39,22 @@ The launch-only [VictorBots](https://github.com/Victorious93/VictorBots/actions/
 
 ### Preflight a new eligible set
 
-Before running the command, fill this record from the **same exact successful run** for each APK. Use the GitHub ZIP digest, not the APK digest, and retain the ZIP after extraction. If one row cannot be filled and verified, stop: device acceptance is not run.
+For VictorBots and VictorSMS, take the source head and ZIP pin from each artifact's **exact successful run**. For the isolated DroidCommand APK, record the exact unsigned evidence run plus the **local signed ZIP** digest from the procedure above. Retain all ZIPs. If one row cannot be filled and independently checked, device acceptance is not run.
 
-| Role | Actions run link | Exact head SHA | ZIP SHA-256 |
+| Role | Exact Actions run or signed-fixture evidence | Exact head SHA | Input APK ZIP SHA-256 |
 | --- | --- | --- | --- |
 | VictorBots | | | |
 | DroidCommand-AI (isolated test variant) | | | |
 | VictorSMS (standard, not VoIP) | | | |
 
-For a verified isolated x86_64 test set, supply the matching APK and ZIP paths and the target device API. Use the DroidCommand signer SHA-256 already pinned in VictorBots; never obtain that trust pin from a candidate APK. The preflight flag named `--hosted-droidcommand` only validates the APK variant locally; it does not start a hosted service or authorize file access.
+For an authorized ARM64 device, supply the matching APKs and ZIPs and the actual Android API. Use the independently established DroidCommand signer already pinned in VictorBots. The historical x86_64 flag `--hosted-droidcommand` checks a different APK variant and must not be used for this fixture.
 
 ```sh
 python3 scripts/verify-comms-apks.py \
   --build-tools "${ANDROID_HOME:?}/build-tools/35.0.0" \
   --acceptance-preflight \
   --device-api "${DEVICE_API:?}" \
-  --hosted-droidcommand \
+  --device-abi arm64-v8a \
   --droidcommand-pin "${TRUSTED_DCA_SHA256:?}" \
   --archive-pin victorbots "${VB_ZIP_SHA256:?}" "${VB_ZIP:?}" \
   --archive-pin droidcommand "${DCA_ZIP_SHA256:?}" "${DCA_ZIP:?}" \
@@ -55,7 +64,7 @@ python3 scripts/verify-comms-apks.py \
   --victorsms "${VS_COMMIT:?}" "${VS_APK:?}"
 ```
 
-Keep the JSON with the run record. For this x86_64 variant, require both `all_artifact_archives_verified: true` and `hosted_droidcommand_verified: true`. ZIP pins bind selected APK bytes to their archive. Commit labels are supplied by the operator, **not** extracted from or attested by the APK. Identity preflight alone cannot establish source ancestry, installation, runtime compatibility, or a successful handoff. Verify the other pairings in their owner screens instead of treating a package name as permission.
+Keep the JSON with the run record. Require `all_artifact_archives_verified: true` and `selected_device_abi: arm64-v8a`; the separate fixture verifier, not a hosted flag, establishes isolation. ZIP pins bind selected APK bytes to their archive. Commit labels are supplied by the operator, **not** extracted from or attested by the APK. Identity preflight alone cannot establish source ancestry, installation, runtime compatibility, or a successful handoff. Verify the other pairings in their owner screens instead of treating a package name as permission.
 
 Use the target's [Android API level](https://developer.android.com/guide/topics/manifest/uses-sdk-element), not its version name. Preflight refuses a higher or ambiguous minimum API and a wrong ABI. Use only an authorized isolated test device without a SIM or live accounts; a primary phone should not change its default SMS app for this test. Neither root, Shizuku, nor a provider model is needed. An architecture label alone does not establish build isolation; do not substitute an ordinary APK or drop the isolation checks to get a passing result.
 
