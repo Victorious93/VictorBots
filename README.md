@@ -4,26 +4,109 @@
 
 # VictorBots
 
-**Your AI crew. In your pocket.** An independent Android workspace for specialised AI bots.
+**Custom AI bots on Android that pair with DroidCommand AI.**
 
-Works on its own; fleet integration (droidcommand-AI) is optional
+Give each bot a name, a role and its own instructions. Chat with it, put several bots in a team, and keep every conversation on your phone. When DroidCommand AI is installed on the same phone, a bot can ask it for text replies.
 
 <p>
-  <img src="https://img.shields.io/badge/Version-0.2.0_debug-00E5FF?style=flat-square&labelColor=0B0F1A" alt="Version 0.2.0 development build" />
   <a href="https://github.com/Victorious93/VictorBots/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/Victorious93/VictorBots/android.yml?branch=main&style=flat-square&label=CI&labelColor=0B0F1A&color=00E5FF" alt="Android CI status" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-00E5FF?style=flat-square&labelColor=0B0F1A" alt="MIT license" /></a>
   <img src="https://img.shields.io/badge/Android-9%2B_(API_28)-FF2BD6?style=flat-square&labelColor=0B0F1A" alt="Android 9 and newer (API 28)" />
+  <img src="https://img.shields.io/badge/Version-0.2.0_debug-00E5FF?style=flat-square&labelColor=0B0F1A" alt="Version 0.2.0 development build" />
   <a href="https://victorious-framework.pages.dev"><img src="https://img.shields.io/badge/Fleet-Victorious_Framework-FF2BD6?style=flat-square&labelColor=0B0F1A" alt="Victorious Framework fleet" /></a>
 </p>
 
 </div>
 
-Version **0.2.0** is a **development build** for Android 9 (API 28)+. No root. Native Java, SQLite, Android Keystore, HTTPS. No third-party runtime libraries.
+## What it is
 
-VictorBots owns bot profiles, conversations, team coordination, memory controls and result presentation. [DroidCommand AI](https://github.com/Victorious93/droidcommand-AI) owns Android device execution and its permission boundary. A PC (the optional **PC runner** in `pc-runner/`) can own heavy inference and development work.
+VictorBots is an independent Android companion app for [DroidCommand AI](https://github.com/Victorious93/droidcommand-AI), written in native Java with no third-party runtime libraries. It runs on Android 9 (API 28) and newer and does not need root. It works on its own, with an OpenAI-compatible HTTPS provider or your own PC; pairing with DroidCommand is optional.
 
-> Read **[MANUAL.md](MANUAL.md)** for setup, security, backup and troubleshooting. Read **[VERIFICATION.md](VERIFICATION.md)** for exactly what was and was not tested. Anything not listed there as verified is not claimed.
+Version **0.2.0** is a **development build**, not a production release. Nothing in this repository has been run on a physical phone; see [VERIFICATION.md](VERIFICATION.md) for exactly what was and was not tested.
 
-## Features
+VictorBots owns bot profiles, conversations, team coordination, memory controls and result presentation. DroidCommand AI owns Android device execution and its permission boundary. An optional PC (the **PC runner** in `pc-runner/`) can own heavy inference and development work.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/0.2.0-bots-list.png" alt="Bots list: home screen with the Chief of Staff and Android Engineer starter bots" width="240" />
+  <img src="docs/screenshots/0.2.0-chat.png" alt="Chat screen for the Chief of Staff bot, empty conversation with the message box and Send button" width="240" />
+  <img src="docs/screenshots/0.2.0-chat-menu-dialog.png" alt="Bot and conversations menu dialog opened from a chat" width="240" />
+  <img src="docs/screenshots/0.2.0-jobs.png" alt="Jobs screen with no jobs yet and a New job button" width="240" />
+  <img src="docs/screenshots/0.2.0-more.png" alt="More screen listing Providers, Usage and Memory" width="240" />
+  <img src="docs/screenshots/0.2.0-providers-policy.png" alt="Providers and policy screen showing the inference policy and default profile" width="240" />
+</p>
+
+Real captures of the 0.2.0 debug build (built with `scripts/build-sdk.sh`, fresh install) on an Android 9 (API 28) emulator, not a physical device. They show the empty first-run state: the default starter bots, no conversations or jobs, and no provider configured, so no model replies appear. More real emulator captures from the CI smoke test are listed in [docs/FEATURES.md](docs/FEATURES.md#more-screens).
+
+## Key features
+
+- **Your own bots.** Create named bots with a description, instructions, a symbol and an optional avatar. Four starter bots ship with the app: Chief of Staff, Android Engineer, QA Auditor and Knowledge Keeper.
+- **Separate chats per bot.** Each conversation is saved on the phone. Unsent text stays with its conversation.
+- **Two chat paths.** Same-phone text replies from DroidCommand AI (`COMPANION_ASSIST`), or an optional OpenAI-compatible HTTPS `/chat/completions` provider (cloud or your PC).
+- **Teams.** Group chats of 2 to 8 bots with @mentions, mute, reply modes, capped rounds and a Stop button.
+- **Memory, skills and files.** Per-bot memory you can edit, search and delete; saved workflows; attachments through the document picker.
+- **Readable replies.** A small Markdown subset, Copy buttons, Regenerate / Retry, and Edit and resend.
+- **Bot packs.** Install bots from the official `Victorious93/victorbots-packs` store or a public GitHub repository, after a review screen.
+- **Routines, widget and quick-ask.** Opt-in scheduled routines (off until you switch them on), a home-screen widget, a launcher shortcut and a Quick Settings tile that open a bot's chat.
+- **Policy in one place.** Every model request goes through one gateway that applies your inference policy.
+- **Jobs with honest states.** A job counts as completed only when its backend reports it.
+
+The full list, with where each feature lives in the app, is in **[docs/FEATURES.md](docs/FEATURES.md)**. The detailed table is [further down](#features-in-detail).
+
+## How it pairs with DroidCommand AI
+
+- **Same phone only.** VictorBots talks to DroidCommand AI (package `ai.droidcommand.app`) on the same device through the `COMPANION_ASSIST` contract and gets **text replies**.
+- **Pinned signer.** VictorBots checks that the installed DroidCommand is signed with the expected certificate (the debug signer pin is in [Signing and DroidCommand pin](#signing-and-droidcommand-pin)) before it connects.
+- **DroidCommand stays in charge of the phone.** Tools, device control and hub pairing belong to DroidCommand AI. VictorBots has no root, shell or accessibility code.
+- **Device work needs your Allow in DroidCommand.** DroidCommand jobs use a separate contract (`COMPANION_EXEC`): DroidCommand shows the request and runs it only after you tap **Allow** there. VictorBots has no approve button of its own. Privileged phone actions with two confirmations are planned, not built.
+- **Pairing is set up in DroidCommand.** VictorBots cannot allow itself; if DroidCommand has not allowed it, it tells you where to allow it.
+
+## Quick start (build from source)
+
+There is no GitHub Release yet, so build the debug APK yourself.
+
+Prerequisites: JDK 17 or newer, Python 3, and the Android SDK with `platforms;android-35` and `build-tools;35.0.0`.
+
+```bash
+git clone https://github.com/Victorious93/VictorBots.git
+cd VictorBots
+export ANDROID_HOME=/path/to/android-sdk
+bash scripts/build-sdk.sh        # -> app/build/sdk/VictorBots-0.2.0-debug.apk
+adb install -r app/build/sdk/VictorBots-0.2.0-debug.apk
+```
+
+The APK is signed with the bundled **public development key**, so install it only if you understand the risk. Then, in the app: **More → Providers, policy & connection tests** to add a cloud provider or your PC (see [MANUAL.md](MANUAL.md) §2–3), or pair with DroidCommand AI on the same phone. Other ways to get the APK are under [Install / download](#install--download).
+
+## Privacy and security highlights
+
+- **Keys stay encrypted and bound.** Provider keys are encrypted with a non-exportable Android Keystore AES-GCM key, and each key is bound to its profile and endpoint, so editing an endpoint cannot send the old key to a new host.
+- **HTTPS only, no redirects.** Provider requests must use HTTPS, redirects are not followed, and the app does not allow cleartext traffic.
+- **Redaction.** Logs and job output are redacted for common secret patterns before they are shown or stored.
+- **Backups without secrets.** The workspace export (backup v2) leaves out API keys and tokens, avatar images, job logs, the usage ledger and your policy. Android auto-backup is off (`allowBackup="false"`).
+- **Few permissions.** The manifest asks only for internet access, receiving the boot-completed broadcast, and notifications (requested only when you opt in to routine notifications). VictorBots holds no microphone permission; dictation uses the phone's own speech recognizer.
+- **Untrusted text stays text.** Model replies, attachments and bot-to-bot messages cannot change policy, grant anything or mark work as done.
+
+Report a security problem privately; see [SECURITY.md](SECURITY.md).
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/FEATURES.md](docs/FEATURES.md) | Feature list and more screenshots |
+| [MANUAL.md](MANUAL.md) | Setup, security, backup and troubleshooting |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Components, boundaries and invariants |
+| [VERIFICATION.md](VERIFICATION.md) | What was and was not tested |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Plan, open questions and decisions |
+| [docs/PACK_FORMAT.md](docs/PACK_FORMAT.md) | Bot pack format |
+| [docs/VICTORLINUX.md](docs/VICTORLINUX.md) | Optional VictorLinux PC preset |
+| [pc-runner/README.md](pc-runner/README.md) | Optional PC runner |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test and send a pull request |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability |
+| [CHANGELOG.md](CHANGELOG.md) | Changes by version |
+
+## Features in detail
+
 
 | Area | Behaviour |
 |---|---|
@@ -48,19 +131,6 @@ VictorBots owns bot profiles, conversations, team coordination, memory controls 
 | **Routines** | Opt-in, created switched off. Ready-made templates (Morning brief, Evening wrap-up, Weekly review) pre-fill a phone routine that stays off until you switch it on. PC routines run on the PC runner's clock (continue when the phone is offline). Phone routines use Android's inexact JobScheduler (≈15 min at best) and the same policy. A run is *succeeded* only after its work finished. Optional completion notifications (off until you accept them) name the outcome and whether the run was on this phone or your PC; they do not include the model's reply. Each routine has a summary beyond the run history. On Android 13+ the app asks for `POST_NOTIFICATIONS` only when you opt in, never at launch. *Unit-tested only, never run on a device.* |
 | **Connectors** | Read-only access through MCP servers *your PC runner is configured to expose*, enabled per bot, revocable. Owner-driven attach, or (opt-in per bot, workspace chosen by you) the bot's model can call the allow-listed read-only tools itself, bounded and listed under each reply. No write/exec tools. VictorBots installs nothing. *Model-driven calls: unit-tested only, not run on a device or with a real model.* |
 | **Communication agents (preview)** | Writing-style profiles from your own messages (versions, rollback, corrections that never learn from unapproved AI text), per-conversation bot assignment, Approval-mode default, and the `COMPANION_COMMS` client (More → DroidCommand AI: connection check, conversation list, review-only draft picker, shared-folder browser). **JVM-tested only; the screens were never run on a device or against a live droidcommand-AI.** The backup (v2) carries style profiles and communication-bot settings (unattended modes restore as Approval); contacts, assignments and activity are not exported. See `ARCHITECTURE.md`, `MANUAL.md` §10, `VERIFICATION.md`. |
-
-## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/0.2.0-bots-list.png" alt="Bots list: home screen with the Chief of Staff and Android Engineer starter bots" width="240" />
-  <img src="docs/screenshots/0.2.0-chat.png" alt="Chat screen for the Chief of Staff bot, empty conversation with the message box and Send button" width="240" />
-  <img src="docs/screenshots/0.2.0-chat-menu-dialog.png" alt="Bot and conversations menu dialog opened from a chat" width="240" />
-  <img src="docs/screenshots/0.2.0-jobs.png" alt="Jobs screen with no jobs yet and a New job button" width="240" />
-  <img src="docs/screenshots/0.2.0-more.png" alt="More screen listing Providers, Usage and Memory" width="240" />
-  <img src="docs/screenshots/0.2.0-providers-policy.png" alt="Providers and policy screen showing the inference policy and default profile" width="240" />
-</p>
-
-Real captures of the 0.2.0 debug build (built with `scripts/build-sdk.sh`, fresh install) on an Android 9 (API 28) emulator, not a physical device. They show the empty first-run state: the default starter bots, no conversations or jobs, and no provider configured, so no model replies appear.
 
 ## Install / download
 
@@ -124,11 +194,18 @@ VictorBots is part of the [Victorious Framework](https://victorious-framework.pa
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [AGENTS.md](AGENTS.md) first, keep changes focused, never commit secrets or release keys, and keep fleet integrations optional. Open a PR against `main` and wait for CI to pass.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) first, keep changes focused, never commit secrets or release keys, and keep fleet integrations optional. Open a PR against `main` and wait for CI to pass.
 
 ## License
 
-No licence file is present and no redistribution licence has been chosen for the app source created for Victorious Framework. The Gradle wrapper retains its upstream notices.
+VictorBots is licensed under the [MIT License](LICENSE), © 2026 Victorious Framework.
+
+Third-party notices are kept:
+- The Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/`) is Apache-2.0 and keeps its license headers and `META-INF/LICENSE` inside `gradle-wrapper.jar`. Apache-2.0 code may be redistributed with MIT-licensed code as long as its notices stay.
+- `tests/pack-validator/validate.py` is a copy of the pack validator from `Victorious93/victorbots-packs` (MIT, © 2026 Victorious Labs) and is used only by tests.
+- Test-only libraries fetched by `scripts/fetch-test-libs.sh` are never packaged in the APK.
+
+The app itself bundles no third-party runtime libraries. See [NOTICE.md](NOTICE.md).
 
 ## Credits
 

@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in VictorBots does not work as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not include API keys, tokens or other secrets. For security problems, see SECURITY.md instead of opening a public issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: VictorBots version or commit
+      placeholder: 0.2.0 or a commit SHA
+  - type: input
+    id: device
+    attributes:
+      label: Android version and device or emulator
+      placeholder: Android 9 emulator
+  - type: dropdown
+    id: path
+    attributes:
+      label: Which chat path was involved?
+      options:
+        - Not related to chat
+        - DroidCommand AI on the same phone
+        - Cloud provider (OpenAI-compatible HTTPS)
+        - PC provider or PC runner
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove any secrets before pasting.
+      render: shell
