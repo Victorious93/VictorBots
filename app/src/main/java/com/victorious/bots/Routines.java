@@ -12,7 +12,13 @@ import org.json.*;
  * successful when scheduled or started.
  */
 public final class Routines {
-  public static final long GRACE_MS = 90_000;
+  /** How often Android is asked to wake phone routines (its own minimum for periodic jobs). */
+  public static final long PERIOD_MS = 15 * 60_000L;
+  /**
+   * A phone run this late still counts as on time. Android runs a periodic job once somewhere inside each
+   * period, so two wake-ups can be almost two periods apart even on a phone that is awake and online.
+   */
+  public static final long GRACE_MS = 2 * PERIOD_MS;
 
   public static void validate(String target, String tz, String scheduleJson, String argsJson) {
     if (!target.equals("PC") && !target.equals("PHONE")) throw new IllegalArgumentException("Target must be PC or PHONE.");
