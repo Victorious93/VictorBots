@@ -134,7 +134,7 @@ public final class ChatDraftsTest {
     T.check("quick-ask saves the previous conversation before switching", quick.contains("leaveConversation();"));
     T.check("quick-ask restores the opened conversation's draft", quick.contains("restoreDirectDraft();"));
     T.check("Host.go saves the open conversation before navigating away", slice(src, "public void go(String t, String s, long id)", "tab = t;").contains("leaveConversation();"));
-    T.check("memory shortcut saves before clearing the chat ids", src.contains("case 4: long b = botId; leaveConversation(); botId = chatId = 0;"));
+    T.check("memory shortcut saves before clearing the chat ids", src.contains("case 5: long b = botId; leaveConversation(); botId = chatId = 0;"));
     T.check("opening a team restores that team's draft", slice(src, "void openTeam(long id)", "render();").contains("teamScreen.enter(id);"));
     T.check("pause saves the open draft", slice(src, "protected void onPause()", "voice.stop();").contains("saveOpenDraft();"));
     T.check("pause does not store an in-progress direct edit", slice(src, "private void saveOpenDraft()", "private void restoreDirectDraft()").contains("if (editUserId == 0) storeDraft(chatId, draft);"));

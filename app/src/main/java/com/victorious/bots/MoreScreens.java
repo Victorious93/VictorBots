@@ -22,6 +22,7 @@ final class MoreScreens {
   private final PackScreens packs;
   private final ConnectScreen connect;
   private final CardScreen cards;
+  private final SearchScreen search;
   private String memTab = "active", memSearch = "";
   private long pcRunsFor;
   private java.util.List<org.json.JSONObject> pcRuns;
@@ -34,6 +35,7 @@ final class MoreScreens {
     this.packs = new PackScreens(h);
     this.connect = new ConnectScreen(h);
     this.cards = new CardScreen(h);
+    this.search = new SearchScreen(h);
   }
 
   void render(LinearLayout body, String sub, long id) {
@@ -53,6 +55,7 @@ final class MoreScreens {
       case "dca": back(body); dcaLink(body); return;
       case "connect": back(body); connect.render(body); return;
       case "cards": back(body); cards.render(body); return;
+      case "search": back(body); search.render(body, id); return;
       case "tiers": back(body); tiers(body); return;
       case "folders": back(body); folders(body); return;
       case "voice": back(body); voice(body); return;
@@ -90,6 +93,7 @@ final class MoreScreens {
         {"backup", "Backup & restore", "Versioned export; restore with preview and conflict handling."},
         {"folders", "Bot folders", "One folder you choose; each bot saves files and chat exports only in its own subfolder."},
         {"voice", "Voice", "Dictation into the message box and read-aloud of a reply. Both off until you turn them on."},
+        {"search", "Search chats", "Find words in every bot and team chat, and jump to the message."},
         {"cards", "Import a character card", "Character Card V1, V2 or V3 from a .json or .png file, or pasted. You review every field before the bot is created."},
         {"packs", "Bot packs", "Install bots from the official store or a public GitHub repository, after you review the source and instructions."},
         {"dca", "DroidCommand link", "Pairing, pinned certificate, text chat vs execution."},

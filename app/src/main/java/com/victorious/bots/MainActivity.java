@@ -42,6 +42,8 @@ public final class MainActivity extends Activity implements Host {
   /** True while the recognizer was opened from a team chat, so its text goes to the team message box. */
   private boolean dictationForTeam = false;
   private final List<PromptBuilder.Attachment> pending = new ArrayList<>();
+  /** A message to scroll to once when the direct chat is drawn next (chat search); 0 = none. Never saved. */
+  private long focusMessage;
   private final List<Attachments.Result> pendingMeta = new ArrayList<>();
   private ProvidersScreen providers;
   private TeamScreen teamScreen;
@@ -349,6 +351,33 @@ public final class MainActivity extends Activity implements Host {
     return wasEdit ? storedDraft(chatId) : "";
   }
 
+  /**
+   * Opens the chat that holds {@code messageId} (from chat search) and scrolls to that message once. A team chat
+   * opens in the team screen. If the chat is gone, says so.
+   */
+  void openAt(long chat, long messageId) {
+    JSONObject c = app.db.one("SELECT id,bot,kind FROM chats WHERE id=?", chat);
+    if (c == null) {
+      ui.info("Not found", "That conversation was deleted.");
+      return;
+    }
+    if (c.optString("kind").equals("team")) {
+      teamScreen.focus(messageId);
+      openTeam(chat);
+      return;
+    }
+    leaveConversation();
+    botId = c.optLong("bot");
+    chatId = chat;
+    editUserId = 0;
+    draft = "";
+    restoreDirectDraft();
+    pending.clear();
+    pendingMeta.clear();
+    focusMessage = messageId;
+    render();
+  }
+
   void openTeam(long id) {
     leaveConversation();
     botId = 0;
@@ -458,6 +487,7 @@ public final class MainActivity extends Activity implements Host {
     }
     body.addView(ui.button("＋  Create a bot", () -> editBot(0), true));
     body.addView(ui.button("Import character card…", () -> go("More", "cards", 0), false));
+    body.addView(ui.button("Search chats…", () -> go("More", "search", 0), false));
     connect.homeCard(body); // below the bot list, so the first screen and its first bot stay where they were
     ui.gap(body, 10);
     body.addView(ui.text("Victorious Framework · v0.2\nChat answers are text. Only a job the backend reports completed counts as work done.", 12, Ui.MUTED));
@@ -743,10 +773,23 @@ public final class MainActivity extends Activity implements Host {
       intro.addView(ui.text(bot.optString("description"), 15, Ui.MUTED));
       intro.addView(ui.text("Sent: this bot's instructions, memory you approved, and recent turns that fit the model's token budget. Older turns are omitted, and you are told how many.", 13, Ui.MUTED));
     }
-    for (JSONObject m : items) messageView(messages, m, bot, retryId, editId);
+    View focus = null;
+    for (JSONObject m : items) {
+      int at = messages.getChildCount();
+      messageView(messages, m, bot, retryId, editId);
+      if (focusMessage != 0 && m.optLong("id") == focusMessage && messages.getChildCount() > at) focus = messages.getChildAt(at);
+    }
     ScrollView history = ui.scroll(messages);
     page.addView(history, new LinearLayout.LayoutParams(-1, 0, 1));
-    history.post(() -> history.fullScroll(View.FOCUS_DOWN));
+    if (focusMessage != 0 && focus == null) ui.toast("That message is no longer shown in this chat");
+    focusMessage = 0;
+    if (focus != null) {
+      View target = focus;
+      Ui.markFound(ui, target);
+      history.post(() -> history.scrollTo(0, Math.max(0, target.getTop() - ui.dp(12))));
+    } else {
+      history.post(() -> history.fullScroll(View.FOCUS_DOWN));
+    }
     JSONObject pend = app.db.one("SELECT id FROM messages WHERE chat=? AND status='pending'", chatId);
     if (pend != null) {
       long pid = pend.optLong("id");
@@ -1036,22 +1079,23 @@ public final class MainActivity extends Activity implements Host {
   }
 
   private void botMenu() {
-    ui.choose("Bot & conversations", new String[] {"New conversation", "Conversation history", "Provider for this chat only", "Edit bot (provider, model, policy)", "Memory for this bot", "Suggest memories from this chat", "Summarise older turns", "Export this conversation to the bot folder", "Share this conversation…", "Change avatar image", "Delete this conversation", "Delete bot"}, which -> {
+    ui.choose("Bot & conversations", new String[] {"New conversation", "Conversation history", "Search this conversation", "Provider for this chat only", "Edit bot (provider, model, policy)", "Memory for this bot", "Suggest memories from this chat", "Summarise older turns", "Export this conversation to the bot folder", "Share this conversation…", "Change avatar image", "Delete this conversation", "Delete bot"}, which -> {
       switch (which) {
         case 0: leaveConversation(); chatId = app.store.newChat(botId); editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); break;
         case 1: chooseChat(); break;
-        case 2: chatProviderMenu(); break;
-        case 3: editBot(botId); break;
-        case 4: long b = botId; leaveConversation(); botId = chatId = 0; go("More", "memory", b); break;
-        case 5: suggestMemories(); break;
-        case 6: summarise(); break;
-        case 7: exportChat(); break;
-        case 8: shareChat(); break;
-        case 9:
+        case 2: go("More", "search", chatId); break;
+        case 3: chatProviderMenu(); break;
+        case 4: editBot(botId); break;
+        case 5: long b = botId; leaveConversation(); botId = chatId = 0; go("More", "memory", b); break;
+        case 6: suggestMemories(); break;
+        case 7: summarise(); break;
+        case 8: exportChat(); break;
+        case 9: shareChat(); break;
+        case 10:
           imageBot = botId;
           startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), IMAGE);
           break;
-        case 10: confirmDelete(false); break;
+        case 11: confirmDelete(false); break;
         default: confirmDelete(true);
       }
     });
