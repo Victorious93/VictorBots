@@ -1,5 +1,15 @@
 # Victorious Framework — VictorBots verification
 
+## Redaction of JSON escaped two or more levels deep — 2026-12-13
+
+Change on top of `main` 1228108 (#83): `Redact.java` (`escapedJson` handles any odd backslash run before a quote; `KV_NUMBER` and `KV_BARE` accept any number of backslashes before the key's closing quote) and `pc-runner/victorbots_runner.py` (same rule in `_redact_escaped_json`, `_KV_NUMBER` and `_KV`).
+
+* Ran: `scripts/test-jvm.sh` with JDK 17 (rc 0, 4049 passed, 0 failed; `RedactTest` 198 passed); `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` (rc 0, debug signer SHA-256 `23cefc35…0a6f5b82`); in `pc-runner/`: `test_runner_guards.py` 35 OK, `test_runner.py` 15 OK (1 skipped), `test_comfyui_preset` 4 OK; `tests/test_verify_comms_apks.py` 19 OK.
+* Fails on the old code: with `Redact.java` and the runner reset to `main`, `RedactTest` ran 169 passed, 28 failed, and `test_runner_guards.py` had 21 failing subtests (3 of them in the speed test).
+* Speed: inputs of 2 to 4 million characters redact in about 0.4 to 1.6 s each in the runner on a heavily loaded box (load average 17 to 31); the tests allow 3 s.
+* Not run: no device or emulator; Android's ICU regex engine not exercised.
+* Still not covered: a bare word whose value contains a space; escaped single quotes (`\'`) at any depth; a deep value that a run of a different depth ends is treated as ending the enclosing string, so the rest after it is read as outside the value.
+
 ## Versioned and prefixed secret key names — 2026-12-13
 
 Change in `Redact.java` and `pc-runner/victorbots_runner.py`: names with a version or number suffix (`TOKEN_SECRET_V2`, `API_KEY_2`, `password2`) are redacted; word suffixes (`token_count`) and plurals (`max_tokens`) are not. In the app, a bare word or number under a quoted *prefixed* key (`"client_secret": 12345678`) was also left in place, unlike the runner; it is now redacted.

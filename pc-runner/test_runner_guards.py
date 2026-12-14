@@ -152,6 +152,69 @@ class Redact(unittest.TestCase):
                 self.assertEqual(out, want)
                 self.assertEqual(vr.redact(out), out)
 
+    def test_json_escaped_two_or_more_levels_deep_is_redacted(self):
+        for bs in (3, 7, 15):
+            q = "\\" * bs + '"'
+            cases = {
+                "{%spassword%s:%shunter2hunter2%s}" % (q, q, q, q): "{%spassword%s:%s[redacted]%s}" % (q, q, q, q),
+                "{%stoken%s: %sab cd ef%s,\"n\": 1} tail" % (q, q, q, q): "{%stoken%s: %s[redacted]%s,\"n\": 1} tail" % (q, q, q, q),
+                "{%spassword%s: hunter2hunter2}" % (q, q): "{%spassword%s: [redacted]}" % (q, q),
+                "{%sapi_key%s: 12345678}" % (q, q): "{%sapi_key%s: [redacted]}" % (q, q),
+                "{%spassword%s: true}" % (q, q): "{%spassword%s: true}" % (q, q),
+                "{%stoken%s: null}" % (q, q): "{%stoken%s: null}" % (q, q),
+                "{%spassword%s: abc}" % (q, q): "{%spassword%s: abc}" % (q, q),
+                "{%spassword%s: 123}" % (q, q): "{%spassword%s: 123}" % (q, q),
+                "{%sname%s:%shunter2hunter2%s}" % (q, q, q, q): "{%sname%s:%shunter2hunter2%s}" % (q, q, q, q),
+                "{%stokens%s:%s5000%s}" % (q, q, q, q): "{%stokens%s:%s5000%s}" % (q, q, q, q),
+                "{%stoken%s:%s%s}" % (q, q, q, q): "{%stoken%s:%s%s}" % (q, q, q, q),
+                "{%stoken%s: %sleaky words\nnext" % (q, q, q): "{%stoken%s: %s[redacted]\nnext" % (q, q, q),
+            }
+            for text, want in cases.items():
+                with self.subTest(backslashes=bs, text=text):
+                    out = vr.redact(text)
+                    self.assertEqual(out, want)
+                    self.assertEqual(vr.redact(out), out)
+        q1, q3, q7 = "\\" + '"', "\\" * 3 + '"', "\\" * 7 + '"'
+        cases = {
+            # a deeper escaped quote inside the value does not end it
+            "{%stoken%s: %sab%scd ef%s} tail" % (q3, q3, q3, q7, q3): "{%stoken%s: %s[redacted]%s} tail" % (q3, q3, q3, q3),
+            # level-2 JSON inside a level-1 string inside a plain string
+            '{"a": "{%sb%s: %s{%spassword%s: %sabcd1234%s}%s}"}' % (q1, q1, q1, q3, q3, q3, q3, q1):
+                '{"a": "{%sb%s: %s{%spassword%s: %s[redacted]%s}%s}"}' % (q1, q1, q1, q3, q3, q3, q3, q1),
+            # a shallower escape ends a deep value and stays
+            "{%sx%s: %s{%stoken%s: %sabcd1234%s}" % (q1, q1, q1, q3, q3, q3, q1): "{%sx%s: %s{%stoken%s: %s[redacted]%s}" % (q1, q1, q1, q3, q3, q3, q1),
+            # level 1 is unchanged
+            "{%stoken%s: %sabcd1234%s}" % (q1, q1, q1, q1): "{%stoken%s: %s[redacted]%s}" % (q1, q1, q1, q1),
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertEqual(out, want)
+                self.assertEqual(vr.redact(out), out)
+
+    def test_unquoted_password_true_is_still_redacted(self):
+        self.assertEqual(vr.redact("password: true"), "password=[redacted]")
+
+    def test_deep_escaped_json_on_millions_of_characters_is_fast(self):
+        q3, q7 = "\\" * 3 + '"', "\\" * 7 + '"'
+        pair = "{%spassword%s: %shunter2hunter2%s,%sx%s: 1} " % (q3, q3, q3, q3, q7, q7)
+        inputs = {
+            "pairs": (pair * (3000000 // len(pair) + 1), lambda out, text: "hunter2" not in out),
+            "unterminated value": ("{%stoken%s: %s" % (q3, q3, q3) + "a b" * 1333334,
+                                   lambda out, text: out == "{%stoken%s: %s[redacted]" % (q3, q3, q3)),
+            "backslashes after a key": ('{"password": ' + "\\" * 3000000 + "zz", lambda out, text: out.startswith('{"password": ')),
+            "deep keys without a value": (("password" + q3 + " ") * 200000, lambda out, text: out == text),
+            "backslashes inside a key quote": ('{"password' + "\\" * 2000000 + '": hunter2hunter2}',
+                                              lambda out, text: out.endswith("[redacted]}") and "hunter2" not in out),
+        }
+        for name, (text, ok) in inputs.items():
+            with self.subTest(name):
+                t0 = time.monotonic()
+                out = vr.redact(text)
+                elapsed = time.monotonic() - t0
+                self.assertTrue(ok(out, text), name)
+                self.assertLess(elapsed, 3.0, "redact took %.1fs on %d characters (%s)" % (elapsed, len(text), name))
+
     def test_plain_text_is_unchanged_and_redaction_is_idempotent(self):
         plain = "built 3 files in 2s; tokens used: many"
         self.assertEqual(vr.redact(plain), plain)
