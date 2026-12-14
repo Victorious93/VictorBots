@@ -1,5 +1,9 @@
 # Victorious Framework — VictorBots verification
 
+## README status of droidcommand-AI PR #397 — 2026-12-14
+
+Documentation only. README still called droidcommand-AI #397 unmerged; `gh api` shows it merged on 2026-12-03, as `docs/ROADMAP.md` already said. No code changed, so no build or tests were run here; nothing about the model picker is newly verified.
+
 ## Attachments cut at 1 MB while being read — 2026-12-14
 
 `MainActivity` stopped reading every attachment at 1 MB. An image between 1 MB and its 4 MB limit was attached truncated with no notice, and a longer log kept the middle of its first megabyte instead of its end (or was refused as invalid UTF-8 if the cut split a character). Reading moved to `Attachments.read`, which keeps images to their own limit, keeps a long log's real start and end, and refuses files over 32 MB.
