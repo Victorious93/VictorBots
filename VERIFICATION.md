@@ -1,5 +1,15 @@
 # Victorious Framework — VictorBots verification
 
+## Redaction of escaped single quotes — 2026-12-14
+
+Change on top of `main` 5faedad (#84): `Redact.java` (`escapedJson` and `quoteRun` accept `'` as well as `"`; the value's quote character decides what closes it; a plain quote after the key is allowed) and `pc-runner/victorbots_runner.py` (same rule in `_redact_escaped_json` and `_quote_run`).
+
+* Ran: `scripts/test-jvm.sh` with JDK 17 (rc 0, 4121 passed, 0 failed; `RedactTest` 270 passed); `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` (rc 0, debug signer SHA-256 `23cefc35…0a6f5b82`); in `pc-runner/`: `test_runner_guards.py` 37 OK, `test_runner.py` 15 OK (1 skipped), `test_comfyui_preset` 4 OK; `tests/test_verify_comms_apks.py` 19 OK.
+* Fails on the old code: with `Redact.java` and the runner reset to `main`, `RedactTest` ran 238 passed, 32 failed, and `test_runner_guards.py` had 28 failing subtests (the speed checks pass on the old code because nothing matched).
+* Speed: app 0.3 to 0.8 s and runner 0.4 to 0.8 s on inputs of 2 to 4 million characters, on a loaded box; the tests allow 3 s.
+* Not run: no device or emulator; Android's ICU regex engine not exercised.
+* Still not covered: a bare word whose value contains a space; a deep value that a run of a different depth ends is treated as ending the enclosing string (invalid JSON only); a single-quoted value that holds a plain double quote is not cut at it, so an unterminated one is redacted to the end of its line (the safe direction).
+
 ## Redaction of JSON escaped two or more levels deep — 2026-12-13
 
 Change on top of `main` 1228108 (#83): `Redact.java` (`escapedJson` handles any odd backslash run before a quote; `KV_NUMBER` and `KV_BARE` accept any number of backslashes before the key's closing quote) and `pc-runner/victorbots_runner.py` (same rule in `_redact_escaped_json`, `_KV_NUMBER` and `_KV`).
