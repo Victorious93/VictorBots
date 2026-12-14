@@ -1469,17 +1469,10 @@ public final class MainActivity extends Activity implements Host {
       }
       try {
         String name = displayName(u);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        boolean cut = false;
+        Attachments.Result r;
         try (InputStream in = getContentResolver().openInputStream(u)) {
-          byte[] b = new byte[8192];
-          int n;
-          while ((n = in.read(b)) != -1) {
-            if (out.size() + n > Attachments.MAX_READ_BYTES) { cut = true; break; }
-            out.write(b, 0, n);
-          }
+          r = Attachments.read(name, in);
         }
-        Attachments.Result r = Attachments.classify(name, out.toByteArray(), cut);
         if (r.kind.equals("unsupported")) {
           refused.append("• ").append(r.name).append(": ").append(r.reason).append('\n');
           continue;

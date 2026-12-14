@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Attachments cut at 1 MB while being read — 2026-12-14
+
+`MainActivity` stopped reading every attachment at 1 MB. An image between 1 MB and its 4 MB limit was attached truncated with no notice, and a longer log kept the middle of its first megabyte instead of its end (or was refused as invalid UTF-8 if the cut split a character). Reading moved to `Attachments.read`, which keeps images to their own limit, keeps a long log's real start and end, and refuses files over 32 MB.
+
+* Ran: `bash scripts/test-jvm.sh` (rc 0, no FAIL lines); `bash scripts/build-sdk.sh` (rc 0). New checks are in `RoutineAttachTest`.
+* Not run: no emulator or device; the file picker path was not exercised. Reading still happens on the UI thread, now up to 32 MB. Whether a provider accepts a 4 MB image was not tried.
+
 ## Phone routines recorded as missed on an awake phone — 2026-12-14
 
 Change in `Routines.java` (`GRACE_MS` 90 s → 30 min, new `PERIOD_MS`) and `RoutineService.java` (uses `PERIOD_MS`; same value as before).
