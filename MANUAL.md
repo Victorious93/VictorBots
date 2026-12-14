@@ -92,6 +92,7 @@ Off until you turn it on, each part separately, after a screen that explains the
 | "Nothing was sent" with a policy sentence | Policy refused it. Change the policy or the bot's profile on purpose. |
 | Job *outcome unknown* | The connection broke after sending. Use **Check status**; if the runner has no record you may start a new job. |
 | DroidCommand refuses | It must include `COMPANION_EXEC`, be paired and match the pinned certificate (More → DroidCommand link). |
+| DroidCommand chat is refused or never answers | More → **Connect DroidCommand (guided setup)** checks, in order: installed, signing certificate against the pin, pairing in DroidCommand (Settings → Password pairing, then the password and **Allow** on DroidCommand's own screen), and one fixed test ask. Each failed step says how to fix it. Also on the Bots screen (first run), the DroidCommand provider card and the chat's ⇄ picker. |
 | Estimated tokens | The server did not report usage; figures are labelled estimates. |
 
 ## 10. Communication bots and writing styles (developer preview — one check screen, nothing else yet)

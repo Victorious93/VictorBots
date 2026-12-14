@@ -20,6 +20,7 @@ final class MoreScreens {
   private final BotApp app;
   private final ProvidersScreen providers;
   private final PackScreens packs;
+  private final ConnectScreen connect;
   private String memTab = "active", memSearch = "";
   private long pcRunsFor;
   private java.util.List<org.json.JSONObject> pcRuns;
@@ -30,6 +31,7 @@ final class MoreScreens {
     this.app = h.app();
     this.providers = new ProvidersScreen(h);
     this.packs = new PackScreens(h);
+    this.connect = new ConnectScreen(h);
   }
 
   void render(LinearLayout body, String sub, long id) {
@@ -47,6 +49,7 @@ final class MoreScreens {
       case "tasks": back(body); tasks(body); return;
       case "backup": back(body); backup(body); return;
       case "dca": back(body); dcaLink(body); return;
+      case "connect": back(body); connect.render(body); return;
       case "tiers": back(body); tiers(body); return;
       case "folders": back(body); folders(body); return;
       case "voice": back(body); voice(body); return;
@@ -63,6 +66,7 @@ final class MoreScreens {
     body.addView(ui.text("WORKSPACE", 11, Ui.ACCENT));
     body.addView(ui.heading("Everything else.", 30));
     String[][] items = {
+        {"connect", "Connect DroidCommand (guided setup)", "Step by step: installed, certificate, pairing in DroidCommand, and a test reply, with a fix for each."},
         {"providers", "Providers, policy & connection tests", "Profiles for cloud and PC models, who may receive text, per-request diagnostics."},
         {"usage", "Usage & requests", "Every request with destination, model and measured tokens/latency."},
         {"memory", "Memory", "What each bot remembers. Review, edit, forget, search."},
@@ -771,6 +775,7 @@ final class MoreScreens {
       status.addView(ui.text("Certificate not trusted · requests blocked", 14, Ui.WARN));
     }
     status.addView(ui.text("Text chat (COMPANION_ASSIST): " + (prefs.getBoolean("dca_verified", false) ? "a reply was received before" : "not verified yet") + ". A matching certificate alone does not prove registration.\nExecution (COMPANION_EXEC): separate contract, needs a DroidCommand build that includes it. Discovery/receipt/Allow all happen in DroidCommand; VictorBots has no approve button of its own.", 12, Ui.MUTED));
+    status.addView(ui.button("Guided setup: Connect DroidCommand", () -> h.go("More", "connect", 0), true));
     status.addView(ui.button("Capability tiers and audit log", () -> h.go("More", "tiers", 0), false));
     status.addView(ui.button("Show installed fingerprint", () -> { try { ui.info("DroidCommand SHA-256", DcaBridge.fingerprint(h.act())); } catch (Exception e) { h.error(e); } }, false));
     LinearLayout comms = ui.card(body);
