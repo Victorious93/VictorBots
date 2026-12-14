@@ -215,6 +215,69 @@ class Redact(unittest.TestCase):
                 self.assertTrue(ok(out, text), name)
                 self.assertLess(elapsed, 3.0, "redact took %.1fs on %d characters (%s)" % (elapsed, len(text), name))
 
+    def test_json_with_escaped_single_quotes_is_redacted(self):
+        for bs in (1, 3, 7, 15):
+            q = "\\" * bs + "'"
+            cases = {
+                "{%spassword%s:%shunter2hunter2%s}" % (q, q, q, q): "{%spassword%s:%s[redacted]%s}" % (q, q, q, q),
+                "{%sapi_key%s: %ssk-abc%s}" % (q, q, q, q): "{%sapi_key%s: %s[redacted]%s}" % (q, q, q, q),
+                "{%stoken%s: %sab cd ef%s,'n': 1} tail" % (q, q, q, q): "{%stoken%s: %s[redacted]%s,'n': 1} tail" % (q, q, q, q),
+                "{'password': %shunter2hunter2%s}" % (q, q): "{'password': %s[redacted]%s}" % (q, q),
+                "{%spassword%s: hunter2hunter2}" % (q, q): "{%spassword%s: [redacted]}" % (q, q),
+                "{%sapi_key%s: 12345678}" % (q, q): "{%sapi_key%s: [redacted]}" % (q, q),
+                "{%spassword%s: true}" % (q, q): "{%spassword%s: true}" % (q, q),
+                "{%spassword%s: \\\\}" % (q, q): "{%spassword%s: \\\\}" % (q, q),
+                "{%sname%s:%shunter2hunter2%s}" % (q, q, q, q): "{%sname%s:%shunter2hunter2%s}" % (q, q, q, q),
+                "{%stoken_count%s:%s5000%s}" % (q, q, q, q): "{%stoken_count%s:%s5000%s}" % (q, q, q, q),
+                "{%stoken%s:%s%s}" % (q, q, q, q): "{%stoken%s:%s%s}" % (q, q, q, q),
+                "{%stoken%s: %sleaky words\nnext" % (q, q, q): "{%stoken%s: %s[redacted]\nnext" % (q, q, q),
+            }
+            for text, want in cases.items():
+                with self.subTest(backslashes=bs, text=text):
+                    out = vr.redact(text)
+                    self.assertEqual(out, want)
+                    self.assertEqual(vr.redact(out), out)
+        s1, s3, s7 = "\\" + "'", "\\" * 3 + "'", "\\" * 7 + "'"
+        q1 = "\\" + '"'
+        cases = {
+            "{'password': \\'hunter2hunter2\\'}": "{'password': \\'[redacted]\\'}",
+            '{"password": %shunter2hunter2%s}' % (q1, q1): '{"password": %s[redacted]%s}' % (q1, q1),
+            '{"note": "{%stoken%s: %sabcd1234%s}"}' % (s1, s1, s1, s1): '{"note": "{%stoken%s: %s[redacted]%s}"}' % (s1, s1, s1, s1),
+            "{%stoken%s: %sab%scd ef%s} tail" % (s3, s3, s3, s7, s3): "{%stoken%s: %s[redacted]%s} tail" % (s3, s3, s3, s3),
+            "{%sx%s: %s{%stoken%s: %sabcd1234%s}" % (s1, s1, s1, s3, s3, s3, s1): "{%sx%s: %s{%stoken%s: %s[redacted]%s}" % (s1, s1, s1, s3, s3, s3, s1),
+            "{%spassword%s:%shunter2hunter2%s,%stoken%s:%sabcd1234%s}" % (s3, s3, s3, s3, s3, s3, s3, s3):
+                "{%spassword%s:%s[redacted]%s,%stoken%s:%s[redacted]%s}" % (s3, s3, s3, s3, s3, s3, s3, s3),
+            '{%stoken%s: %sit\'s secret%s}' % (q1, q1, q1, q1): '{%stoken%s: %s[redacted]%s}' % (q1, q1, q1, q1),
+            "don\\'t panic, it\\'s fine: \\'ok\\'": "don\\'t panic, it\\'s fine: \\'ok\\'",
+            "{\\'name\\': \\'hunter2hunter2\\'}": "{\\'name\\': \\'hunter2hunter2\\'}",
+            "{\\'password\\': true}": "{\\'password\\': true}",
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                out = vr.redact(text)
+                self.assertEqual(out, want)
+                self.assertEqual(vr.redact(out), out)
+
+    def test_escaped_single_quote_json_on_millions_of_characters_is_fast(self):
+        s3, s7 = "\\" * 3 + "'", "\\" * 7 + "'"
+        pair = "{%spassword%s: %shunter2hunter2%s,%sx%s: 1} " % (s3, s3, s3, s3, s7, s7)
+        inputs = {
+            "pairs": (pair * (3000000 // len(pair) + 1), lambda out, text: "hunter2" not in out),
+            "unterminated value": ("{%stoken%s: %s" % (s3, s3, s3) + "a b" * 1333334,
+                                   lambda out, text: out == "{%stoken%s: %s[redacted]" % (s3, s3, s3)),
+            "backslashes after a key": ("{'password': " + "\\" * 3000000 + "zz", lambda out, text: out.startswith("{'password': ")),
+            "keys without a value": (("password" + s3 + " ") * 200000, lambda out, text: out == text),
+            "backslashes inside a key quote": ("{'password" + "\\" * 2000000 + "': hunter2hunter2}",
+                                              lambda out, text: out.endswith("[redacted]}") and "hunter2" not in out),
+        }
+        for name, (text, ok) in inputs.items():
+            with self.subTest(name):
+                t0 = time.monotonic()
+                out = vr.redact(text)
+                elapsed = time.monotonic() - t0
+                self.assertTrue(ok(out, text), name)
+                self.assertLess(elapsed, 3.0, "redact took %.1fs on %d characters (%s)" % (elapsed, len(text), name))
+
     def test_plain_text_is_unchanged_and_redaction_is_idempotent(self):
         plain = "built 3 files in 2s; tokens used: many"
         self.assertEqual(vr.redact(plain), plain)
