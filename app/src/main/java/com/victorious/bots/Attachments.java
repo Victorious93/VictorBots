@@ -1,5 +1,8 @@
 package com.victorious.bots;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.*;
 import java.security.MessageDigest;
@@ -16,6 +19,9 @@ public final class Attachments {
   public static final int LOG_HEAD = 8_000, LOG_TAIL = 40_000; // logs are shortened visibly, keeping the end
   public static final int MAX_IMAGE_BYTES = 4 * 1024 * 1024;
   public static final int MAX_FILES = 5;
+  /** A file longer than this is not scanned to its end; it is refused. */
+  public static final int MAX_SCAN_BYTES = 32 * 1024 * 1024;
+  private static final int TAIL_BYTES = 4 * LOG_TAIL; // enough for LOG_TAIL characters of any UTF-8
 
   public static final class Result {
     public String kind = "unsupported"; // text | image | unsupported
@@ -49,14 +55,36 @@ public final class Attachments {
   }
 
   static String sha(byte[] b) {
+    return hex(sha256().digest(b));
+  }
+
+  private static MessageDigest sha256() {
     try {
-      byte[] d = MessageDigest.getInstance("SHA-256").digest(b);
-      StringBuilder s = new StringBuilder();
-      for (byte x : d) s.append(String.format(Locale.ROOT, "%02x", x));
-      return s.toString();
+      return MessageDigest.getInstance("SHA-256");
     } catch (java.security.NoSuchAlgorithmException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  private static String hex(byte[] d) {
+    StringBuilder s = new StringBuilder();
+    for (byte x : d) s.append(String.format(Locale.ROOT, "%02x", x));
+    return s.toString();
+  }
+
+  private static String utf8(byte[] b, int from, int length) throws CharacterCodingException {
+    return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(b, from, length)).toString();
+  }
+
+  /** Length of {@code b} without a last character that the cut left incomplete. */
+  private static int wholeCharacters(byte[] b) {
+    for (int i = b.length - 1; i >= 0 && i >= b.length - 4; i--) {
+      int c = b[i] & 0xff;
+      if ((c & 0xc0) == 0x80) continue; // continuation byte: keep looking for the lead byte
+      int need = c >= 0xf0 ? 4 : c >= 0xe0 ? 3 : c >= 0xc0 ? 2 : 1;
+      return i + need > b.length ? i : b.length;
+    }
+    return b.length;
   }
 
   /** Image type from magic bytes, or "" (the declared MIME type and extension are not trusted). */
@@ -76,16 +104,55 @@ public final class Attachments {
     return n.length() > 100 ? n.substring(0, 100) : n;
   }
 
+  /**
+   * Reads a whole selected file and classifies it. Images are kept up to their own limit, and a log over
+   * the read limit keeps its real start and end. Size and checksum are those of the whole file.
+   */
+  public static Result read(String rawName, InputStream in) throws IOException {
+    MessageDigest digest = sha256();
+    ByteArrayOutputStream head = new ByteArrayOutputStream();
+    byte[] ring = new byte[TAIL_BYTES], b = new byte[8192];
+    long total = 0;
+    int n;
+    while ((n = in.read(b)) != -1) {
+      if (total + n > MAX_SCAN_BYTES) {
+        Result r = new Result();
+        r.name = cleanName(rawName);
+        r.size = total + n;
+        String known = UNSUPPORTED.get(ext(r.name));
+        r.reason = known != null ? known : "Files over " + (MAX_SCAN_BYTES / 1048576) + " MB are not read.";
+        return r;
+      }
+      digest.update(b, 0, n);
+      head.write(b, 0, Math.max(0, Math.min(n, MAX_IMAGE_BYTES - head.size())));
+      for (int i = 0; i < n; i++) ring[(int) ((total + i) % ring.length)] = b[i];
+      total += n;
+    }
+    byte[] bytes = head.toByteArray();
+    int limit = imageType(bytes).isEmpty() ? MAX_READ_BYTES : MAX_IMAGE_BYTES;
+    byte[] tail = null;
+    if (total > limit) {
+      bytes = Arrays.copyOf(bytes, limit);
+      tail = new byte[(int) Math.min(total, ring.length)];
+      for (int i = 0; i < tail.length; i++) tail[i] = ring[(int) ((total - tail.length + i) % ring.length)];
+    }
+    return classify(rawName, bytes, total > limit, tail, total, hex(digest.digest()));
+  }
+
   public static Result classify(String rawName, byte[] bytes, boolean sourceWasCut) {
+    return classify(rawName, bytes, sourceWasCut, null, bytes.length, sha(bytes));
+  }
+
+  private static Result classify(String rawName, byte[] bytes, boolean sourceWasCut, byte[] tail, long size, String sha256) {
     Result r = new Result();
     r.name = cleanName(rawName);
-    r.size = bytes.length;
-    r.sha256 = sha(bytes);
+    r.size = size;
+    r.sha256 = sha256;
     String ext = ext(r.name);
     String img = imageType(bytes);
     if (!img.isEmpty()) {
       r.mime = img;
-      if (bytes.length > MAX_IMAGE_BYTES) {
+      if (sourceWasCut || bytes.length > MAX_IMAGE_BYTES) { // part of an image is never sent
         r.reason = "Images over " + (MAX_IMAGE_BYTES / 1048576) + " MB are not accepted.";
         return r;
       }
@@ -112,9 +179,14 @@ public final class Attachments {
         r.reason = "This is a binary file. Only text, source files, logs and images are supported.";
         return r;
       }
-    String text;
+    String text, end = null;
     try {
-      text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
+      text = utf8(bytes, 0, sourceWasCut ? wholeCharacters(bytes) : bytes.length);
+      if (tail != null) {
+        int from = 0; // the tail may start inside a character
+        while (from < 3 && from < tail.length && (tail[from] & 0xc0) == 0x80) from++;
+        end = utf8(tail, from, tail.length - from);
+      }
     } catch (CharacterCodingException e) {
       r.reason = "This file is not valid UTF-8 text.";
       return r;
@@ -128,7 +200,13 @@ public final class Attachments {
       r.reason = "This file is larger than the " + (MAX_READ_BYTES / 1024) + " KB read limit.";
       if (!log) return r;
     }
-    if (text.length() > MAX_SOURCE_CHARS) {
+    if (end != null) {
+      String start = text.substring(0, Math.min(LOG_HEAD, text.length()));
+      end = end.substring(Math.max(0, end.length() - LOG_TAIL));
+      long omitted = size - start.getBytes(StandardCharsets.UTF_8).length - end.getBytes(StandardCharsets.UTF_8).length;
+      text = start + "\n…[" + omitted + " bytes omitted from the middle of this log]…\n" + end;
+      r.truncated = true;
+    } else if (text.length() > MAX_SOURCE_CHARS) {
       if (!log) {
         r.reason = "This file has " + text.length() + " characters; the limit for source files is " + MAX_SOURCE_CHARS + ". Select a smaller part. Nothing was cut silently.";
         return r;
