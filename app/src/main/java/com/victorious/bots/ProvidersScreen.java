@@ -114,6 +114,7 @@ final class ProvidersScreen {
         ui.info("Capabilities of " + p.name, b.toString());
       }, false));
     }
+    if (p.kind == Policy.Kind.DROIDCOMMAND) c.addView(ui.button("Connect DroidCommand (guided setup)", () -> h.go("More", "connect", 0), false));
     c.addView(ui.button(p.kind == Policy.Kind.DROIDCOMMAND ? "About this profile" : "Edit", () -> {
       if (p.kind == Policy.Kind.DROIDCOMMAND) ui.info("DroidCommand AI", "Built in. Chat goes through DroidCommand's text interface after you tap Allow there. DroidCommand decides the model and where text goes; VictorBots cannot verify that, so this profile is refused under PC-only policies and for any unattended work (team rounds, routines, memory, routing).");
       else if (p.isVictorLinux()) editVictorLinux(p);

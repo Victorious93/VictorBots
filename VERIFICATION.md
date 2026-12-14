@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Guided "Connect DroidCommand" setup — 2026-12-14
+
+New `ConnectWizard.java` (pure Java) and `ConnectScreen.java` (Android); entry points in `MainActivity` (Bots first-run card, chat ⇄ picker, `DCA_TEST` result, shared busy rule), `MoreScreens` (menu, route, DroidCommand link button) and `ProvidersScreen` (DroidCommand card). The pin, `DcaBridge`, the manifest and the COMPANION_ASSIST request are unchanged.
+
+* Ran: `scripts/test-jvm.sh` with JDK 17 (rc 0, 4277 passed, 0 failed; `ConnectWizardTest` 127 passed); `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` (rc 0, debug signer SHA-256 `23cefc35…0a6f5b82`); in `pc-runner/`: `test_runner_guards.py` 37 OK, `test_runner.py` 15 OK (1 skipped), `test_comfyui_preset` 4 OK; `tests/test_verify_comms_apks.py` 20 OK.
+* Not run: no emulator or device. The screen was never drawn, DroidCommand was never detected or opened from it, no test ask was sent, and no paired live reply was verified. Package visibility relies on the existing `<queries>` entry and was not exercised on Android 11+. TalkBack was not run; the step cards carry a spoken description and the summary is a polite live region (source checks only).
+* Assumed from droidcommand-AI's `docs/ENTRY_POINTS.md` and `docs/PASSWORD_PAIRING.md` (read-only, not run): an unpaired VictorBots gets `RESULT_CANCELED`, pairing is DroidCommand's Settings → Password pairing plus the password and Allow on its own request screen, and DroidCommand has no exported deep link to that settings page, so the wizard opens its launcher screen.
+
 ## GitHub presence and documentation — 2026-12-14
 
 Documentation only, on top of `main` 83ada6d (#91): MIT `LICENSE`, rewritten README top, `docs/FEATURES.md`, `CONTRIBUTING.md`, `SECURITY.md`, issue and pull request templates, CHANGELOG. Ten screenshots were copied unchanged from the CI emulator smoke test artifact `emulator-smoke-screenshots` of run 49314783389 (`main` 83ada6d, API 30 emulator); the six existing 0.2.0 screenshots are unchanged. No app, runner or workflow code changed.
