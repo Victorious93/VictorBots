@@ -238,7 +238,86 @@ public final class RedactTest {
     u1 = System.nanoTime() - u0;
     T.check("2 million backslashes inside a key quote finish quickly and the value is redacted", d5o.endsWith("[redacted]}") && !d5o.contains("hunter2") && u1 < 3_000_000_000L);
 
+    // The same for single quotes (Python or JavaScript style): an odd run of backslashes before a ' is an escaped quote.
+    for (int bs : new int[] {1, 3, 7, 15}) {
+      String q = sq(bs);
+      String name = "single quotes, " + bs + " backslashes";
+      T.eq(name + ": quoted value", "{" + q + "password" + q + ":" + q + "[redacted]" + q + "}", Redact.text("{" + q + "password" + q + ":" + q + "hunter2hunter2" + q + "}"));
+      T.eq(name + ": short value is redacted too", "{" + q + "api_key" + q + ": " + q + "[redacted]" + q + "}", Redact.text("{" + q + "api_key" + q + ": " + q + "sk-abc" + q + "}"));
+      T.eq(name + ": value with spaces and a tail", "{" + q + "token" + q + ": " + q + "[redacted]" + q + ",'n': 1} tail", Redact.text("{" + q + "token" + q + ": " + q + "ab cd ef" + q + ",'n': 1} tail"));
+      T.eq(name + ": plain key quote, escaped value", "{'password': " + q + "[redacted]" + q + "}", Redact.text("{'password': " + q + "hunter2hunter2" + q + "}"));
+      T.eq(name + ": bare word", "{" + q + "password" + q + ": [redacted]}", Redact.text("{" + q + "password" + q + ": hunter2hunter2}"));
+      T.eq(name + ": bare number", "{" + q + "api_key" + q + ": [redacted]}", Redact.text("{" + q + "api_key" + q + ": 12345678}"));
+      T.eq(name + ": true is left", "{" + q + "password" + q + ": true}", Redact.text("{" + q + "password" + q + ": true}"));
+      T.eq(name + ": value of only backslashes is left", "{" + q + "password" + q + ": \\\\\\\\}", Redact.text("{" + q + "password" + q + ": \\\\\\\\}"));
+      T.eq(name + ": non-secret key is left", "{" + q + "name" + q + ":" + q + "hunter2hunter2" + q + "}", Redact.text("{" + q + "name" + q + ":" + q + "hunter2hunter2" + q + "}"));
+      T.eq(name + ": longer key name is left", "{" + q + "token_count" + q + ":" + q + "5000" + q + "}", Redact.text("{" + q + "token_count" + q + ":" + q + "5000" + q + "}"));
+      T.eq(name + ": empty value is left", "{" + q + "token" + q + ":" + q + q + "}", Redact.text("{" + q + "token" + q + ":" + q + q + "}"));
+      T.eq(name + ": unterminated value is redacted to the end of the line", "{" + q + "token" + q + ": " + q + "[redacted]\nnext", Redact.text("{" + q + "token" + q + ": " + q + "leaky words\nnext"));
+      String once = Redact.text("{" + q + "password" + q + ":" + q + "hunter2hunter2" + q + "}");
+      T.eq(name + ": redaction is idempotent", once, Redact.text(once));
+      T.check(name + ": snippet hides the value", !Redact.snippet("x " + q + "secret" + q + ": " + q + "abcd1234" + q, 200).contains("abcd1234"));
+    }
+    String s1 = sq(1), s3 = sq(3), s7 = sq(7);
+    T.eq("double-quoted key with an escaped double-quoted value is redacted", "{\"password\": " + q1 + "[redacted]" + q1 + "}", Redact.text("{\"password\": " + q1 + "hunter2hunter2" + q1 + "}"));
+    T.eq("Python repr of a dict", "{'password': \\'[redacted]\\'}", Redact.text("{'password': \\'hunter2hunter2\\'}"));
+    T.eq("single-quoted JSON inside a double-quoted JSON string", "{\"note\": \"{" + s1 + "token" + s1 + ": " + s1 + "[redacted]" + s1 + "}\"}",
+        Redact.text("{\"note\": \"{" + s1 + "token" + s1 + ": " + s1 + "abcd1234" + s1 + "}\"}"));
+    T.eq("deeper escaped single quote inside a level-2 value does not end it", "{" + s3 + "token" + s3 + ": " + s3 + "[redacted]" + s3 + "} tail",
+        Redact.text("{" + s3 + "token" + s3 + ": " + s3 + "ab" + s7 + "cd ef" + s3 + "} tail"));
+    T.eq("a shallower single-quote escape ends a deep value and stays", "{" + s1 + "x" + s1 + ": " + s1 + "{" + s3 + "token" + s3 + ": " + s3 + "[redacted]" + s1 + "}",
+        Redact.text("{" + s1 + "x" + s1 + ": " + s1 + "{" + s3 + "token" + s3 + ": " + s3 + "abcd1234" + s1 + "}"));
+    T.eq("two single-quote pairs in a row are both redacted", "{" + s3 + "password" + s3 + ":" + s3 + "[redacted]" + s3 + "," + s3 + "token" + s3 + ":" + s3 + "[redacted]" + s3 + "}",
+        Redact.text("{" + s3 + "password" + s3 + ":" + s3 + "hunter2hunter2" + s3 + "," + s3 + "token" + s3 + ":" + s3 + "abcd1234" + s3 + "}"));
+    T.eq("a double-quoted value with an apostrophe inside is not cut by it", "{" + q1 + "token" + q1 + ": " + q1 + "[redacted]" + q1 + "}",
+        Redact.text("{" + q1 + "token" + q1 + ": " + q1 + "it's secret" + q1 + "}"));
+    T.eq("escaped apostrophes in ordinary text are left", "don\\'t panic, it\\'s fine: \\'ok\\'", Redact.text("don\\'t panic, it\\'s fine: \\'ok\\'"));
+    T.eq("a non-secret escaped single-quoted pair is left", "{\\'name\\': \\'hunter2hunter2\\'}", Redact.text("{\\'name\\': \\'hunter2hunter2\\'}"));
+    T.eq("unquoted password: true is still redacted next to escaped single quotes", "password=[redacted]", Redact.text("password: true"));
+    T.eq("true after an escaped single-quoted key stays", "{\\'password\\': true}", Redact.text("{\\'password\\': true}"));
+
+    StringBuilder e1 = new StringBuilder();
+    String spair = "{" + s3 + "password" + s3 + ": " + s3 + "hunter2hunter2" + s3 + "," + s7 + "x" + s7 + ": 1} ";
+    while (e1.length() < 3_000_000) e1.append(spair);
+    long v0 = System.nanoTime();
+    String e1o = Redact.text(e1.toString());
+    long v1 = System.nanoTime() - v0;
+    T.check("3 million characters of escaped single-quote pairs are redacted quickly", !e1o.contains("hunter2") && v1 < 3_000_000_000L);
+    StringBuilder e2 = new StringBuilder("{" + s3 + "token" + s3 + ": " + s3);
+    while (e2.length() < 4_000_000) e2.append("a b");
+    v0 = System.nanoTime();
+    String e2o = Redact.text(e2.toString());
+    v1 = System.nanoTime() - v0;
+    T.check("a 4 million character unterminated single-quote value is redacted quickly", e2o.equals("{" + s3 + "token" + s3 + ": " + s3 + "[redacted]") && v1 < 3_000_000_000L);
+    StringBuilder e3 = new StringBuilder("{'password': ");
+    for (int n = 0; n < 3_000_000; n++) e3.append('\\');
+    e3.append("zz");
+    v0 = System.nanoTime();
+    String e3o = Redact.text(e3.toString());
+    v1 = System.nanoTime() - v0;
+    T.check("3 million backslashes after a single-quoted key finish quickly", e3o.startsWith("{'password': ") && v1 < 3_000_000_000L);
+    StringBuilder e4 = new StringBuilder();
+    while (e4.length() < 3_000_000) e4.append("password").append(s3).append(' ');
+    v0 = System.nanoTime();
+    String e4o = Redact.text(e4.toString());
+    v1 = System.nanoTime() - v0;
+    T.check("many single-quote keys with no value finish quickly and stay unchanged", e4o.equals(e4.toString()) && v1 < 3_000_000_000L);
+    StringBuilder e5 = new StringBuilder("{'password");
+    for (int n = 0; n < 2_000_000; n++) e5.append('\\');
+    e5.append("': hunter2hunter2}");
+    v0 = System.nanoTime();
+    String e5o = Redact.text(e5.toString());
+    v1 = System.nanoTime() - v0;
+    T.check("2 million backslashes inside a single-quoted key finish quickly and the value is redacted", e5o.endsWith("[redacted]}") && !e5o.contains("hunter2") && v1 < 3_000_000_000L);
+
     T.done();
+  }
+
+  /** n backslashes followed by a single quote. */
+  private static String sq(int n) {
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < n; i++) b.append('\\');
+    return b.append('\'').toString();
   }
 
   /** n backslashes followed by a quote. */
