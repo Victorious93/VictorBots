@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (phone routines were usually recorded as missed; no schema change)
+- Android wakes phone routines from a 15-minute periodic job that is not lined up with the scheduled time, but a run more than 90 seconds late counted as missed, and "skip" is the default. A daily routine on an awake phone was therefore usually skipped with "The phone was not awake". A phone run is now missed only when it is more than 30 minutes late, so a run can start up to 30 minutes after its time. PC routines are unchanged. Not run on a device.
+
 ### Fixed (secrets in escaped single-quoted values were not redacted; no schema change)
 - Python- or JavaScript-style text such as `{'password': \'hunter2hunter2\'}` and `\'api_key\': \'sk-abc\'` passed through unredacted in both the app and the PC runner, at any depth (`\\\'`, `\\\\\\\'` and deeper). The escaped-JSON scan now treats an odd run of backslashes before a single quote like one before a double quote: the run before the value's opening quote sets its depth and the same run closes it, a longer odd run inside is a deeper escaped quote and stays in the value, and a shallower run ends the enclosing string.
 - A plain quote after the key with an escaped value is covered too, for both quote kinds: `{'password': \'x\'}` and `{"password": \"x\"}` (the second one also leaked before).
