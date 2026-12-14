@@ -76,6 +76,11 @@ public final class ArtifactShareTest {
     String manifest = new String(Files.readAllBytes(root.resolve("app/src/main/AndroidManifest.xml")), StandardCharsets.UTF_8);
     T.check("the manifest declares no <provider>", !manifest.contains("<provider"));
     T.check("the manifest grants no URI permissions", !manifest.contains("grantUriPermissions"));
+    // Receiving a share is text-only too: the only SEND filter takes text/plain and nothing else (no multiple, no images or files).
+    T.eq("exactly one SEND filter", 1, manifest.split("android.intent.action.SEND\"", -1).length - 1);
+    T.check("no SEND_MULTIPLE filter", !manifest.contains("SEND_MULTIPLE"));
+    java.util.regex.Matcher sendFilter = Pattern.compile("(?s)<intent-filter>(?:(?!</intent-filter>).)*android\\.intent\\.action\\.SEND\"(?:(?!</intent-filter>).)*</intent-filter>").matcher(manifest);
+    T.check("the SEND filter accepts text/plain only", sendFilter.find() && sendFilter.group().contains("android:mimeType=\"text/plain\"") && sendFilter.group().split("<data ", -1).length == 2 && !sendFilter.group().contains("image/") && !sendFilter.group().contains("*/*"));
 
     String screen = strip(new String(Files.readAllBytes(src.resolve("JobsScreen.java")), StandardCharsets.UTF_8));
     T.check("the preview offers sharing only through ArtifactShare.textOf", screen.contains("ArtifactShare.textOf(kind, mimeFor(a), data)"));

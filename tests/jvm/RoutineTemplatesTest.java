@@ -181,7 +181,7 @@ public final class RoutineTemplatesTest {
     T.check("no exact-alarm or foreground-service permission", !man.contains("SCHEDULE_EXACT_ALARM") && !man.contains("USE_EXACT_ALARM") && !man.contains("FOREGROUND_SERVICE") && !man.contains("REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
     T.eq("OPEN_ROUTINE action declared once", 1, man.split("com.victorious.bots.OPEN_ROUTINE", -1).length - 1);
     T.check("OPEN_ROUTINE is on MainActivity", man.contains("com.victorious.bots.OPEN_ROUTINE"));
-    T.eq("exported components stay MainActivity and QuickAskTile", 2, man.split("android:exported=\"true\"", -1).length - 1);
+    T.eq("exported components are MainActivity, QuickAskTile and the text-only ShareActivity", 3, man.split("android:exported=\"true\"", -1).length - 1);
     T.check("RoutineService stays unexported", man.contains("android:name=\".RoutineService\" android:exported=\"false\""));
 
     String service = code(read("app/src/main/java/com/victorious/bots/RoutineService.java"));
