@@ -71,6 +71,7 @@ public final class ArtifactShareTest {
       T.check(n + " attaches no stream to an intent", !code.contains("EXTRA_STREAM"));
       // URI-grant flags belong only to the system folder chooser in BotFolderAccess (access granted TO VictorBots).
       if (!n.equals("BotFolderAccess.java")) T.check(n + " grants no URI permission to another app", !code.contains("FLAG_GRANT_"));
+      if (!n.equals("BotFolderAccess.java")) T.check(n + " keeps no lasting access to picked files (character cards, backups, avatars)", !code.contains("takePersistableUriPermission"));
       T.check(n + " does not use FileProvider.getUriForFile", !code.contains("getUriForFile"));
     }
     String manifest = new String(Files.readAllBytes(root.resolve("app/src/main/AndroidManifest.xml")), StandardCharsets.UTF_8);
