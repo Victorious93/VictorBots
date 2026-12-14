@@ -2,6 +2,13 @@
 
 ## Unreleased (schema v8)
 
+### Fixed (secrets in JSON escaped two or more levels deep were not redacted; no schema change)
+- Redaction handled JSON escaped one level (`{\"password\": \"x\"}`) but not JSON inside JSON inside a string, where each quote is written with three, seven or more backslashes. `{\\\"password\\\": \\\"hunter2hunter2\\\"}` passed through unredacted in both the app and the PC runner. Any odd run of backslashes before a quote now counts as an escaped quote. The run before a value's opening quote sets its depth and the same run closes it; a longer odd run inside is a deeper escaped quote and stays in the value; a shallower run ends the enclosing string and is kept.
+- A bare word or number after a deep-escaped key (`{\\\"password\\\": hunter2hunter2}`) is redacted too: the key's closing quote may now carry any number of backslashes in the app's bare-word and number patterns and in the runner's.
+- Behavior kept: the key, separators and quoting stay, only the value becomes `[redacted]`; `true`/`false`/`null`, values under 4 characters, non-secret and longer key names and empty values are left; unquoted `password: true` is still redacted; redaction is idempotent (a value that is only backslashes is never mistaken for a secret). One-level behavior is unchanged.
+- Speed: the scan is linear. Tests redact 2 to 4 million characters (pairs, an unterminated value, 3 million backslashes after a key, 2 million backslashes in a key quote, many keys with no value) within a 3 s limit.
+- Tests: new checks in `tests/jvm/RedactTest.java` (28 fail on the old code) and two new tests in `pc-runner/test_runner_guards.py` (21 subtests fail on the old runner). Not run on a device; Android's ICU regex engine is not exercised.
+
 ### Fixed (redaction of versioned and prefixed secret names; no schema change)
 - `TOKEN_SECRET_V2`, `API_KEY_2`, `password2` and other names with a version or number suffix are now redacted in the app and the PC runner. Word suffixes (`token_count`) and plurals (`max_tokens`) keep their values.
 - In the app, a bare word or number under a quoted prefixed key (`{"client_secret": 12345678}`) was left as is, unlike the runner. It is now redacted.

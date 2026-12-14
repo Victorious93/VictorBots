@@ -36,14 +36,14 @@ _BEARER = re.compile(r"(?i)(authorization:?\s*(?:(?:bearer|basic)\s+)?|bearer\s+
 _QUOTED_KEY = r"""(?i)(""" + _KEYS + r"""["']?[ \t]*[=:][ \t]*)"""
 _KV_DOUBLE = re.compile(_QUOTED_KEY + r'''"(?=[^"\r\n])(?:\\[^\r\n]|[^"\\\r\n])*(?:"|\\(?![^\r\n]))?''')
 _KV_SINGLE = re.compile(_QUOTED_KEY + r"""'(?=[^'\r\n])(?:\\[^\r\n]|[^'\\\r\n])*(?:'|\\(?![^\r\n]))?""")
-# A bare JSON number after a quoted secret key, plain or one escaping level deep:
-# {"password": 12345678} and {\"password\": 12345678}. Only the number is replaced. The key must be
+# A bare JSON number after a quoted secret key, plain or escaped any number of levels deep:
+# {"password": 12345678}, {\"password\": 12345678} and {\\\"password\\\": 12345678}. Only the number is replaced. The key must be
 # quoted, so unquoted "password: 123" keeps the unquoted rule and its 4-character floor.
-_KV_NUMBER = re.compile(r"""(?i)(["']""" + _KEYS + r"""\\?["'][ \t]*[=:][ \t]*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w.])""")
+_KV_NUMBER = re.compile(r"""(?i)(["']""" + _KEYS + r"""\\*["'][ \t]*[=:][ \t]*)(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w.])""")
 # Unquoted values. After a quoted key the key, quote and separator stay and only the value is replaced
 # (a closing bracket stays; true, false and null stay too); otherwise the rule is "key=[redacted]".
 # A value that is already [redacted] is left alone.
-_KV = re.compile(r"""(?i)(""" + _KEYS + r""")(\\"|["']?)(\s*[=:]\s*)(?!\[redacted\])([^\s"',;]{4,})""")
+_KV = re.compile(r"""(?i)(""" + _KEYS + r""")((?:\\*["'])?)(\s*[=:]\s*)(?!\[redacted\])([^\s"',;]{4,})""")
 _KEYLIKE = re.compile(r"\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}")
 # Whole private-key blocks, matched by a forward scan. A lazy ".*?" regex rescans the rest of the text
 # for every BEGIN marker that has no END marker, which is quadratic on a long log.
@@ -51,19 +51,28 @@ _PEM_BEGIN = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
 _PEM_END = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
 TERMINAL = {"completed", "failed", "cancelled"}
 
-# JSON nested one level inside another JSON string, e.g. {\"token\": \"abcd1234\"}.
-# Only that escaping level is handled. The escaped quotes are kept. Plain scan, linear time.
+# JSON nested inside another JSON string at any depth, e.g. {\"token\": \"abcd1234\"} or
+# {\\\"token\\\": \\\"abcd1234\\\"}. An odd run of backslashes before a quote is an escaped quote.
+# The run before the value's opening quote says how deep the value is, and the same run closes it;
+# a longer odd run inside is a deeper escaped quote and belongs to the value. The escaped quotes
+# are kept. Plain scan, linear time.
 _ESCAPED_KEY = re.compile(r"(?i)" + _KEYS)
 _WORD = re.compile(r"[A-Za-z0-9_-]")
 _BS = chr(92)
 _EQ = _BS + '"'
 
 
-def _escaped_quote(s, p):
-    # Index after a single backslash + quote at p, or -1.
-    if s.startswith(_EQ, p) and (p == 0 or s[p - 1] != _BS):
-        return p + 2
-    return -1
+def _quote_run(s, p):
+    # Length of an odd run of backslashes that starts at p and is followed by a quote, else 0.
+    # An even run is an escaped backslash and a plain quote.
+    if p >= len(s) or s[p] != _BS or (p > 0 and s[p - 1] == _BS):
+        return 0
+    k = p
+    while k < len(s) and s[k] == _BS:
+        k += 1
+    if k >= len(s) or s[k] != '"':
+        return 0
+    return k - p if (k - p) % 2 == 1 else 0
 
 
 def _redact_escaped_json(s):
@@ -78,9 +87,10 @@ def _redact_escaped_json(s):
         i = key_end
         if key_end < len(s) and _WORD.match(s[key_end]):
             continue
-        p = _escaped_quote(s, key_end)
-        if p < 0:
-            p = key_end
+        p = key_end
+        kr = _quote_run(s, key_end)
+        if kr:
+            p = key_end + kr + 1
         while p < len(s) and s[p] in " \t":
             p += 1
         if p >= len(s) or s[p] not in ":=":
@@ -88,9 +98,10 @@ def _redact_escaped_json(s):
         p += 1
         while p < len(s) and s[p] in " \t":
             p += 1
-        v = _escaped_quote(s, p)
-        if v < 0:
+        n = _quote_run(s, p)
+        if not n:
             continue
+        v = p + n + 1
         j, end, close = v, -1, -1
         while j < len(s):
             c = s[j]
@@ -106,14 +117,24 @@ def _redact_escaped_json(s):
             if k >= len(s) or s[k] != '"':
                 j = k
                 continue
-            mod = (k - j) % 4
-            if mod == 1:  # \" closes the value
-                end, close = k - 1, k + 1
+            run = k - j
+            if n == 1:
+                mod = run % 4
+                if mod == 1:  # \" closes the value
+                    end, close = k - 1, k + 1
+                    break
+                if mod == 3:  # escaped quote inside the value
+                    j = k + 1
+                    continue
+                end, close = k, k  # the quote closes the enclosing string
                 break
-            if mod == 3:  # escaped quote inside the value
+            if run == n:  # the run that opened the value closes it
+                end, close = j, k + 1
+                break
+            if run > n and run % 2 == 1:  # a deeper escaped quote inside the value
                 j = k + 1
                 continue
-            end, close = k, k  # the quote closes the enclosing string
+            end, close = j, j  # a shallower or even run ends the enclosing string
             break
         if end < 0:
             end = close = len(s)
@@ -160,8 +181,8 @@ def _redact_kv(m):
     if not quote:
         return key + "=[redacted]"
     core = val.rstrip("}])")
-    if len(core) < 4 or core.lower() in ("true", "false", "null"):
-        return m.group(0)  # below the floor, or a JSON literal rather than a secret
+    if len(core) < 4 or core.lower() in ("true", "false", "null") or not core.strip(_BS):
+        return m.group(0)  # below the floor, a JSON literal, or only the backslashes of an escaped quote
     return key + quote + sep + "[redacted]" + val[len(core):]
 
 
