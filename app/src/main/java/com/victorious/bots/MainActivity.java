@@ -24,7 +24,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity implements Host {
-  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47, DCA_MODELS = 48, VOICE = 49;
+  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47, DCA_MODELS = 48, VOICE = 49, DCA_TEST = 50;
   private BotApp app;
   private Ui ui;
   private SharedPreferences prefs;
@@ -47,6 +47,7 @@ public final class MainActivity extends Activity implements Host {
   private TeamScreen teamScreen;
   private JobsScreen jobsScreen;
   private MoreScreens more;
+  private ConnectScreen connect;
   private byte[] artifactToSave;
   /** The open bot editor (if any) and a snapshot of its unsaved fields; null when no editor is showing. */
   private AlertDialog editorDialog;
@@ -63,6 +64,7 @@ public final class MainActivity extends Activity implements Host {
     teamScreen = new TeamScreen(this);
     jobsScreen = new JobsScreen(this);
     more = new MoreScreens(this);
+    connect = new ConnectScreen(this);
     markdown = new MarkdownView(ui);
     if (state != null) {
       editUserId = state.getLong("editUser");
@@ -422,6 +424,7 @@ public final class MainActivity extends Activity implements Host {
       c.addView(ui.button("Open conversation  →", () -> openBot(id), false));
     }
     body.addView(ui.button("＋  Create a bot", () -> editBot(0), true));
+    connect.homeCard(body); // below the bot list, so the first screen and its first bot stay where they were
     ui.gap(body, 10);
     body.addView(ui.text("Victorious Framework · v0.2\nChat answers are text. Only a job the backend reports completed counts as work done.", 12, Ui.MUTED));
   }
@@ -554,10 +557,9 @@ public final class MainActivity extends Activity implements Host {
     return DcaModels.cacheFromJson(prefs.getString("dca_models_cache", ""));
   }
 
-  /** True while a chat reply, a job request or a model-list request to DroidCommand is waiting. */
+  /** True while a chat reply, a job request, a model-list request or a setup test ask to DroidCommand is waiting. */
   private boolean dcaBusy() {
-    long since = prefs.getLong("dca_models_pending", 0);
-    return prefs.getLong("dca_reply", 0) != 0 || prefs.getLong("dca_exec_job", 0) != 0 || (since != 0 && System.currentTimeMillis() - since < MODELS_PENDING_MS);
+    return ConnectWizard.busy(prefs.getLong("dca_reply", 0), prefs.getLong("dca_exec_job", 0), prefs.getLong("dca_models_pending", 0), MODELS_PENDING_MS, prefs.getLong(ConnectWizard.PREF_PENDING, 0), System.currentTimeMillis());
   }
 
   /** The bot editor's "DroidCommand model" section: a picker over the cached list and an owner-initiated load. */
@@ -980,9 +982,14 @@ public final class MainActivity extends Activity implements Host {
     final long c = chatId;
     List<ChatProvider.Option> opts = ChatProvider.options(app.db, app.profiles, botId);
     long cur = ChatProvider.chosen(app.db, c);
-    String[] labels = new String[opts.size()];
+    String[] labels = new String[opts.size() + 1];
     for (int i = 0; i < opts.size(); i++) labels[i] = (opts.get(i).id == cur ? "● " : "") + opts.get(i).label;
+    labels[opts.size()] = "Set up the DroidCommand link (guided)…";
     ui.choose("Provider for this chat only", labels, which -> {
+      if (which == opts.size()) {
+        go("More", "connect", 0);
+        return;
+      }
       try {
         ChatProvider.set(app.db, app.profiles, c, opts.get(which).id);
         Gateway.Plan p = app.gateway.plan(botId, ChatProvider.route(app.db, c, botId), Policy.Purpose.CHAT, false, "");
@@ -1333,11 +1340,12 @@ public final class MainActivity extends Activity implements Host {
               app.gateway.logDroidCommand(botId, Policy.Purpose.CHAT, false, "bad reply");
             }
           } else {
-            app.store.finish(reply, "DroidCommand cancelled or refused this request. Check VictorBots registration, signing pin, and consent. No action was executed by this chat.", false);
+            app.store.finish(reply, "DroidCommand cancelled or refused this request. Check VictorBots registration, signing pin, and consent (More → Connect DroidCommand walks through each). No action was executed by this chat.", false);
             app.gateway.logDroidCommand(botId, Policy.Purpose.CHAT, false, "cancelled");
           }
         }
       } else if (request == DCA_MODELS) onDcaModels(result, data);
+      else if (request == DCA_TEST) connect.onTestResult(result, data);
       else if (request == VOICE) onDictation(result, data);
       else if (request == DCA_EXEC) jobsScreen.onDcaResult(result, data);
       else if (result == RESULT_OK && data != null) {
