@@ -1,0 +1,79 @@
+# VictorBots features
+
+VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This page lists what the app does today, based on the code in this repository. It does not claim anything was tested on a physical phone: see [VERIFICATION.md](../VERIFICATION.md) for what was and was not run, and the [README feature table](../README.md#features-in-detail) for the detailed behaviour of each area.
+
+## Bots and chats
+
+| Feature | Where | Notes |
+|---|---|---|
+| Create and edit bots | Bots tab, bot editor | Name, description, instructions, symbol and optional avatar image. |
+| Starter bots | Bots tab | Chief of Staff, Android Engineer, QA Auditor and Knowledge Keeper. |
+| Separate conversations | Chat screen | Each conversation is stored on the phone. Unsent composer text is kept per conversation. |
+| Chat through DroidCommand AI | Chat screen | Same-phone `COMPANION_ASSIST` text replies. See [How it pairs with DroidCommand AI](../README.md#how-it-pairs-with-droidcommand-ai). |
+| Chat through an HTTPS provider | More → Providers | OpenAI-compatible `/chat/completions` over HTTPS, cloud or PC profiles. |
+| Per-bot and per-chat provider | Bot editor, chat menu | A bot inherits the default profile or picks its own profile and model; a chat can switch provider. |
+| Markdown replies | Chat and team chats | Small subset: bold, italic, inline code, code blocks, lists, headings, `http`/`https` links. No HTML. |
+| Copy, Regenerate, Edit and resend | Chat screen | Replaced messages stay hidden on the phone and leave later prompts. |
+| Context budget | Chat screen | Token-aware budget per profile; omitted turns are counted and shown. |
+| Attachments | Paperclip in the chat | Text, source, logs and images through the document picker, with size and type limits. |
+
+## Teams, memory and knowledge
+
+| Feature | Where | Notes |
+|---|---|---|
+| Team chats | Teams tab | 2 to 8 bots, @mentions, mute, reply modes, capped rounds, Stop button. |
+| Memory | More → Memory | Per bot, editable, searchable, deletable. Optional project-shared memory, off by default. Suggestions are inert until accepted. |
+| Skills | More → Skills | Four bundled workflows plus your own. A skill is only text and grants nothing. |
+| Bot packs | More → Bot packs | Official `Victorious93/victorbots-packs` store or a public GitHub repository, pinned to a commit, with a review screen. Installed bots start in Approval mode. |
+
+## Work and automation
+
+| Feature | Where | Notes |
+|---|---|---|
+| Jobs | Jobs tab | States come from the backend (PC runner or DroidCommand). Uncertain sends become "outcome unknown" and are never repeated automatically. |
+| PC runner | `pc-runner/` | Optional authenticated HTTPS service on your PC: explicit workspaces, owner-defined commands, approvals, cancellation, routines. |
+| Routines | More → Routines | Opt-in, created switched off. Templates: Morning brief, Evening wrap-up, Weekly review. Optional completion notifications. |
+| Widget, shortcut, tile | Home screen, launcher, Quick Settings | Open a bot's chat with the keyboard up. Nothing is sent until you press Send. |
+| Capability tiers and audit log | More → DroidCommand link | Shows tiers; VictorBots only proposes privileged actions. DroidCommand runs them. |
+
+## Privacy and data
+
+| Feature | Notes |
+|---|---|
+| Keystore-encrypted keys | Non-exportable Android Keystore AES-GCM key; each key is bound to its profile and endpoint. |
+| HTTPS only | Cleartext traffic is off; provider redirects are not followed. |
+| Redaction | Common secret patterns are redacted in logs and job output. |
+| Backup and restore | Backup v2 with preview and conflict handling. Excludes API keys and tokens, avatar images, job logs and artifacts, the usage ledger, and policy. |
+| Bot folders | More → Bot folders: one folder chosen with the system picker; each bot writes new files only into its own subfolder. |
+| Share to… | Standard Android share sheet, text only. |
+| Voice | Optional dictation through the phone's speech recognizer and per-reply read-aloud, both off by default. No microphone permission. |
+
+## Communication agents (preview)
+
+Writing-style profiles from your own messages, per-conversation bot assignment, Approval-mode default, and the `COMPANION_COMMS` client (More → DroidCommand AI). JVM-tested only.
+
+## Not included
+
+- On-device models, web search and phone control: these belong to DroidCommand AI.
+- Root, shell or accessibility automation in VictorBots.
+- Privileged DroidCommand phone actions with two confirmations (planned).
+- Remote or cross-device pairing.
+
+## More screens
+
+These are real, unmodified screenshots taken by the non-blocking [Emulator smoke test](https://github.com/Victorious93/VictorBots/actions/workflows/emulator-smoke.yml) in CI on `main` at commit `83ada6d` (run [49314783389](https://github.com/Victorious93/VictorBots/actions/runs/49314783389), Android 11 / API 30 emulator, 320×640). They are not from a physical device, and they show the first-run state with no provider configured, so no model replies appear.
+
+<p align="center">
+  <img src="screenshots/ci-83ada6d-03-bot-editor-dca-model.png" alt="Bot editor with provider and DroidCommand model pickers" width="200" />
+  <img src="screenshots/ci-83ada6d-05-teams.png" alt="Teams screen with the New team chat button" width="200" />
+  <img src="screenshots/ci-83ada6d-06-jobs.png" alt="Jobs screen explaining that a job is completed only when its backend says so" width="200" />
+  <img src="screenshots/ci-83ada6d-07-more.png" alt="More screen listing providers, usage and memory" width="200" />
+  <img src="screenshots/ci-83ada6d-23-droidcommand-link.png" alt="DroidCommand AI same-device link screen" width="200" />
+</p>
+<p align="center">
+  <img src="screenshots/ci-83ada6d-08-bot-packs.png" alt="Bot packs screen with the official store button" width="200" />
+  <img src="screenshots/ci-83ada6d-25-official-store-loaded.png" alt="Bot packs screen after the official store loaded" width="200" />
+  <img src="screenshots/ci-83ada6d-17-routines.png" alt="Routines screen with the completion notification switch off" width="200" />
+  <img src="screenshots/ci-83ada6d-19-settings-providers.png" alt="Providers and policy screen" width="200" />
+  <img src="screenshots/ci-83ada6d-20-memory.png" alt="Memory screen for the Chief of Staff bot" width="200" />
+</p>
