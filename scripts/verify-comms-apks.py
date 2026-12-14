@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -124,6 +125,41 @@ def verify_hosted_droidcommand(apk, version):
         raise ValueError("droidcommand: hosted APK must contain only x86_64 native libraries")
 
 
+def match_isolated_droidcommand_report(path, app, device_api):
+    """Cross-check a locally generated verifier report; do not attest the report itself."""
+    limit = 256 * 1024
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError("droidcommand: fixture report must be a regular file")
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("droidcommand: fixture report exceeds size limit")
+    try:
+        report = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise ValueError("droidcommand: invalid fixture report") from None
+    if (not isinstance(report, dict)
+            or app["version_name"] != "0.0.0-fleet-draft-fixture"
+            or app["min_sdk"] != 28 or app["native_abis"]
+            or report.get("package") != app["package"]
+            or report.get("version_name") != app["version_name"]
+            or report.get("min_sdk") != app["min_sdk"]
+            or report.get("native_libraries") is not False
+            or report.get("device_tested") is not False
+            or report.get("ci_payload_match") is not True
+            or report.get("signer_verified") is not True
+            or report.get("sha256") != app["apk_sha256"]
+            or report.get("signer_sha256") != app["signer_sha256"]
+            or report.get("ci_commit") != app["declared_source_commit"]
+            or type(report.get("signature_device_api")) is not int
+            or report["signature_device_api"] != device_api
+            or not isinstance(report.get("ci_archive_sha256"), str)
+            or not HEX64.fullmatch(report["ci_archive_sha256"])):
+        raise ValueError("droidcommand: isolated fixture report does not match this APK, API or source")
+    return report["ci_archive_sha256"].lower()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-tools", type=Path, required=True, help="Android SDK build-tools directory containing aapt and apksigner")
@@ -136,6 +172,8 @@ def main():
                         help="Android API level of the intended device (not the OS version name)")
     parser.add_argument("--acceptance-preflight", action="store_true",
                         help="require a target ABI/API, all three archive pins and the isolated x86_64 variant where applicable")
+    parser.add_argument("--isolated-droidcommand-report", type=Path,
+                        help="local signed-fixture verifier report, required for ARM64 acceptance")
     parser.add_argument("--archive-pin", action="append", nargs=3, default=[],
                         metavar=("ROLE", "SHA256", "ZIP"),
                         help="verify the downloaded ZIP digest and selected APK; specify for all three roles")
@@ -156,6 +194,9 @@ def main():
             if role not in PACKAGES or role in pins:
                 raise ValueError("unknown or duplicate archive role")
             pins[role] = (digest, archive)
+        arm_acceptance = args.acceptance_preflight and device_abi == "arm64-v8a"
+        if args.isolated_droidcommand_report is not None and not arm_acceptance:
+            raise ValueError("isolated fixture report applies only to ARM64 acceptance preflight")
         if args.acceptance_preflight:
             if pins.keys() != PACKAGES.keys():
                 raise ValueError("acceptance preflight requires all three archive pins")
@@ -165,6 +206,8 @@ def main():
                 raise ValueError("acceptance preflight requires the isolated x86_64 DroidCommand variant")
             if args.device_api is None:
                 raise ValueError("acceptance preflight requires the target Android API level")
+            if arm_acceptance and args.isolated_droidcommand_report is None:
+                raise ValueError("ARM64 acceptance requires the isolated DroidCommand fixture report")
         if pins and pins.keys() != PACKAGES.keys():
             raise ValueError("archive pins are required for all three roles")
         verified = {}
@@ -189,6 +232,10 @@ def main():
             if apk_digest != apps[role]["apk_sha256"]:
                 raise ValueError(f"{role}: APK changed during preflight")
             apps[role]["artifact_archive_sha256"] = archive_digest
+        if arm_acceptance:
+            apps["droidcommand"]["ci_evidence_archive_sha256"] = match_isolated_droidcommand_report(
+                args.isolated_droidcommand_report, apps["droidcommand"], args.device_api,
+            )
     except (OSError, ValueError, NotImplementedError, subprocess.SubprocessError, zipfile.BadZipFile) as err:
         print(f"APK preflight failed: {err}", file=sys.stderr)
         return 1
@@ -196,6 +243,7 @@ def main():
                       "all_artifact_archives_verified": bool(verified),
                       "selected_device_abi": device_abi,
                       "selected_device_api": args.device_api,
+                      "isolated_droidcommand_report_matched": arm_acceptance,
                       "hosted_droidcommand_verified": args.hosted_droidcommand, "apps": apps}, indent=2))
     return 0
 
