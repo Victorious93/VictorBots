@@ -35,6 +35,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 | PC runner | `pc-runner/` | Optional authenticated HTTPS service on your PC: explicit workspaces, owner-defined commands, approvals, cancellation, routines. |
 | Routines | More → Routines | Opt-in, created switched off. Templates: Morning brief, Evening wrap-up, Weekly review. Optional completion notifications. |
 | Widget, shortcut, tile | Home screen, launcher, Quick Settings | Open a bot's chat with the keyboard up. Nothing is sent until you press Send. |
+| Share text to a bot, Ask a bot | Share sheet and the text-selection menu in other apps | Plain text only. Pick a bot and the text opens in its chat as an unsent draft (optional quote format). Cut at one message with a visible notice; never sent, logged or written back. See [MANUAL](../MANUAL.md). |
 | Capability tiers and audit log | More → DroidCommand link | Shows tiers; VictorBots only proposes privileged actions. DroidCommand runs them. |
 
 ## Privacy and data

@@ -96,6 +96,39 @@ public final class MainActivity extends Activity implements Host {
   private void handleIncoming(Intent in) {
     handleQuickAsk(in);
     handleRoutineOpen(in);
+    handleShareOpen(in);
+  }
+
+  /**
+   * Opens the bot chosen on the share screen with the shared text as an UNSENT draft. The intent carries no text and no bot
+   * id: both come from {@link ShareInbox} (this process only, one item, two minutes), so another app cannot use this
+   * action to put text in a composer. Never sends.
+   */
+  private void handleShareOpen(Intent in) {
+    if (in == null || !ShareIn.OPEN_ACTION.equals(in.getAction())) return;
+    setIntent(new Intent());
+    ShareInbox.Item item = ShareInbox.take(System.currentTimeMillis());
+    if (item == null) return;
+    if (app.db.one("SELECT id FROM bots WHERE id=?", item.bot) == null) {
+      ui.info("Bot not found", "That bot no longer exists. Share the text again.");
+      return;
+    }
+    leaveConversation();
+    List<JSONObject> chats = app.db.rows("SELECT id FROM chats WHERE bot=? AND kind='dm' ORDER BY id DESC LIMIT 1", item.bot);
+    long latest = chats.isEmpty() ? 0 : chats.get(0).optLong("id");
+    JSONObject n = latest == 0 ? null : app.db.one("SELECT COUNT(*) AS n FROM messages WHERE chat=?", latest);
+    botId = item.bot;
+    chatId = QuickAsk.reuseChat(latest, n == null ? 0 : n.optInt("n")) ? latest : app.store.newChat(item.bot);
+    tab = "Bots";
+    sub = "";
+    subId = 0;
+    editUserId = 0;
+    pending.clear();
+    pendingMeta.clear();
+    draft = ShareIn.mergeDraft(storedDraft(chatId), item.draft);
+    storeDraft(chatId, draft);
+    focusComposer = true;
+    render();
   }
 
   /** Opens the routine summary from a completion notice. Navigation only. */
