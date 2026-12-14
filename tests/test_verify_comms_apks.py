@@ -291,6 +291,13 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
                 self.assertEqual(1, result.returncode, result.stderr)
                 self.assertEqual("", result.stdout)
 
+    def test_legacy_hosted_identity_check_cannot_be_acceptance_preflight(self):
+        result = self.invoke(extra=["--acceptance-preflight", "--device-api", "34",
+                                    *self.archive_pins()])
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("requires the isolated ARM64 fixture", result.stderr)
+        self.assertEqual("", result.stdout)
+
     def test_acceptance_requires_all_archive_pins_and_explicit_variant(self):
         self.fake_zip("droidcommand", "classes.dex")
         pins = self.archive_pins()
@@ -299,7 +306,7 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
         for options, reason in (
             (strict + arm, "all three archive pins"),
             (strict + pins, "target device ABI"),
-            (strict + ["--device-abi", "x86_64"] + pins, "isolated x86_64"),
+            (strict + ["--device-abi", "x86_64"] + pins, "isolated ARM64 fixture"),
         ):
             with self.subTest(reason=reason):
                 result = self.invoke(hosted=False, extra=options)
