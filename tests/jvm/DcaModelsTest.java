@@ -179,7 +179,8 @@ public final class DcaModelsTest {
     String main = read("app/src/main/java/com/victorious/bots/MainActivity.java");
     T.check("loading models is only started from the owner's button", main.contains("\"Load models from DroidCommand\", () -> loadDcaModels(") && main.split("loadDcaModels\\(").length - 1 == 3);
     T.check("load and send both respect the one-request-at-a-time rule", main.contains("if (dcaBusy()) throw new IllegalStateException(\"A DroidCommand request is already pending.") && main.split("dcaBusy\\(\\)").length - 1 >= 3);
-    T.check("the job path is also counted as busy", main.contains("prefs.getLong(\"dca_exec_job\", 0) != 0"));
+    // dcaBusy() now passes every marker to ConnectWizard.busy (ConnectWizardTest proves a job id alone counts as busy).
+    T.check("the job path is also counted as busy", main.contains("ConnectWizard.busy(prefs.getLong(\"dca_reply\", 0), prefs.getLong(\"dca_exec_job\", 0),"));
     T.check("unknown_model and policy offer a fix", main.contains("offerDcaModelFix(a.kind)") && main.contains("Reload models from DroidCommand") && main.contains("Clear the choice"));
     T.check("no automatic retry after unknown_model", !main.substring(main.indexOf("DcaModels.Assist a = DcaBridge.reply(data)"), main.indexOf("DcaModels.Assist a = DcaBridge.reply(data)") + 1800).contains("startActivityForResult"));
     T.check("the cache holds no key or token", !DcaModels.cacheFrom(l, 1L).toJson().toLowerCase().contains("key"));
