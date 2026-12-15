@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## CommsFollowUp state transitions (tests only) — 2026-12-15
+
+New `tests/jvm/CommsFollowUpTest.java` (21 checks) for `CommsFollowUp`, whose only earlier coverage was inside `CommsGateTest`. No app source changed.
+
+* Ran: `bash scripts/test-jvm.sh` with the system JDK, full suite (rc 0, 62 suites, 5503 passed, 0 failed), and `CommsFollowUpTest` alone (21 passed, 0 failed). Mutation check: making `not_sent` clear the waiting state failed 5 of the new checks; the source was then restored.
+* Not run: no Android build, emulator or device. The tests use a fake transport, not droidcommand-AI.
+* Not covered: concurrent `ask` calls from two threads on one `CommsFollowUp`.
+
 ## Passwords inside URLs are redacted — 2026-12-15
 
 Found by running the app's `Redact.text` and the runner's `redact()` over the same sample lines: both left `https://user:pa55word@host/x` untouched. New `URL_USERINFO` rule in `Redact.java` and the same rule in `pc-runner/victorbots_runner.py`. No schema or manifest change.
