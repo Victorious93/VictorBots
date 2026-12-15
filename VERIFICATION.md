@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Richer reply formatting (no schema change) — 2026-12-15
+
+`Markdown` gains TABLE, QUOTE, RULE and MATH blocks, task-list items, strikethrough and inline maths; new pure-Java `Highlight` (code colouring) and `MathText` (LaTeX to Unicode); `MarkdownView` draws the new blocks with palette colours only (table in a `HorizontalScrollView`, quote bar in the second accent, coloured code, maths block with **Copy LaTeX**).
+
+* Ran: `bash scripts/test-jvm.sh` (60 suites, 0 failed, on top of the web search and file intake merges), including the new `RichReplyTest` (85 checks: tables with alignment, inline styles, prices, short and long rows, escaped pipes, row and column caps, fence boundary; quotes, rules, task lists, strikethrough; inline and display maths, price safety, escapes, unclosed and trailing cases; `MathText` conversions and bounded deep input; `Highlight` per language, keyword-named members, escapes, unknown language, size cap, ordered tokens; view source checks). The existing `MarkdownTest` (134) and `ThemeTest` are unchanged and green.
+* Not run: no emulator, device or Android build in this environment (CI builds the APK). The new views were never drawn: table widths, the quote bar, colour contrast of highlighted code and how serif italic maths looks on a phone are unverified. Maths is approximated with Unicode, not typeset; matrices and aligned equations show as their raw rows. No TalkBack run.
 ## Background file reading and image shrinking (no schema change) — 2026-12-15
 
 `MainActivity.handleAttach` now reads picked files on a background thread (`app.runAsync`) and adds them on the UI thread; sending waits while files are being read, and results for a conversation you left, or after the screen closed, are dropped. `Attachments.read(name, in, shrinker)` reads a photo whole up to 24 MB and hands it to the new `ImageShrink` (Android: power-of-two decode, EXIF orientation, scale to 1,568 px on the long side, re-encode; PNG stays PNG when it fits, otherwise JPEG 85 then 70). The result must be a real image under the 4 MB send limit. Callers without a shrinker keep the old 4 MB rule.
