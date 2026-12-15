@@ -2,6 +2,13 @@
 
 ## Unreleased (schema v10)
 
+### Added (web search; no schema change)
+- **Web search for bots** (More → Web search). Pick a free engine, then switch it on per bot: **Tavily** in keyless mode (no account, rate-limited), Tavily with your own free key (1,000 searches a month, no card), or **your own SearXNG** (JSON format on, optional certificate pin). Off until you pick one; no paid engine is offered.
+- The bot's model calls `search` like any other tool in `ToolLoop`: owner-initiated chats only, a provider profile with tool calls on, at most 8 calls, results quoted as untrusted data and listed under the reply. Only the search words the model writes go to the engine. The send dialog names the engine.
+- Policy decides every search: Tavily and a public SearXNG count as cloud, a SearXNG on your home network counts as your PC, so "PC only" allows only the home SearXNG and "PC first" needs your confirmation for a cloud engine.
+- HTTPS only, no redirects, 512 KB answer limit, links other than http(s) dropped. The Tavily key is Keystore-encrypted, bound to api.tavily.com and never exported. The per-bot switch is a `bot_connectors` row (`phone-web`), so no schema change; runner connectors may not use that id.
+- Tests: `tests/jvm/WebSearchTest.java`. Not run on a device or against the real Tavily or a real SearXNG.
+
 ### Added (provider presets; no schema change)
 - A **Preset** picker at the top of *More → Providers → Add a cloud provider* with **OpenAI, OpenRouter, Groq, Mistral, Together AI, DeepSeek, xAI** and **Custom**. Picking one fills in the base URL (and the profile name when it is empty or still a preset's name) and **Example model IDs…** offers a few model IDs; every field stays editable, and the model box is only changed when you tap an example. The model IDs are hints from each provider's docs and can be out of date; the editor and the docs say so.
 - Each base URL was checked against the provider's own documentation on 14 December 2026 and the source URL is in a code comment and in the table in `docs/PROVIDER_PRESETS.md`. DeepSeek uses the bare host (no `/v1`), Groq keeps `/openai/v1`, Together uses `api.together.ai`. xAI documents Chat Completions as deprecated (VictorBots only uses it), and OpenAI documents its newest models for the Responses API; both are shown as notes.

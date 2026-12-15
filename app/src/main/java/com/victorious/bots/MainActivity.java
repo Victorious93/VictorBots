@@ -1330,8 +1330,19 @@ public final class MainActivity extends Activity implements Host {
       List<ToolLoop.Binding> toolBindings = ToolLoop.bindings(app.db, botId);
       if (!toolBindings.isEmpty()) {
         StringBuilder tn = new StringBuilder();
-        for (ToolLoop.Binding b : toolBindings) tn.append(tn.length() > 0 ? ", " : "").append(b.connector);
-        if (plan.profile.toolsEnabled()) msg.append("\nThe bot may read through ").append(tn).append(" (read-only, up to ").append(ToolLoop.MAX_CALLS).append(" calls). What it reads is sent to ").append(Hosts.host(plan.profile.base)).append(".\n");
+        boolean web = false;
+        for (ToolLoop.Binding b : toolBindings) {
+          boolean w = WebSearch.CONNECTOR.equals(b.connector);
+          web |= w;
+          tn.append(tn.length() > 0 ? ", " : "").append(w ? "web search" : b.connector);
+        }
+        if (plan.profile.toolsEnabled()) {
+          msg.append("\nThe bot may read through ").append(tn).append(" (read-only, up to ").append(ToolLoop.MAX_CALLS).append(" calls). What it reads is sent to ").append(Hosts.host(plan.profile.base)).append(".\n");
+          if (web) {
+            WebSearch.Config wc = WebSearch.load(app.kv);
+            msg.append(wc.engine == WebSearch.Engine.OFF ? "Web search is switched off on this phone, so the bot cannot search.\n" : "Search words the bot writes go to " + wc.describe() + ".\n");
+          }
+        }
         else msg.append("\nTool use is off for this provider profile, so the bot cannot call ").append(tn).append(". Turn on tool calls in the profile to allow it.\n");
       }
       if (plan.profile.kind == Policy.Kind.CLOUD) msg.append("\nYour provider may charge for usage.");

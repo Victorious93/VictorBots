@@ -49,6 +49,7 @@ final class MoreScreens {
         if (id != 0) routineSummary(body, id);
         else routines(body);
         return;
+      case "web": back(body); webSearch(body); return;
       case "connectors": back(body); connectors(body); return;
       case "tasks": back(body); tasks(body); return;
       case "backup": back(body); backup(body); return;
@@ -88,6 +89,7 @@ final class MoreScreens {
         {"memory", "Memory", "What each bot remembers. Review, edit, forget, search."},
         {"skills", "Skills", "Reusable task instructions (they never grant permissions)."},
         {"routines", "Routines", "Opt-in scheduled work on the PC or the phone, with templates and optional completion notices."},
+        {"web", "Web search", "Let chosen bots search the web while you chat. Off until you pick a free engine."},
         {"connectors", "Connectors", "Read-only repository access through your PC runner."},
         {"tasks", "Task drafts", "Notes to yourself. Status here is manual."},
         {"backup", "Backup & restore", "Versioned export; restore with preview and conflict handling."},
@@ -523,6 +525,89 @@ final class MoreScreens {
     }, null);
   }
 
+  // ------------------------------------------------------------------ web search
+  private void webSearch(LinearLayout body) {
+    body.addView(ui.text("WEB SEARCH", 11, Ui.ACCENT));
+    body.addView(ui.heading("Search while you chat.", 28));
+    body.addView(ui.text("A bot you switch on may search the web during chats you start, on a provider profile with tool calls on. Only the search words the bot writes go to the engine, never your chat. The results are sent to the bot's model provider as quoted data, and each search is listed under the reply. Your policy decides each search: PC only allows only a SearXNG on your own network. Both engines here are free.", 13, Ui.MUTED));
+    WebSearch.Config cfg = WebSearch.load(app.kv);
+    LinearLayout e = ui.card(body);
+    e.addView(ui.heading("Engine: " + cfg.describe(), 17));
+    e.addView(ui.button("Use Tavily (free, no account)", () -> ui.confirm("Use Tavily?", "Search words go to api.tavily.com. Without a key Tavily answers for free with a rate limit and no account. You can add your own free key (1,000 searches a month, no card) for a higher limit.", "Use Tavily", () -> { WebSearch.save(app.kv, WebSearch.Engine.TAVILY, "", ""); h.refresh(); }), cfg.engine != WebSearch.Engine.TAVILY));
+    e.addView(ui.button("Use my SearXNG…", () -> searxForm(cfg), false));
+    if (cfg.engine != WebSearch.Engine.OFF) e.addView(ui.button("Turn web search off", () -> { WebSearch.save(app.kv, WebSearch.Engine.OFF, "", ""); h.refresh(); }, false));
+    if (cfg.engine == WebSearch.Engine.TAVILY) {
+      boolean has = app.secrets.usable(WebSearch.SECRET_ID, WebSearch.TAVILY_BINDING);
+      LinearLayout k = ui.card(body);
+      k.addView(ui.heading(has ? "Tavily key: yours" : "Tavily key: none (keyless mode)", 17));
+      k.addView(ui.text("Optional. Stored encrypted on this phone, bound to api.tavily.com, and never exported.", 12, Ui.MUTED));
+      k.addView(ui.button(has ? "Replace my key…" : "Add my free Tavily key…", this::tavilyKeyForm, false));
+      if (has) k.addView(ui.button("Remove my key", () -> ui.confirm("Remove key?", "Searches go back to keyless mode.", "Remove", () -> { app.secrets.remove(WebSearch.SECRET_ID); h.refresh(); }), false));
+    }
+    if (cfg.engine != WebSearch.Engine.OFF) e.addView(ui.button("Try a search…", () -> trySearch(cfg), false));
+    LinearLayout b = ui.card(body);
+    b.addView(ui.heading("Bots that may search", 17));
+    List<JSONObject> bots = app.db.rows("SELECT id,name FROM bots ORDER BY id");
+    if (bots.isEmpty()) b.addView(ui.text("No bots yet.", 12, Ui.MUTED));
+    for (JSONObject bot : bots) {
+      long id = bot.optLong("id");
+      Switch sw = ui.toggle(b, bot.optString("name"), WebSearch.enabledFor(app.db, id));
+      sw.setOnCheckedChangeListener((v, on) -> WebSearch.setEnabled(app.db, id, on));
+    }
+    if (cfg.engine == WebSearch.Engine.OFF) b.addView(ui.text("Pick an engine above first; until then no bot can search.", 12, Ui.WARN));
+  }
+
+  private void searxForm(WebSearch.Config cfg) {
+    LinearLayout f = ui.column();
+    f.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    f.addView(ui.text("Your own SearXNG instance with the JSON format turned on (search.formats includes json in settings.yml). On your home network it counts as your PC for policy; on a public address it counts as cloud.", 12, Ui.MUTED));
+    EditText url = ui.field(f, "Address (https://…)", cfg.searx, false);
+    EditText pin = ui.field(f, "Certificate SHA-256 pin (only for a self-signed certificate)", cfg.pin, false);
+    ui.form("Your SearXNG", f, "Save", () -> {
+      WebSearch.save(app.kv, WebSearch.Engine.SEARXNG, url.getText().toString(), pin.getText().toString());
+      h.refresh();
+      return true;
+    }, null);
+  }
+
+  private void tavilyKeyForm() {
+    LinearLayout f = ui.column();
+    f.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    f.addView(ui.text("Create a free key at tavily.com (1,000 searches a month, no card). It is used only for api.tavily.com.", 12, Ui.MUTED));
+    EditText key = ui.field(f, "Tavily API key", "", false);
+    key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    ui.form("Tavily key", f, "Save", () -> {
+      String k = key.getText().toString().trim();
+      if (k.isEmpty() || k.length() > 200 || !k.matches("[A-Za-z0-9_\\-]+")) throw new IllegalArgumentException("That does not look like a Tavily key.");
+      app.secrets.save(WebSearch.SECRET_ID, WebSearch.TAVILY_BINDING, k);
+      h.refresh();
+      return true;
+    }, null);
+  }
+
+  private void trySearch(WebSearch.Config cfg) {
+    LinearLayout f = ui.column();
+    f.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    f.addView(ui.text("These words go to " + cfg.describe() + ".", 12, Ui.MUTED));
+    EditText q = ui.field(f, "Search for", "", false);
+    ui.form("Try a search", f, "Search", () -> {
+      String text = q.getText().toString();
+      WebSearch ws = app.webSearch();
+      if (ws == null) throw new IllegalStateException("Web search is off.");
+      app.runAsync(() -> {
+        JSONObject r;
+        try {
+          r = ws.call(new JSONObject().put("query", text), app.profiles.globalMode(), true);
+        } catch (JSONException x) {
+          return;
+        }
+        JSONObject res = r;
+        h.act().runOnUiThread(() -> ui.info(res.optBoolean("is_error") ? "Not searched" : "Results", res.optString("text")));
+      });
+      return true;
+    }, null);
+  }
+
   // ------------------------------------------------------------------ connectors
   private void connectors(LinearLayout body) {
     body.addView(ui.text("CONNECTORS", 11, Ui.ACCENT));
@@ -546,7 +631,7 @@ final class MoreScreens {
         h.act().runOnUiThread(() -> ui.info("Runner unreachable", String.valueOf(e.getMessage())));
       }
     }), true));
-    for (JSONObject r : app.db.rows("SELECT bc.*,b.name bname FROM bot_connectors bc JOIN bots b ON b.id=bc.bot")) {
+    for (JSONObject r : app.db.rows("SELECT bc.*,b.name bname FROM bot_connectors bc JOIN bots b ON b.id=bc.bot WHERE bc.connector<>?", WebSearch.CONNECTOR)) {
       LinearLayout c = ui.card(body);
       c.addView(ui.heading(r.optString("bname") + " → " + r.optString("connector"), 16));
       c.addView(ui.text("Tools allowed: " + r.optString("tools"), 12, Ui.MUTED));
@@ -589,6 +674,10 @@ final class MoreScreens {
           for (int i = 0; i < bn.length; i++) bn[i] = bots.get(i).optString("name");
           ui.choose("Enable for which bot?", bn, k -> {
             long bot = bots.get(k).optLong("id");
+            if (WebSearch.CONNECTOR.equals(conn.optString("id"))) {
+              ui.info("Name reserved", "“" + WebSearch.CONNECTOR + "” is reserved for this phone's web search. Rename the connector on the runner.");
+              return;
+            }
             app.db.update("INSERT OR REPLACE INTO bot_connectors(bot,connector,profile,tools) VALUES(?,?,?,?)", bot, conn.optString("id"), pc.id, conn.optJSONArray("tools").toString());
             modelUse(bot, conn.optString("id"));
           });
@@ -603,7 +692,7 @@ final class MoreScreens {
 
   /** Owner-driven read: pick a tool and arguments; the result becomes a quoted attachment for this message. */
   void connectorAttach(long botId, Attach done) {
-    List<JSONObject> rows = app.db.rows("SELECT * FROM bot_connectors WHERE bot=?", botId);
+    List<JSONObject> rows = app.db.rows("SELECT * FROM bot_connectors WHERE bot=? AND connector<>?", botId, WebSearch.CONNECTOR);
     if (rows.isEmpty()) {
       ui.info("No connector enabled", "Enable a read-only connector for this bot under More → Connectors.");
       return;

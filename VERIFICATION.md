@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Web search tool (no schema change) — 2026-12-15
+
+New `WebSearch.java` (pure Java: engine settings, policy per call, HTTPS client, result formatting, `WebSearch.Routing`); `BotApp` routes model tool calls through `WebSearch.Routing`; `MoreScreens` gets a **More → Web search** screen and keeps the reserved `phone-web` switch out of the runner connector lists; `MainActivity`'s send dialog names the search engine. `GatewayTest`'s network-client allow-list gains `WebSearch.java` (it sends a search query, never a model request).
+
+* Ran: `bash scripts/test-jvm.sh` (58 suites, 0 failed), including the new `WebSearchTest` (76 checks: off by default; HTTPS-only SearXNG address with optional pin; Tavily and public SearXNG count as cloud, a SearXNG on a private or loopback address counts as the PC; PC only, PC first without confirmation and This device only refuse a cloud search before any request; argument checks; keyless header without a key and a bearer key with one; only http(s) links survive and fields are clipped; routing keeps searches on the phone and runner tools on the runner; the per-bot switch is a `bot_connectors` row that `ToolLoop` picks up and that is removed with the bot; a full `ToolLoop` round through `Gateway` with results quoted as untrusted; real TLS against a local server: pinned SearXNG, wrong pin, unpinned self-signed, redirect not followed, HTTP 429 explained without passing the service's text on, oversized answer refused, plain http refused).
+* Not run: no emulator, device or Android build in this environment (CI builds the APK and runs the emulator smoke test). The Web search screen was never drawn. No request reached the real api.tavily.com or a real SearXNG, so Tavily's keyless rate limit and a given SearXNG's JSON output are unverified. Tavily's keyless mode (`X-Tavily-Access-Mode: keyless`) and free plan (1,000 credits a month, no card) are as documented at docs.tavily.com on 2026-12-15. Brave Search was left out because it no longer has a free plan.
+
 ## Per-bot model settings (schema v10) — 2026-12-14
 
 New `ModelSettings.java` (pure Java); `Provider.requestJson` (the request body is now built in one testable place), `Gateway` attaches the bot's settings; bot editor fields in `MainActivity` (also in the editor draft); `Backup` export/import, `PackLineage.copy`; `Migrations.v10` (one additive column).
