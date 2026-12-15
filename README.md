@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.jpg" alt="VictorBots — Your AI crew. In your pocket. Part of the Victorious Framework fleet" width="1280" />
+<img src="docs/assets/logo.png" alt="VictorBots logo: a glass robot head with a neon V visor, linked to a network of small bots" width="512" />
 
 # VictorBots
 
