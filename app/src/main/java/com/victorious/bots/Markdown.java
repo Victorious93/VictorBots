@@ -6,7 +6,8 @@ import java.util.Locale;
 
 /**
  * A small, dependency-free Markdown subset for model replies: paragraphs, headings (shown bold), bold, italic,
- * inline code, fenced code blocks, bullet and numbered lists, and http/https links. Pure Java so it is unit-tested
+ * strikethrough, inline code, fenced code blocks, bullet, numbered and task lists, block quotes, rules, pipe tables,
+ * LaTeX maths (shown as Unicode by {@link MathText}), and http/https links. Pure Java so it is unit-tested
  * on the JVM. It never produces HTML and never decides to open anything: a link is only data ({@link Span#url})
  * and the UI opens it on tap after showing the exact address.
  *
@@ -14,7 +15,10 @@ import java.util.Locale;
  * yields blocks. Unrecognised syntax stays literal text. Work is bounded so hostile input cannot stall the UI.
  */
 public final class Markdown {
-  public static final int BOLD = 1, ITALIC = 2, CODE = 4;
+  public static final int BOLD = 1, ITALIC = 2, CODE = 4, STRIKE = 8, MATH = 16;
+  public static final int MAX_TABLE_ROWS = 60, MAX_TABLE_COLUMNS = 12, MAX_MATH = 2000;
+  /** Column alignment in a table. */
+  public static final int LEFT = 0, CENTER = 1, RIGHT = 2;
   public static final int MAX_URL = 2000;
   private static final int MAX_DEPTH = 6;
   private static final int MAX_TEXT = 400_000;
@@ -45,7 +49,12 @@ public final class Markdown {
     HEADING,
     BULLET,
     NUMBERED,
-    CODE_BLOCK
+    CODE_BLOCK,
+    QUOTE,
+    RULE,
+    TABLE,
+    /** Display maths: {@link Block#spans} holds the readable text, {@link Block#code} the original LaTeX. */
+    MATH
   }
 
   public static final class Block {
@@ -63,7 +72,20 @@ public final class Markdown {
     /** True when a fence was still open at the end of the text (for example a reply cut off mid-stream). */
     public final boolean open;
 
+    /** Task list items: -1 for an ordinary item, 0 for "[ ]", 1 for "[x]". Display only. */
+    public final int task;
+    /** TABLE rows (row 0 is the header), each a list of cells, each a list of spans. Empty otherwise. */
+    public final List<List<List<Span>>> rows;
+    /** TABLE column alignments ({@link #LEFT}, {@link #CENTER}, {@link #RIGHT}). */
+    public final int[] align;
+    /** TABLE rows left out over {@link #MAX_TABLE_ROWS}. */
+    public final int moreRows;
+
     Block(Type type, List<Span> spans, String code, String lang, int depth, int number, boolean open) {
+      this(type, spans, code, lang, depth, number, open, -1, new ArrayList<List<List<Span>>>(), new int[0], 0);
+    }
+
+    Block(Type type, List<Span> spans, String code, String lang, int depth, int number, boolean open, int task, List<List<List<Span>>> rows, int[] align, int moreRows) {
       this.type = type;
       this.spans = spans;
       this.code = code;
@@ -71,11 +93,26 @@ public final class Markdown {
       this.depth = depth;
       this.number = number;
       this.open = open;
+      this.task = task;
+      this.rows = rows;
+      this.align = align;
+      this.moreRows = moreRows;
     }
 
     /** Plain text of the block, without markup, for copying a single block or measuring. */
     public String plain() {
-      if (type == Type.CODE_BLOCK) return code;
+      if (type == Type.CODE_BLOCK || type == Type.MATH) return code;
+      if (type == Type.TABLE) {
+        StringBuilder t = new StringBuilder();
+        for (List<List<Span>> row : rows) {
+          if (t.length() > 0) t.append('\n');
+          for (int c = 0; c < row.size(); c++) {
+            if (c > 0) t.append(" | ");
+            for (Span s : row.get(c)) t.append(s.text);
+          }
+        }
+        return t.toString();
+      }
       StringBuilder b = new StringBuilder();
       for (Span s : spans) b.append(s.text);
       return b.toString();
@@ -132,6 +169,41 @@ public final class Markdown {
         i++;
         continue;
       }
+      MathBlock mb = mathBlock(lines, i);
+      if (mb != null) {
+        flush(para, out);
+        List<Span> shown = new ArrayList<>();
+        shown.add(new Span(MathText.toUnicode(mb.latex), MATH, null, false));
+        out.add(new Block(Type.MATH, shown, mb.latex, "", 0, 0, !mb.closed));
+        i = mb.next;
+        continue;
+      }
+      if (isRule(line)) {
+        flush(para, out);
+        out.add(new Block(Type.RULE, new ArrayList<Span>(), "", "", 0, 0, false));
+        i++;
+        continue;
+      }
+      if (i + 1 < lines.length && line.indexOf('|') >= 0) {
+        int[] align = separator(lines[i + 1]);
+        List<String> head = cells(line);
+        if (align != null && head.size() == align.length && head.size() >= 2) {
+          flush(para, out);
+          i = table(lines, i, head, align, out);
+          continue;
+        }
+      }
+      if (quoteBody(line) != null) {
+        flush(para, out);
+        StringBuilder q = new StringBuilder();
+        while (i < lines.length && quoteBody(lines[i]) != null) {
+          if (q.length() > 0) q.append('\n');
+          q.append(quoteBody(lines[i]));
+          i++;
+        }
+        out.add(new Block(Type.QUOTE, inline(q.toString(), 0), "", "", 0, 0, false));
+        continue;
+      }
       int hashes = headingLevel(line);
       if (hashes > 0) {
         flush(para, out);
@@ -143,7 +215,16 @@ public final class Markdown {
       ListItem li = listItem(line);
       if (li != null) {
         flush(para, out);
-        out.add(new Block(li.numbered ? Type.NUMBERED : Type.BULLET, inline(li.body, 0), "", "", li.depth, li.number, false));
+        int task = -1;
+        String body = li.body;
+        if (!li.numbered && body.length() >= 3 && body.charAt(0) == '[' && body.charAt(2) == ']' && (body.length() == 3 || body.charAt(3) == ' ')) {
+          char m = body.charAt(1);
+          if (m == ' ' || m == 'x' || m == 'X') {
+            task = m == ' ' ? 0 : 1;
+            body = body.substring(3).trim();
+          }
+        }
+        out.add(new Block(li.numbered ? Type.NUMBERED : Type.BULLET, inline(body, 0), "", "", li.depth, li.number, false, task, new ArrayList<List<List<Span>>>(), new int[0], 0));
         i++;
         continue;
       }
@@ -163,6 +244,134 @@ public final class Markdown {
     }
     para.clear();
     out.add(new Block(Type.PARAGRAPH, inline(b.toString(), 0), "", "", 0, 0, false));
+  }
+
+  private static final class MathBlock {
+    String latex;
+    int next;
+    boolean closed;
+  }
+
+  /** "$$ ... $$" or "\\[ ... \\]" starting a line, on one line or across lines (at most 40). */
+  private static MathBlock mathBlock(String[] lines, int i) {
+    String t = lines[i].trim();
+    String open = t.startsWith("$$") ? "$$" : t.startsWith("\\[") ? "\\[" : null;
+    if (open == null) return null;
+    String close = open.equals("$$") ? "$$" : "\\]";
+    String rest = t.substring(2);
+    MathBlock m = new MathBlock();
+    int end = rest.indexOf(close);
+    if (end >= 0) {
+      if (!rest.substring(end + 2).trim().isEmpty()) return null; // text after the closer: not a display block
+      m.latex = rest.substring(0, end).trim();
+      m.next = i + 1;
+      m.closed = true;
+      return m.latex.isEmpty() || m.latex.length() > MAX_MATH ? null : m;
+    }
+    StringBuilder b = new StringBuilder(rest.trim());
+    int k = i + 1;
+    while (k < lines.length && k - i <= 40) {
+      String l = lines[k].trim();
+      int c = l.indexOf(close);
+      if (c >= 0) {
+        if (!l.substring(c + 2).trim().isEmpty()) return null;
+        if (b.length() > 0 && c > 0) b.append('\n');
+        b.append(l, 0, c);
+        m.latex = b.toString().trim();
+        m.next = k + 1;
+        m.closed = true;
+        return m.latex.length() > MAX_MATH ? null : m;
+      }
+      if (b.length() > 0) b.append('\n');
+      b.append(l);
+      k++;
+    }
+    return null; // never closed: left as text
+  }
+
+  private static boolean isRule(String line) {
+    String t = line.trim();
+    if (t.length() < 3) return false;
+    char c = t.charAt(0);
+    if (c != '-' && c != '*' && c != '_') return false;
+    int count = 0;
+    for (int k = 0; k < t.length(); k++) {
+      char x = t.charAt(k);
+      if (x == c) count++;
+      else if (x != ' ') return false;
+    }
+    return count >= 3;
+  }
+
+  /** The text of a "> quote" line, or null. */
+  private static String quoteBody(String line) {
+    String t = line.trim();
+    if (!t.startsWith(">")) return null;
+    String b = t.substring(1);
+    while (b.startsWith(">")) b = b.substring(1); // nested quotes are shown as one level
+    return b.startsWith(" ") ? b.substring(1) : b;
+  }
+
+  /** Splits a pipe-table row into trimmed cells; a "\\|" stays inside its cell. */
+  static List<String> cells(String line) {
+    String t = line.trim();
+    if (t.startsWith("|")) t = t.substring(1);
+    if (t.endsWith("|") && !t.endsWith("\\|")) t = t.substring(0, t.length() - 1);
+    List<String> out = new ArrayList<>();
+    StringBuilder cur = new StringBuilder();
+    boolean code = false;
+    for (int k = 0; k < t.length() && out.size() < MAX_TABLE_COLUMNS + 1; k++) {
+      char c = t.charAt(k);
+      if (c == '\\' && k + 1 < t.length() && t.charAt(k + 1) == '|') {
+        cur.append('|');
+        k++;
+        continue;
+      }
+      if (c == '`') code = !code;
+      if (c == '|' && !code) {
+        out.add(cur.toString().trim());
+        cur.setLength(0);
+        continue;
+      }
+      cur.append(c);
+    }
+    out.add(cur.toString().trim());
+    return out;
+  }
+
+  /** Column alignments for a "|---|:--:|" line, or null when it is not a separator. */
+  private static int[] separator(String line) {
+    if (line.indexOf('-') < 0) return null;
+    List<String> parts = cells(line);
+    if (parts.isEmpty() || parts.size() > MAX_TABLE_COLUMNS) return null;
+    int[] a = new int[parts.size()];
+    for (int k = 0; k < a.length; k++) {
+      String p = parts.get(k);
+      if (!p.matches(":?-{3,}:?")) return null;
+      boolean l = p.startsWith(":"), r = p.endsWith(":");
+      a[k] = l && r ? CENTER : r ? RIGHT : LEFT;
+    }
+    return a;
+  }
+
+  private static int table(String[] lines, int i, List<String> head, int[] align, List<Block> out) {
+    List<List<List<Span>>> rows = new ArrayList<>();
+    rows.add(row(head, align.length));
+    int k = i + 2, more = 0;
+    while (k < lines.length && !lines[k].trim().isEmpty() && lines[k].indexOf('|') >= 0 && fenceOf(lines[k]) == null) {
+      if (rows.size() <= MAX_TABLE_ROWS) rows.add(row(cells(lines[k]), align.length));
+      else more++;
+      k++;
+    }
+    out.add(new Block(Type.TABLE, new ArrayList<Span>(), "", "", 0, 0, false, -1, rows, align, more));
+    return k;
+  }
+
+  /** A row with exactly {@code width} cells: extra cells are dropped, missing ones are empty. */
+  private static List<List<Span>> row(List<String> cells, int width) {
+    List<List<Span>> r = new ArrayList<>();
+    for (int c = 0; c < width; c++) r.add(c < cells.size() ? inline(cells.get(c), 0) : new ArrayList<Span>());
+    return r;
   }
 
   private static String fenceOf(String line) {
@@ -250,7 +459,7 @@ public final class Markdown {
     while (i < n) {
       if (budget.left < 0) return;
       char c = s.charAt(i);
-      if (c == '\\' && i + 1 < n && isEscapable(s.charAt(i + 1))) {
+      if (c == '\\' && i + 1 < n && isEscapable(s.charAt(i + 1)) && !(s.charAt(i + 1) == '(' && s.indexOf("\\)", i + 2) > i + 2)) {
         lit.append(s.charAt(i + 1));
         i += 2;
         continue;
@@ -269,6 +478,33 @@ public final class Markdown {
         lit.append(s, i, i + run);
         i += run;
         continue;
+      }
+      if (c == '\\' && i + 1 < n && s.charAt(i + 1) == '(') {
+        int close = s.indexOf("\\)", i + 2);
+        if (close > i + 2 && close - i <= MAX_MATH) {
+          emit(out, lit, style);
+          out.add(new Span(MathText.toUnicode(s.substring(i + 2, close)), style | MATH, null, false));
+          i = close + 2;
+          continue;
+        }
+      }
+      if (c == '$') {
+        int close = mathClose(s, i, budget);
+        if (close > 0) {
+          emit(out, lit, style);
+          out.add(new Span(MathText.toUnicode(s.substring(i + 1, close)), style | MATH, null, false));
+          i = close + 1;
+          continue;
+        }
+      }
+      if (c == '~' && depth < MAX_DEPTH && runLength(s, i, '~') == 2 && i + 2 < n && !Character.isWhitespace(s.charAt(i + 2))) {
+        int close = strikeClose(s, i + 2, budget);
+        if (close >= 0) {
+          emit(out, lit, style);
+          parseInline(s.substring(i + 2, close), style | STRIKE, depth + 1, out, budget, allowLinks);
+          i = close + 2;
+          continue;
+        }
       }
       if (allowLinks && c == '[') {
         int[] m = matchLink(s, i, budget);
@@ -325,6 +561,41 @@ public final class Markdown {
     emit(out, lit, style);
   }
 
+  /**
+   * Closing "$" of inline maths opened at {@code i}, or -1. Pandoc's rule keeps prices as text: the opener
+   * is followed by a non-space, the closer follows a non-space and is not followed by a digit.
+   */
+  private static int mathClose(String s, int i, Budget budget) {
+    int n = s.length();
+    if (i + 1 >= n || s.charAt(i + 1) == '$' || Character.isWhitespace(s.charAt(i + 1))) return -1;
+    if (i > 0 && s.charAt(i - 1) == '$') return -1;
+    for (int k = i + 1; k < n && k - i <= MAX_MATH; k++) {
+      budget.left--;
+      if (budget.left < 0) return -1;
+      char c = s.charAt(k);
+      if (c == '\\') {
+        k++;
+        continue;
+      }
+      if (c == '\n' && k + 1 < n && s.charAt(k + 1) == '\n') return -1;
+      if (c == '$') {
+        if (Character.isWhitespace(s.charAt(k - 1))) return -1;
+        if (k + 1 < n && (Character.isDigit(s.charAt(k + 1)) || s.charAt(k + 1) == '$')) return -1;
+        return k;
+      }
+    }
+    return -1;
+  }
+
+  private static int strikeClose(String s, int from, Budget budget) {
+    for (int k = from; k + 1 < s.length(); k++) {
+      budget.left--;
+      if (budget.left < 0) return -1;
+      if (s.charAt(k) == '~' && s.charAt(k + 1) == '~' && !Character.isWhitespace(s.charAt(k - 1)) && runLength(s, k, '~') == 2) return k;
+    }
+    return -1;
+  }
+
   private static void emit(List<Span> out, StringBuilder lit, int style) {
     if (lit.length() == 0) return;
     out.add(new Span(lit.toString(), style, null, false));
@@ -348,7 +619,7 @@ public final class Markdown {
   }
 
   private static boolean isEscapable(char c) {
-    return "\\`*_[]()#+-.!<>~|{}".indexOf(c) >= 0;
+    return "\\`*_[]()#+-.!<>~|{}$".indexOf(c) >= 0;
   }
 
   private static int runLength(String s, int i, char c) {
