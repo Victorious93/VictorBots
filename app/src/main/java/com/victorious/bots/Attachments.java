@@ -18,6 +18,10 @@ public final class Attachments {
   public static final int MAX_SOURCE_CHARS = 60_000;          // source files over this are refused, not cut
   public static final int LOG_HEAD = 8_000, LOG_TAIL = 40_000; // logs are shortened visibly, keeping the end
   public static final int MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+  /** A photo up to this size is read whole so it can be shrunk to fit {@link #MAX_IMAGE_BYTES}. */
+  public static final int MAX_SOURCE_IMAGE_BYTES = 24 * 1024 * 1024;
+  /** Longest side of an image sent to a model: big enough for text in screenshots, small enough for every vision API. */
+  public static final int MAX_IMAGE_EDGE = 1568;
   public static final int MAX_FILES = 5;
   /** A file longer than this is not scanned to its end; it is refused. */
   public static final int MAX_SCAN_BYTES = 32 * 1024 * 1024;
@@ -28,6 +32,48 @@ public final class Attachments {
     public String name, mime, sha256, text = "", dataUri = "", reason = "";
     public long size;
     public boolean truncated;
+    /** Shown beside the file name, for example "resized to 1568×1176, location data removed". */
+    public String note = "";
+  }
+
+  /**
+   * Re-encodes an image for a vision model: decoded, turned upright, scaled to {@link #MAX_IMAGE_EDGE}
+   * and saved again without its metadata (camera, time and location). Android's version is ImageShrink.
+   */
+  public interface Shrinker {
+    /** @return the new image, or null when the bytes cannot be decoded as an image */
+    Shrunk shrink(byte[] image, String mime) throws IOException;
+  }
+
+  public static final class Shrunk {
+    public final byte[] bytes;
+    public final String mime;
+    public final int width, height, fromWidth, fromHeight;
+
+    public Shrunk(byte[] bytes, String mime, int width, int height, int fromWidth, int fromHeight) {
+      this.bytes = bytes;
+      this.mime = mime;
+      this.width = width;
+      this.height = height;
+      this.fromWidth = fromWidth;
+      this.fromHeight = fromHeight;
+    }
+  }
+
+  /** Largest power-of-two decode step that keeps both sides at or above the target (decodes less memory). */
+  public static int sampleSize(int w, int h, int maxEdge) {
+    int s = 1;
+    while (Math.max(w, h) / (s * 2) >= maxEdge) s *= 2;
+    return s;
+  }
+
+  /** Size that fits {@code maxEdge} on the longer side, keeping the aspect ratio; unchanged when it already fits. */
+  public static int[] fit(int w, int h, int maxEdge) {
+    if (w <= 0 || h <= 0) return new int[] {0, 0};
+    int edge = Math.max(w, h);
+    if (edge <= maxEdge) return new int[] {w, h};
+    double k = maxEdge / (double) edge;
+    return new int[] {Math.max(1, (int) Math.round(w * k)), Math.max(1, (int) Math.round(h * k))};
   }
 
   private static final Set<String> LOG_EXT = new HashSet<>(Arrays.asList("log", "txt", "trace", "out", "crash"));
@@ -109,11 +155,17 @@ public final class Attachments {
    * the read limit keeps its real start and end. Size and checksum are those of the whole file.
    */
   public static Result read(String rawName, InputStream in) throws IOException {
+    return read(rawName, in, null);
+  }
+
+  /** As {@link #read(String, InputStream)}; images go through {@code shrinker} when one is given. */
+  public static Result read(String rawName, InputStream in, Shrinker shrinker) throws IOException {
     MessageDigest digest = sha256();
     ByteArrayOutputStream head = new ByteArrayOutputStream();
     byte[] ring = new byte[TAIL_BYTES], b = new byte[8192];
     long total = 0;
     int n;
+    Boolean isImage = null; // decided once, from the first 16 bytes
     while ((n = in.read(b)) != -1) {
       if (total + n > MAX_SCAN_BYTES) {
         Result r = new Result();
@@ -124,26 +176,32 @@ public final class Attachments {
         return r;
       }
       digest.update(b, 0, n);
-      head.write(b, 0, Math.max(0, Math.min(n, MAX_IMAGE_BYTES - head.size())));
+      if (isImage == null && shrinker != null && head.size() + n >= 16) {
+        byte[] probe = Arrays.copyOf(head.toByteArray(), 16);
+        System.arraycopy(b, 0, probe, head.size(), Math.min(n, 16 - head.size()));
+        isImage = !imageType(probe).isEmpty();
+      }
+      int keep = Boolean.TRUE.equals(isImage) ? MAX_SOURCE_IMAGE_BYTES : MAX_IMAGE_BYTES;
+      head.write(b, 0, Math.max(0, Math.min(n, keep - head.size())));
       for (int i = 0; i < n; i++) ring[(int) ((total + i) % ring.length)] = b[i];
       total += n;
     }
     byte[] bytes = head.toByteArray();
-    int limit = imageType(bytes).isEmpty() ? MAX_READ_BYTES : MAX_IMAGE_BYTES;
+    int limit = imageType(bytes).isEmpty() ? MAX_READ_BYTES : shrinker != null ? MAX_SOURCE_IMAGE_BYTES : MAX_IMAGE_BYTES;
     byte[] tail = null;
     if (total > limit) {
       bytes = Arrays.copyOf(bytes, limit);
       tail = new byte[(int) Math.min(total, ring.length)];
       for (int i = 0; i < tail.length; i++) tail[i] = ring[(int) ((total - tail.length + i) % ring.length)];
     }
-    return classify(rawName, bytes, total > limit, tail, total, hex(digest.digest()));
+    return classify(rawName, bytes, total > limit, tail, total, hex(digest.digest()), shrinker);
   }
 
   public static Result classify(String rawName, byte[] bytes, boolean sourceWasCut) {
-    return classify(rawName, bytes, sourceWasCut, null, bytes.length, sha(bytes));
+    return classify(rawName, bytes, sourceWasCut, null, bytes.length, sha(bytes), null);
   }
 
-  private static Result classify(String rawName, byte[] bytes, boolean sourceWasCut, byte[] tail, long size, String sha256) {
+  private static Result classify(String rawName, byte[] bytes, boolean sourceWasCut, byte[] tail, long size, String sha256, Shrinker shrinker) {
     Result r = new Result();
     r.name = cleanName(rawName);
     r.size = size;
@@ -152,9 +210,29 @@ public final class Attachments {
     String img = imageType(bytes);
     if (!img.isEmpty()) {
       r.mime = img;
-      if (sourceWasCut || bytes.length > MAX_IMAGE_BYTES) { // part of an image is never sent
-        r.reason = "Images over " + (MAX_IMAGE_BYTES / 1048576) + " MB are not accepted.";
+      int max = shrinker != null ? MAX_SOURCE_IMAGE_BYTES : MAX_IMAGE_BYTES;
+      if (sourceWasCut || bytes.length > max) { // part of an image is never sent
+        r.reason = "Images over " + (max / 1048576) + " MB are not accepted.";
         return r;
+      }
+      if (shrinker != null) {
+        Shrunk sh;
+        try {
+          sh = shrinker.shrink(bytes, img);
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+          sh = null;
+        }
+        if (sh != null && sh.bytes.length > 0 && sh.bytes.length <= MAX_IMAGE_BYTES && !imageType(sh.bytes).isEmpty()) {
+          bytes = sh.bytes;
+          img = imageType(sh.bytes);
+          r.mime = img;
+          r.note = (sh.width != sh.fromWidth || sh.height != sh.fromHeight ? "resized to " + sh.width + "×" + sh.height + ", " : "") + "photo details removed";
+        } else if (bytes.length > MAX_IMAGE_BYTES) {
+          r.reason = "This image could not be shrunk below " + (MAX_IMAGE_BYTES / 1048576) + " MB on this phone.";
+          return r;
+        } else {
+          r.note = "sent as picked (it could not be re-encoded here)";
+        }
       }
       r.kind = "image";
       r.dataUri = "data:" + img + ";base64," + Base64.getEncoder().encodeToString(bytes);
