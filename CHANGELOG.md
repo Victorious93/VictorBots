@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v10)
 
+### Tests (CommsFollowUp state transitions; no app change)
+- New `tests/jvm/CommsFollowUpTest.java` (21 checks): `not_sent` leaves a waiting request unchanged (also while running, so the next tap is still a receipt); `no_reply` and refused or unparseable replies clear the wait and the next call uses a fresh request id; another capability or changed arguments never reuse a waiting id; null and empty arguments are one request; the caller's map is copied.
+
 ### Fixed (passwords inside URLs are redacted; no schema change)
 - `Redact.text` and the PC runner's `redact()` now hide the password in a URL's user-info part (`https://bob:pa55word@host/x` becomes `https://bob:[redacted]@host/x`) in logs, error text and exports. The user name and host stay; URLs without a password, or with an `@` only in the path or query, are unchanged.
 - Tests: `RedactTest` (8 new checks), `UrlUserinfoRedactionTests` in `pc-runner/test_runner_guards.py`.
