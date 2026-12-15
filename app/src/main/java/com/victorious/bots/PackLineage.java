@@ -159,7 +159,7 @@ public final class PackLineage {
     Object profile = b.isNull("profile") ? null : (Object) b.optLong("profile");
     try {
       return db.tx(() -> db.insert(
-          "INSERT INTO bots(name,description,instructions,avatar,image,uid,profile,model,policy,project,reasoning,role_hint,pack_install,pack_bot_id,pack_modified,lineage) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,?,0,?)",
+          "INSERT INTO bots(name,description,instructions,avatar,image,uid,profile,model,policy,project,reasoning,role_hint,pack_install,pack_bot_id,pack_modified,lineage,sampling) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,?,0,?,?)",
           name,
           b.optString("description"),
           b.optString("instructions"),
@@ -173,7 +173,8 @@ public final class PackLineage {
           b.optString("reasoning"),
           b.optString("role_hint"),
           src == null ? "" : src.packBotId,
-          lineage));
+          lineage,
+          ModelSettings.fromJson(b.optString("sampling")).toJson()));
     } catch (Exception e) {
       if (e instanceof RuntimeException) throw (RuntimeException) e;
       throw new IllegalArgumentException("Could not copy the bot.");

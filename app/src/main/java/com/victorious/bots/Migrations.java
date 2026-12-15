@@ -10,7 +10,7 @@ import java.util.List;
  * foreign_key_check afterwards.
  */
 public final class Migrations {
-  public static final int VERSION = 9;
+  public static final int VERSION = 10;
 
   /** The schema shipped in VictorBots 0.1.0 (database version 1), unchanged. */
   public static List<String> v1() {
@@ -263,6 +263,17 @@ public final class Migrations {
     return s;
   }
 
+  /**
+   * 0.8.x: per-bot model settings. One additive column holding a small JSON object (see {@link ModelSettings}) with
+   * temperature, top_p, max_tokens and penalties; empty means "provider default" for all of them, so every existing
+   * bot keeps sending exactly what it sent before.
+   */
+  public static List<String> v10() {
+    List<String> s = new ArrayList<>();
+    s.add("ALTER TABLE bots ADD COLUMN sampling TEXT NOT NULL DEFAULT ''");
+    return s;
+  }
+
   public static void run(Db db, List<String> sql) {
     for (String s : sql) db.exec(s);
   }
@@ -278,6 +289,7 @@ public final class Migrations {
     if (from < 7) run(db, v7());
     if (from < 8) run(db, v8());
     if (from < 9) run(db, v9());
+    if (from < 10) run(db, v10());
   }
 
   private Migrations() {}

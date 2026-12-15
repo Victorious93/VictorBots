@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Per-bot model settings (schema v10) — 2026-12-14
+
+New `ModelSettings.java` (pure Java); `Provider.requestJson` (the request body is now built in one testable place), `Gateway` attaches the bot's settings; bot editor fields in `MainActivity` (also in the editor draft); `Backup` export/import, `PackLineage.copy`; `Migrations.v10` (one additive column).
+
+* Ran: `scripts/test-jvm.sh` with JDK 17 (rc 0, 4816 passed, 0 failed; `ModelSettingsTest` 84, run against a real SQLite database through the JDBC test driver, including the v9→v10 upgrade); `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` (rc 0, debug signer SHA-256 `23cefc35…0a6f5b82`); in `pc-runner/`: `test_runner_guards.py` 37 OK (one run hit the known flaky child-signal test and passed on rerun), `test_runner.py` OK (1 skipped), `test_comfyui_preset` OK; `tests/test_verify_comms_apks.py` OK.
+* Not run: no emulator, device or live provider. The editor fields, the clamping notice and the "Set by DroidCommand" line were never drawn, and no request with these fields reached a real provider, so whether a given provider accepts each field is unverified (a provider that rejects one needs it cleared). The v10 upgrade ran on desktop SQLite, not Android's. No TalkBack run.
+* DroidCommand: from the read-only clone (commit 675f8f2), COMPANION_ASSIST v1 has no temperature, top_p or max_tokens field, so none is sent; nothing was run against DroidCommand.
+
 ## Chat search (schema v9) — 2026-12-14
 
 New `ChatSearch.java` (pure Java) and `SearchScreen.java` (Android); `Migrations.v9` (FTS4 `messages_fts` plus three triggers, backfill of finished messages); `MainActivity.openAt`, a one-time scroll to the found message in direct and team chats, menu entries and a Bots-screen button; `Ui.markFound`; `MoreScreens` route and menu item.
