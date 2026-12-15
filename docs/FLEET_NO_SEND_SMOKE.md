@@ -12,7 +12,7 @@ For acceptance, pick CI-green APKs from the minimum source commits below or veri
 | DroidCommand-AI | `bc57ad6b07f0d907eb2bce4e2f2a4dc1a2da4ae9` | Exact receipt and [current consent on cached status](https://github.com/Victorious93/droidcommand-AI/pull/409) |
 | VictorSMS | `300c15fb4ed9812c0d458a297e22d0f0d871ae13` | [Late review taps stay expired](https://github.com/Victorious93/victorsms/pull/105), not owner declines |
 
-Confirm ancestry and record the run ID and archive digest for each exact artifact. The historical download pins below predate these requirements and cannot pass the current gate. The [regular DroidCommand APK candidate](https://github.com/Victorious93/droidcommand-AI/actions/runs/48327852346#artifacts) exceeded the 300,000,000-byte preflight limit (407,198,466 bytes unpacked). Do not relax the limit, repack that APK, or substitute it for a compatible test build. If no compatible, CI-green set is available, mark device acceptance as not run.
+Confirm ancestry and record the run ID and archive digest for each exact artifact. The launch-only artifacts in the historical evidence section predate these requirements and cannot pass the current gate. The [regular DroidCommand APK candidate](https://github.com/Victorious93/droidcommand-AI/actions/runs/48327852346#artifacts) exceeded the 300,000,000-byte preflight limit (407,198,466 bytes unpacked). Do not relax the limit, repack that APK, or substitute it for a compatible test build. If no compatible, CI-green set is available, mark device acceptance as not run.
 
 ### Verify feature isolation separately
 
@@ -31,16 +31,16 @@ These peer APK ZIPs were independently downloaded and verified on December 15, 2
 | Candidate | Exact head | ZIP SHA-256 |
 | --- | --- | --- |
 | [VictorBots debug](https://github.com/Victorious93/VictorBots/actions/runs/49421986285/artifacts/16823453675) | `2bf32fc5541d3912cf85464a5a42130a9a07d85f` | `139345627b108630cd1982d9c35817e53725d92934c6289213510aa3804ecfeb` |
-| [VictorSMS standard ARM64](https://github.com/Victorious93/victorsms/actions/runs/49451658189/artifacts/16839131188) | `300c15fb4ed9812c0d458a297e22d0f0d871ae13` | `49abfcd6733a5bb4f052d3578d3af2a1b46426a9a79edec158372e53682f1af6` |
+| [VictorSMS standard ARM64](https://github.com/Victorious93/victorsms/actions/runs/49503539815/artifacts/16860863796) | `aa860de627b5bcc962d51bed60ebfaa7d3c4238d` | `4c9a2d99200b6eedd5df88f130ebba45e09cf6a4186e808fc2d46d19e285c589` |
 
 Each archive matched its listed digest and contained one ordinary APK with valid ZIP checks. Android SDK Build Tools 35.0.0 independently verified the following exact APKs and reported one signer each at API 28.
 
 | Package | Version | Minimum API / native ABIs | APK SHA-256 | Observed signing certificate SHA-256 |
 | --- | --- | --- | --- | --- |
 | `com.victorious.bots` | `0.2.0` (2) | 28 / no native libraries | `c5ad75f2cc8e2cb9ac03eb643838b2cfc7c35573db32c96ebf15d69df4cc6bfb` | `23cefc35fa9b8ce1f5d3cce7b189aa340ff65051834cc8996eada08d6a0f5b82` |
-| `com.victorious.sms` | `0.4.0` (400) | 26 / `arm64-v8a` | `37a858df2bb42d3b7702b99386114d32878d4d906e1428da197556a14f142032` | `ba81f5c76e2c5904e8a0e50c8067a2a16c2314862f13da7f4967948a53e7d17a` |
+| `com.victorious.sms` | `0.4.0` (400) | 26 / `arm64-v8a` | `f528a3a87a58d818bece86fabbfc418531c9f39e059e917fb0e49349362f02c6` | `ba81f5c76e2c5904e8a0e50c8067a2a16c2314862f13da7f4967948a53e7d17a` |
 
-The [VictorBots Android CI run](https://github.com/Victorious93/VictorBots/actions/runs/49421986285), [separate exact-head emulator check](https://github.com/Victorious93/VictorBots/actions/runs/49421986513) and [VictorSMS Android CI run](https://github.com/Victorious93/victorsms/actions/runs/49451658189) passed. The certificate values above describe these exact debug artifacts, not production credentials or general approval of a package. Recheck signatures for the actual target Android API and approve pairings only through the owner screens. The VictorSMS receiver tests independently verified expiry after a late decline, and encrypted-store read-back for a timely owner decline. The older `bda15a1` receiver candidate cannot distinguish a late tap from a real owner decline before a status poll, and is no longer eligible. No install, pairing, sending or three-app handoff was performed.
+The [VictorBots Android CI run](https://github.com/Victorious93/VictorBots/actions/runs/49421986285), [separate exact-head emulator check](https://github.com/Victorious93/VictorBots/actions/runs/49421986513) and [VictorSMS Android CI run](https://github.com/Victorious93/victorsms/actions/runs/49503539815) passed. The certificate values above describe these exact debug artifacts, not production credentials or general approval of a package. Recheck signatures for the actual target Android API and approve pairings only through the owner screens. The VictorSMS receiver tests independently verified expiry after a late decline, encrypted-store read-back for a timely owner decline, and [retention of the original archive if the encrypted copy cannot open](https://github.com/Victorious93/victorsms/pull/118). The updated receiver is a verified descendant of the late-decline fix. The older `bda15a1` receiver candidate cannot distinguish a late tap from a real owner decline before a status poll, and is no longer eligible. No install, pairing, sending or three-app handoff was performed.
 
 ### Historical evidence (not eligible for acceptance)
 
