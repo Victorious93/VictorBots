@@ -177,7 +177,7 @@ def step(idx, name, expect, scroll=0):
     return nodes
 
 
-def open_more_card(heading, max_scroll=8):
+def open_more_card(heading, max_scroll=14):
     """On More, scroll to the card with this heading and tap the Open button below it."""
     for _ in range(max_scroll + 1):
         nodes = dump()
@@ -465,6 +465,8 @@ def main():
         ("Backup & restore", "backup", "Export and restore"),
         ("DroidCommand link", "droidcommand-link", "Same-device link"),
         ("Capability tiers", "capability-tiers", "What can run, and who runs it"),
+        ("Web search", "web-search", "Search while you chat"),
+        ("MCP servers on this phone", "mcp-servers", "Tools on this phone"),
     ):
         restart()
         tap_text("More", exact=True)
