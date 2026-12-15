@@ -157,7 +157,8 @@ public final class GatewayTest {
       if (!name.equals("Gateway.java") && !name.equals("Provider.java") && (src.contains("Provider.chat(") || src.contains("Provider::chat"))) { violations++; System.out.println("  chat bypass in " + name); }
       if (!name.equals("Diagnostics.java") && !name.equals("Provider.java") && (src.contains("Provider.models(") || src.contains("Provider.ollamaInfo("))) { violations++; System.out.println("  discovery bypass in " + name); }
       // PackFetch is owner-initiated pack/index download (no model text, no keys, no Gateway).
-      if (src.contains("openConnection()") && !name.equals("Provider.java") && !name.equals("RunnerClient.java") && !name.equals("Connectors.java") && !name.equals("PackFetch.java")) { violations++; System.out.println("  raw connection in " + name); }
+      // WebSearch sends only a search query, never a model request; Policy decides each call (WebSearchTest).
+      if (src.contains("openConnection()") && !name.equals("Provider.java") && !name.equals("RunnerClient.java") && !name.equals("Connectors.java") && !name.equals("PackFetch.java") && !name.equals("WebSearch.java")) { violations++; System.out.println("  raw connection in " + name); }
     }
     T.eq("no inference path bypasses the Gateway", 0, violations);
     T.done();
