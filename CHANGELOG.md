@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v10)
 
+### Changed (file intake off the UI thread; photos shrunk to fit; no schema change)
+- Picked files are now read in the background, so attaching a large log or photo no longer freezes the chat screen. A "Reading N file(s)…" line shows meanwhile, and Send waits until reading finishes.
+- **Photos up to 24 MB** (was 4 MB) are accepted: VictorBots turns them upright, scales them to at most 1,568 px on the long side and saves them again, which also removes camera, time and location details. Screenshots stay PNG when they fit. The attachment line says what was done ("resized to 1568×1176, photo details removed"). The 4 MB limit on what is sent is unchanged.
+- Code: `ImageShrink` (Android), `Attachments.Shrinker`/`fit`/`sampleSize`, `MainActivity.handleAttach`. Tests: `tests/jvm/AttachIntakeTest.java`. Not run on a device; no real photo was shrunk.
 ### Added (web search; no schema change)
 - **Web search for bots** (More → Web search). Pick a free engine, then switch it on per bot: **Tavily** in keyless mode (no account, rate-limited), Tavily with your own free key (1,000 searches a month, no card), or **your own SearXNG** (JSON format on, optional certificate pin). Off until you pick one; no paid engine is offered.
 - The bot's model calls `search` like any other tool in `ToolLoop`: owner-initiated chats only, a provider profile with tool calls on, at most 8 calls, results quoted as untrusted data and listed under the reply. Only the search words the model writes go to the engine. The send dialog names the engine.
