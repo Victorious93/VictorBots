@@ -1,5 +1,6 @@
 package com.victorious.bots;
 
+import java.math.BigInteger;
 import java.util.*;
 import org.json.JSONObject;
 
@@ -66,6 +67,53 @@ public final class UsageStats {
   public static String totals(Db db) {
     JSONObject t = db.one("SELECT COUNT(*) n, SUM(CASE WHEN ok=1 THEN 1 ELSE 0 END) okn, SUM(in_tokens) i, SUM(out_tokens) o, SUM(CASE WHEN in_tokens IS NULL AND ok=1 THEN 1 ELSE 0 END) unk FROM usage");
     return t.optLong("n") + " requests recorded (" + t.optLong("okn") + " succeeded). Reported tokens: in " + t.optLong("i") + ", out " + t.optLong("o") + ". " + t.optLong("unk") + " successful requests did not report usage and are not counted in these totals.";
+  }
+
+  private static final class CloudUsage {
+    BigInteger reported = BigInteger.ZERO;
+    long complete;
+    long unknown;
+    String label;
+  }
+
+  /** Successful direct cloud requests recorded today (UTC), with exact, complete usage only. */
+  public static List<String> cloudToday(Db db, long now) {
+    long start = now - Math.floorMod(now, 86_400_000L);
+    Map<Long, CloudUsage> perBot = new LinkedHashMap<>();
+    for (JSONObject row : db.rows(
+        "SELECT b.id AS bot_id,b.name,u.in_tokens,u.out_tokens FROM usage u"
+            + " JOIN bots b ON u.bot=b.id AND u.bot_uid=b.uid"
+            + " WHERE u.ts>=? AND u.ts<=? AND u.kind='CLOUD' AND u.ok=1 AND u.bot_uid<>''"
+            + " ORDER BY b.name COLLATE NOCASE,b.id",
+        start, now)) {
+      long id = row.optLong("bot_id");
+      CloudUsage stats = perBot.computeIfAbsent(id, key -> new CloudUsage());
+      stats.label = row.optString("name") + " (#" + id + ")";
+      Long in = nonnegative(row, "in_tokens"), out = nonnegative(row, "out_tokens");
+      if (in == null || out == null) {
+        stats.unknown++;
+      } else {
+        stats.complete++;
+        stats.reported = stats.reported.add(BigInteger.valueOf(in)).add(BigInteger.valueOf(out));
+      }
+    }
+    List<String> result = new ArrayList<>();
+    for (CloudUsage stats : perBot.values()) {
+      String known = stats.complete == 0 ? "no complete token counts reported" : stats.reported + " reported tokens";
+      result.add(stats.label + " · " + known
+          + (stats.unknown == 0 ? "" : " · " + stats.unknown
+              + (stats.unknown == 1 ? " successful request" : " successful requests") + " with unknown usage"));
+    }
+    return result;
+  }
+
+  private static Long nonnegative(JSONObject row, String key) {
+    try {
+      long n = Long.parseLong(row.optString(key));
+      return n < 0 ? null : n;
+    } catch (NumberFormatException e) {
+      return null;
+    }
   }
 
   private UsageStats() {}
