@@ -93,7 +93,7 @@ public final class EditorDraftTest {
     T.check("the old 'edits are not kept' warning is gone", !src.contains("Unsaved edits in this form are not kept"));
     T.check("the editor says edits are kept", src.contains("Your edits in this form are kept and come back when you return."));
     T.check("a still-open editor keeps its live fields on every result path", src.contains("EditorDraft live = editorSource.get();") && src.contains("if (live != null && live.isFor(editBot)) keep = live;"));
-    T.check("every editor field feeds the draft", src.contains("new EditorDraft(id, name.getText()") && src.contains("reasoning.getText().toString());"));
+    T.check("every editor field feeds the draft", src.contains("new EditorDraft(id, name.getText()") && src.contains("reasoning.getText().toString(), sampTexts.get());"));
 
     T.done();
   }

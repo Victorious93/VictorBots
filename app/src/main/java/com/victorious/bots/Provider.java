@@ -16,6 +16,8 @@ public final class Provider {
 
   public static final class Cfg {
     public String base = "", key = "", model = "", pin = "", reasoning = "";
+    /** Per-bot temperature, top_p, max_tokens and penalties; unset fields are not sent. Set only by Gateway. */
+    public ModelSettings settings = ModelSettings.NONE;
     public int connectMs = 15000, readMs = 90000;
     /** Whether the profile enables sending image parts. */
     public boolean images;
@@ -208,6 +210,16 @@ public final class Provider {
     return arr;
   }
 
+  /** The /chat/completions request body. Model settings are added only when the bot sets them. */
+  public static JSONObject requestJson(Cfg cfg, List<Rules.Turn> turns, boolean stream) throws JSONException {
+    JSONObject req = new JSONObject().put("model", cfg.model).put("messages", messages(turns, cfg.images)).put("stream", stream);
+    if (stream) req.put("stream_options", new JSONObject().put("include_usage", true));
+    if (!cfg.reasoning.isEmpty()) req.put("reasoning_effort", cfg.reasoning);
+    if (cfg.settings != null) cfg.settings.applyTo(req);
+    if (cfg.tools != null && cfg.tools.length() > 0) req.put("tools", cfg.tools).put("tool_choice", "auto");
+    return req;
+  }
+
   public static Reply chat(
       Cfg cfg, List<Rules.Turn> turns, boolean stream, Sink sink, Cancel cancel) throws ProviderError {
     Rules.length(cfg.model, 160, "Model");
@@ -218,10 +230,7 @@ public final class Provider {
       c = open(Hosts.chatUrl(cfg.base), cfg, cancel, "POST");
       c.setDoOutput(true);
       c.setRequestProperty("Content-Type", "application/json");
-      JSONObject req = new JSONObject().put("model", cfg.model).put("messages", messages(turns, cfg.images)).put("stream", stream);
-      if (stream) req.put("stream_options", new JSONObject().put("include_usage", true));
-      if (!cfg.reasoning.isEmpty()) req.put("reasoning_effort", cfg.reasoning);
-      if (cfg.tools != null && cfg.tools.length() > 0) req.put("tools", cfg.tools).put("tool_choice", "auto");
+      JSONObject req = requestJson(cfg, turns, stream);
       byte[] body = req.toString().getBytes(StandardCharsets.UTF_8);
       c.setFixedLengthStreamingMode(body.length);
       try (OutputStream o = c.getOutputStream()) {
