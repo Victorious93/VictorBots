@@ -469,5 +469,25 @@ class LeftoverProcesses(unittest.TestCase):
         self.assertLess(took, 20)
 
 
+class UrlUserinfoRedactionTests(unittest.TestCase):
+    def test_password_in_url_is_redacted(self):
+        self.assertEqual(vr.redact("https://bob:pa55word@example.com/x"), "https://bob:[redacted]@example.com/x")
+        self.assertEqual(vr.redact("redis://:s3cr3t@10.0.0.1:6379"), "redis://:[redacted]@10.0.0.1:6379")
+        self.assertEqual(vr.redact("clone failed for ssh://git:hunter2@host.example/repo.git: denied"),
+                         "clone failed for ssh://git:[redacted]@host.example/repo.git: denied")
+
+    def test_urls_without_a_password_are_unchanged(self):
+        for s in ("https://bob@example.com/x", "http://host:8080/a@b", "https://h.example/p?mail=a:b@c.d"):
+            self.assertEqual(vr.redact(s), s)
+
+    def test_idempotent_and_fast(self):
+        once = vr.redact("https://bob:pa55word@example.com/x")
+        self.assertEqual(vr.redact(once), once)
+        s = "http://" + "a:" * 1_000_000
+        t = time.time()
+        self.assertEqual(vr.redact(s), s)
+        self.assertLess(time.time() - t, 5)
+
+
 if __name__ == "__main__":
     unittest.main()
