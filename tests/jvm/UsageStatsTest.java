@@ -65,6 +65,81 @@ public final class UsageStatsTest {
         "4 requests recorded (3 succeeded). Reported tokens: in 10, out 5. 1 successful requests did not report usage and are not counted in these totals.",
         UsageStats.totals(db));
 
+    dailyCloud();
+    gatewayAttribution();
+    existingLedgerUpgrade();
     T.done();
   }
+  private static void dailyCloud() throws Exception {
+    Fakes.Env e = Fakes.env();
+    long other = e.db.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES('B','d','i','x','other')");
+    long today = java.time.Instant.parse("2026-12-15T00:00:00Z").toEpochMilli();
+    long now = today + 3600000L;
+    dailyRow(e.db, today - 1, e.bot, "CLOUD", 500L, 500L, 1);
+    dailyRow(e.db, today, e.bot, "CLOUD", 2L, 3L, 1);
+    dailyRow(e.db, now, e.bot, "CLOUD", 5L, 7L, 1);
+    dailyRow(e.db, now + 1, e.bot, "CLOUD", 500L, 500L, 1);
+    dailyRow(e.db, today, e.bot, "PC", 500L, 500L, 1);
+    dailyRow(e.db, today, e.bot, "DROIDCOMMAND", 500L, 500L, 1);
+    dailyRow(e.db, today, e.bot, "CLOUD", 500L, 500L, 0);
+    dailyRow(e.db, today, e.bot, "CLOUD", 99L, null, 1);
+    dailyRow(e.db, today, e.bot, "CLOUD", -1L, 99L, 1);
+    dailyRow(e.db, today, null, "CLOUD", 500L, 500L, 1);
+    dailyRow(e.db, today, other, "CLOUD", 0L, 0L, 1);
+    dailyRow(e.db, today, other, "CLOUD", Long.MAX_VALUE, Long.MAX_VALUE, 1);
+
+    dbLegacy(e.db, today, e.bot);
+    e.db.update("UPDATE usage SET bot_uid=? WHERE bot=? AND ts=? AND kind='PC'", "old-incarnation", e.bot, today);
+    e.db.update("UPDATE usage SET kind='CLOUD' WHERE bot_uid=?", "old-incarnation");
+
+    List<String> summary = UsageStats.cloudToday(e.db, now);
+    T.eq("bots with the same name stay separate", 2, summary.size());
+    T.check("UTC bounds, cloud only, complete usage only", summary.get(0).contains("17 reported tokens"));
+    T.check("partially reported and malformed usage are unknown", summary.get(0).contains("2 successful requests with unknown usage"));
+    T.check("large totals cannot overflow", summary.get(1).contains("18446744073709551614 reported tokens"));
+    T.check("reported zero isn't unknown", !summary.get(1).contains("unknown usage"));
+    T.eq("a new UTC day starts fresh", 0, UsageStats.cloudToday(e.db, today + 86400000L).size());
+  }
+
+  private static void dailyRow(Db db, long ts, Long bot, String kind, Long in, Long out, int ok) {
+    String uid = bot == null ? null : db.one("SELECT uid FROM bots WHERE id=?", bot).optString("uid");
+    db.insert(
+        "INSERT INTO usage(ts,bot,purpose,host,kind,requested_model,reported_model,in_tokens,out_tokens,ok,error,bot_uid) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        ts, bot, "CHAT", "example.test", kind, "m", "m", in, out, ok, "", uid);
+  }
+
+  private static void dbLegacy(Db db, long ts, long bot) {
+    db.insert("INSERT INTO usage(ts,bot,purpose,host,kind,in_tokens,out_tokens,ok) VALUES(?,?,?,?,?,?,?,?)",
+        ts, bot, "CHAT", "example.test", "CLOUD", 500, 500, 1);
+  }
+
+  private static void gatewayAttribution() throws Exception {
+    Fakes.Env e = Fakes.env();
+    Gateway.Req request = new Gateway.Req();
+    request.botId = e.bot;
+    request.profileOverride = e.cloud;
+    request.ownerConfirmed = true;
+    request.turns = Collections.emptyList();
+    e.gateway.run(request);
+    T.eq("gateway logs the stable bot identity", "b-uid", e.db.one("SELECT bot_uid FROM usage").optString("bot_uid"));
+    T.check("gateway cloud reply is visible", UsageStats.cloudToday(e.db, System.currentTimeMillis()).get(0).contains("25 reported tokens"));
+    e.db.update("DELETE FROM bots WHERE id=?", e.bot);
+    e.db.insert("INSERT INTO bots(id,name,description,instructions,avatar,uid) VALUES(?,'replacement','d','i','x','new-uid')", e.bot);
+    T.eq("replacement does not inherit deleted bot usage", 0, UsageStats.cloudToday(e.db, System.currentTimeMillis()).size());
+    T.eq("legacy ledger remains accessible", 1, UsageStats.recent(e.db, 10).size());
+  }
+
+  private static void existingLedgerUpgrade() throws Exception {
+    JdbcDb db = new JdbcDb("jdbc:sqlite::memory:");
+    for (List<String> step : Arrays.asList(Migrations.v1(), Migrations.v2(), Migrations.v3(),
+        Migrations.v4(), Migrations.v5(), Migrations.v6(), Migrations.v7(), Migrations.v8(),
+        Migrations.v9(), Migrations.v10())) Migrations.run(db, step);
+    long bot = db.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES('old','d','i','x','old-uid')");
+    long now = System.currentTimeMillis();
+    dbLegacy(db, now, bot);
+    db.tx(() -> { Migrations.upgrade(db, 10); return null; });
+    T.eq("database upgrade retains older raw usage", 1, UsageStats.recent(db, 10).size());
+    T.eq("database upgrade does not guess identity", 0, UsageStats.cloudToday(db, now).size());
+  }
+
 }
