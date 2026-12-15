@@ -310,6 +310,20 @@ public final class RedactTest {
     v1 = System.nanoTime() - v0;
     T.check("2 million backslashes inside a single-quoted key finish quickly and the value is redacted", e5o.endsWith("[redacted]}") && !e5o.contains("hunter2") && v1 < 3_000_000_000L);
 
+    // URL user-info passwords
+    T.eq("URL password is redacted, user and host stay", "https://bob:[redacted]@example.com/x", Redact.text("https://bob:pa55word@example.com/x"));
+    T.eq("URL with an empty user name", "redis://:[redacted]@10.0.0.1:6379", Redact.text("redis://:s3cr3t@10.0.0.1:6379"));
+    T.eq("URL inside a sentence keeps the rest", "clone failed for ssh://git:[redacted]@host.example/repo.git: denied", Redact.text("clone failed for ssh://git:hunter2@host.example/repo.git: denied"));
+    T.eq("URL without a password is unchanged", "https://bob@example.com/x", Redact.text("https://bob@example.com/x"));
+    T.eq("URL with a port and no user-info is unchanged", "http://host:8080/a@b", Redact.text("http://host:8080/a@b"));
+    T.eq("URL with a later @ in the query is unchanged", "https://h.example/p?mail=a:b@c.d", Redact.text("https://h.example/p?mail=a:b@c.d"));
+    T.eq("URL password redaction is idempotent", "https://bob:[redacted]@example.com/x", Redact.text(Redact.text("https://bob:pa55word@example.com/x")));
+    StringBuilder uq = new StringBuilder("http://");
+    for (int n = 0; n < 1_000_000; n++) uq.append("a:");
+    long uq0 = System.nanoTime();
+    String uqo = Redact.text(uq.toString());
+    T.check("a long run of colons finishes quickly and is unchanged", uqo.equals(uq.toString()) && System.nanoTime() - uq0 < 3_000_000_000L);
+
     T.done();
   }
 
