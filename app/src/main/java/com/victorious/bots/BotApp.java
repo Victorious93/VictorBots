@@ -129,7 +129,8 @@ public final class BotApp extends Application {
         List<ToolLoop.Binding> bindings = purpose == Policy.Purpose.CHAT ? ToolLoop.bindings(db, botId) : new ArrayList<ToolLoop.Binding>();
         if (!bindings.isEmpty()) {
           Policy.Mode mode = gateway.plan(botId, profileOverride, purpose, confirmed, "").mode;
-          tools = new ToolLoop(gateway, new WebSearch.Routing(new RunnerHost(botId), webSearch(), mode, confirmed)).run(q, bindings);
+          ToolLoop.Host host = new McpTools.Routing(new WebSearch.Routing(new RunnerHost(botId), webSearch(), mode, confirmed), kv, secrets, McpTools.LIVE, mode, confirmed, this::confirmTool, cancel);
+          tools = new ToolLoop(gateway, host).run(q, bindings);
           res = tools.last;
         } else res = gateway.run(q);
         JSONObject meta = new JSONObject().put("model_requested", res.plan.model).put("model_reported", res.reply.modelReported).put("latency_ms", tools != null ? tools.latencyMs : res.reply.latencyMs).put("streamed", res.reply.streamed).put("profile", res.plan.profile.name).put("profile_id", res.plan.profile.id);
@@ -156,6 +157,44 @@ public final class BotApp extends Application {
       }
       notifyChanged();
     });
+  }
+
+  /** Shows the owner one MCP tool call to allow or refuse. Set by the chat screen while it is in front. */
+  public interface ToolPrompt {
+    void show(String server, String tool, String args, java.util.function.Consumer<Boolean> answer);
+  }
+
+  public volatile ToolPrompt toolPrompt;
+
+  /**
+   * Blocks the chat worker until the owner answers on screen. No screen, no answer within two minutes,
+   * or Stop all mean "do not run".
+   */
+  boolean confirmTool(String server, String tool, String args, Provider.Cancel cancel) {
+    if (toolPrompt == null) return false;
+    CountDownLatch done = new CountDownLatch(1);
+    java.util.concurrent.atomic.AtomicBoolean ok = new java.util.concurrent.atomic.AtomicBoolean(false);
+    main.post(() -> {
+      ToolPrompt p = toolPrompt;
+      if (p == null) {
+        done.countDown();
+        return;
+      }
+      p.show(server, tool, args, yes -> {
+        ok.set(yes);
+        done.countDown();
+      });
+    });
+    long end = System.currentTimeMillis() + 120_000;
+    try {
+      while (System.currentTimeMillis() < end) {
+        if (done.await(500, TimeUnit.MILLISECONDS)) return ok.get();
+        if (cancel != null && cancel.isCancelled()) return false;
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    return false;
   }
 
   /** This phone's web search with the owner's engine and optional key, or null when it is off. */
