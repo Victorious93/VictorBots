@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Passwords inside URLs are redacted — 2026-12-15
+
+Found by running the app's `Redact.text` and the runner's `redact()` over the same sample lines: both left `https://user:pa55word@host/x` untouched. New `URL_USERINFO` rule in `Redact.java` and the same rule in `pc-runner/victorbots_runner.py`. No schema or manifest change.
+
+* Ran: `bash scripts/test-jvm.sh` with the system JDK (rc 0, 5469 passed, 0 failed; `RedactTest` 278 passed). In `pc-runner/`: `python3 -I test_runner_guards.py` (40 OK), `python3 -I test_runner.py` (15 OK, 1 skipped). Both rules also checked for idempotence and a 1,000,000-colon line (fast, unchanged).
+* Not run: the old code was not re-run to confirm the new checks fail on it (the sample comparison above showed it leaving the password). No Android build (`build-sdk.sh`), no device, no Android ICU regex run; the runner tests ran on Linux only. `test_comfyui_preset` and `test_verify_comms_apks.py` not run (untouched).
+* Not changed: `Authorization: Bearer` redaction in the app leaves a double space (`Bearer  [redacted]`), the runner does not; cosmetic, left as is.
+
 ## MCP servers on the phone (no schema change) — 2026-12-15
 
 New `McpTools.java` (pure Java: server settings, per-bot grants, a Streamable HTTP MCP client with sessions, protocol header, paging and server-sent events, policy per call, `McpTools.Routing`); `BotApp` chains MCP → web search → PC runner and blocks the chat worker on `confirmTool` until the owner answers; `MainActivity` shows the "Run this tool?" dialog while it is in front and names MCP servers in the send dialog; `MoreScreens` gets **More → MCP servers on this phone**; `ToolLoop` no longer calls phone MCP tools "Read-only"; the profile switch text no longer says VictorBots never runs tools. Runner connector names starting with `phone-` are reserved. `GatewayTest`'s network-client allow-list gains `McpTools.java` (it sends tool calls, never a model request).

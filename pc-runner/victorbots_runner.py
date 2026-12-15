@@ -44,6 +44,8 @@ _KV_NUMBER = re.compile(r"""(?i)(["']""" + _KEYS + r"""\\*["'][ \t]*[=:][ \t]*)(
 # (a closing bracket stays; true, false and null stay too); otherwise the rule is "key=[redacted]".
 # A value that is already [redacted] is left alone.
 _KV = re.compile(r"""(?i)(""" + _KEYS + r""")((?:\\*["'])?)(\s*[=:]\s*)(?!\[redacted\])([^\s"',;]{4,})""")
+# Credentials in a URL's user-info part: https://user:pw@host -> https://user:[redacted]@host (same rule as Redact.java).
+_URL_USERINFO = re.compile(r"""(?i)(\b[a-z][a-z0-9+.-]{1,15}://[^\s/:@"'<>\\]{0,64}:)[^\s/@"'<>\\]{1,256}@""")
 _KEYLIKE = re.compile(r"\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}")
 # Whole private-key blocks, matched by a forward scan. A lazy ".*?" regex rescans the rest of the text
 # for every BEGIN marker that has no END marker, which is quadratic on a long log.
@@ -194,6 +196,7 @@ def _redact_kv(m):
 
 def redact(s):
     s = _redact_pem(s)
+    s = _URL_USERINFO.sub(r"\1[redacted]@", s)
     s = _BEARER.sub(r"\1[redacted]", s)
     s = _KV_DOUBLE.sub(r'\1"[redacted]"', s)
     s = _KV_SINGLE.sub(r"\1'[redacted]'", s)

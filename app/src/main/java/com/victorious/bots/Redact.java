@@ -6,6 +6,11 @@ import java.util.regex.Pattern;
 /** Keeps credentials out of anything shown, logged, stored in job logs or exported. */
 public final class Redact {
   private static final Pattern BEARER = Pattern.compile("(?i)((?:authorization:?\\s*(?:(?:bearer|basic)\\s+)?)|(?:bearer\\s+))[A-Za-z0-9._~+/=-]{6,}");
+  // Credentials in a URL's user-info part: https://user:pa55word@host/x -> https://user:[redacted]@host/x.
+  // The user name and the host stay. User-info cannot contain '/', so a later "@" in a path or query
+  // does not match. Bounded classes, no nesting, so a long line cannot make it slow.
+  private static final Pattern URL_USERINFO =
+      Pattern.compile("(?i)(\\b[a-z][a-z0-9+.-]{1,15}://[^\\s/:@\"'<>\\\\]{0,64}:)[^\\s/@\"'<>\\\\]{1,256}@");
   private static final Pattern KEYLIKE = Pattern.compile("\\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}");
   // The longer "secret key" names come first: SECRET_KEY, SECRET_KEY_BASE, AWS_SECRET_ACCESS_KEY, secretAccessKey.
   // A version or number suffix is part of the name: TOKEN_SECRET_V2, API_KEY_2, password2. Other suffixes
@@ -55,6 +60,7 @@ public final class Redact {
     String out = s;
     for (String k : known) if (k != null && k.length() >= 4) out = out.replace(k, "[redacted]");
     out = pem(out);
+    out = URL_USERINFO.matcher(out).replaceAll("$1[redacted]@");
     out = BEARER.matcher(out).replaceAll("$1 [redacted]");
     out = KV_DOUBLE.matcher(out).replaceAll("$1\"[redacted]\"");
     out = KV_SINGLE.matcher(out).replaceAll("$1'[redacted]'");
