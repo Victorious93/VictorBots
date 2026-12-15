@@ -285,9 +285,19 @@ public final class Provider {
 
   private static void parseUsage(JSONObject u, Usage out) {
     if (u == null) return;
-    if (u.has("prompt_tokens") && !u.isNull("prompt_tokens")) out.in = u.optLong("prompt_tokens");
-    if (u.has("completion_tokens") && !u.isNull("completion_tokens")) out.out = u.optLong("completion_tokens");
-    if (u.has("total_tokens") && !u.isNull("total_tokens")) out.total = u.optLong("total_tokens");
+    if (u.has("prompt_tokens")) out.in = tokenCount(u.opt("prompt_tokens"));
+    if (u.has("completion_tokens")) out.out = tokenCount(u.opt("completion_tokens"));
+    if (u.has("total_tokens")) out.total = tokenCount(u.opt("total_tokens"));
+  }
+
+  private static Long tokenCount(Object value) {
+    if (!(value instanceof Number)) return null;
+    try {
+      long n = Long.parseLong(value.toString());
+      return n < 0 ? null : n;
+    } catch (NumberFormatException e) {
+      return null;
+    }
   }
 
   private static void readSse(InputStream in, Reply r, Sink sink, long start, Cancel cancel)

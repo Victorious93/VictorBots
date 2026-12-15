@@ -58,6 +58,14 @@ public final class ProviderTest {
     Provider.Reply nu = Provider.chat(cfg(s, "k", s.fingerprint), TURNS, false, null, null);
     T.check("absent usage is null (unknown)", nu.usage.in == null && nu.usage.out == null && nu.usage.total == null);
 
+    s.on("/v1/chat/completions", ex -> TestServer.reply(ex, 200,
+        ok.replace("\"prompt_tokens\":11", "\"prompt_tokens\":\"not-a-count\"")
+            .replace("\"completion_tokens\":3", "\"completion_tokens\":1.5")
+            .replace("\"total_tokens\":14", "\"total_tokens\":-1")));
+    Provider.Usage malformed = Provider.chat(cfg(s, "k", s.fingerprint), TURNS, false, null, null).usage;
+    T.check("malformed, fractional and negative counts stay unknown",
+        malformed.in == null && malformed.out == null && malformed.total == null);
+
     // Streaming: deltas, usage in the final chunk, first-token time measured.
     s.on("/v1/chat/completions", ex -> TestServer.sse(ex, Arrays.asList(
         "{\"model\":\"m-stream\",\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}",

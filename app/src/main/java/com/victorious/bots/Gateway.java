@@ -45,6 +45,7 @@ public final class Gateway {
     public String model;
     public Policy.Mode mode;
     public Policy.Decision decision;
+    private String botUid;
     public String describe() {
       return profile == null ? "no provider configured" : profile.describe() + " · " + (model == null || model.isEmpty() ? "no model set" : model);
     }
@@ -80,7 +81,8 @@ public final class Gateway {
   /** Resolves destination and policy without any network activity. Safe to call for UI previews. */
   public Plan plan(long botId, long profileOverride, Policy.Purpose purpose, boolean ownerConfirmed, String modelOverride) {
     Plan p = new Plan();
-    JSONObject bot = botId == 0 ? null : db.one("SELECT profile,model,policy FROM bots WHERE id=?", botId);
+    JSONObject bot = botId == 0 ? null : db.one("SELECT profile,model,policy,uid FROM bots WHERE id=?", botId);
+    p.botUid = bot == null ? "" : bot.optString("uid");
     long pid = profileOverride;
     if (pid == 0 && bot != null) pid = bot.optLong("profile", 0);
     p.profile = pid == 0 ? null : profiles.get(pid);
@@ -149,7 +151,7 @@ public final class Gateway {
     Profile p = plan.profile;
     String host = p == null || p.base.isEmpty() ? (p == null ? "-" : "droidcommand") : Hosts.host(p.base);
     db.insert(
-        "INSERT INTO usage(ts,bot,profile,purpose,host,kind,requested_model,reported_model,in_tokens,out_tokens,latency_ms,ttft_ms,ok,error) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO usage(ts,bot,profile,purpose,host,kind,requested_model,reported_model,in_tokens,out_tokens,latency_ms,ttft_ms,ok,error,bot_uid) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         System.currentTimeMillis(),
         r.botId == 0 ? null : r.botId,
         p == null ? null : p.id,
@@ -163,7 +165,8 @@ public final class Gateway {
         rep == null ? null : (Object) rep.latencyMs,
         rep == null || rep.firstTokenMs < 0 ? null : (Object) rep.firstTokenMs,
         ok ? 1 : 0,
-        error);
+        error,
+        ok && p != null && p.kind == Policy.Kind.CLOUD && !plan.botUid.isEmpty() ? plan.botUid : null);
   }
 
   /** Records a content-free probe (reachability / model list) in the same ledger. */

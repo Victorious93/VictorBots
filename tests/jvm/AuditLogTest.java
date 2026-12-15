@@ -69,7 +69,7 @@ public final class AuditLogTest {
     T.eq("and recovers", 1, b.list().size());
 
     // No schema change was needed.
-    T.eq("schema is v10 (per-bot model settings column; the audit log needs no table)", 10, Migrations.VERSION);
+    T.eq("schema is v11 (cloud usage attribution; the audit log needs no table)", 11, Migrations.VERSION);
     T.done();
   }
 }
