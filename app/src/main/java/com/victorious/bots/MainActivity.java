@@ -586,21 +586,58 @@ public final class MainActivity extends Activity implements Host {
     policy.setSelection(ps);
     form.addView(policy);
     EditText reasoning = ui.field(form, "Reasoning effort to send (blank = not sent; only if your provider supports it)", draft != null ? draft.reasoning : b.optString("reasoning"), false);
+    // Model settings: HTTPS OpenAI-compatible providers only. Blank = provider default (the field is not sent).
+    form.addView(ui.text("MODEL SETTINGS (HTTPS PROVIDERS)", 11, Ui.ACCENT));
+    form.addView(ui.text("Blank = provider default: the field is not sent. A value outside its range is clamped when you save. DroidCommand chooses its own settings, so these are never sent to DroidCommand.", 12, Ui.MUTED));
+    TextView dcSet = ui.text("Set by DroidCommand: this bot's provider is DroidCommand, so these values are not sent. They apply if you switch to an HTTPS provider.", 12, Ui.WARN);
+    form.addView(dcSet);
+    ModelSettings savedSettings = ModelSettings.fromJson(b.optString("sampling"));
+    ModelSettings.Field[] sf = ModelSettings.Field.values();
+    EditText[] samp = new EditText[sf.length];
+    for (int i = 0; i < sf.length; i++) {
+      samp[i] = ui.field(form, sf[i].label + " (" + sf[i].range() + ", blank = provider default)", draft != null ? draft.sampling[i] : savedSettings.text(sf[i]), false);
+      samp[i].setInputType(android.text.InputType.TYPE_CLASS_NUMBER | (sf[i].whole ? 0 : android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL) | (sf[i].min < 0 ? android.text.InputType.TYPE_NUMBER_FLAG_SIGNED : 0));
+      samp[i].setContentDescription(sf[i].label + ", " + sf[i].range() + ", leave blank for the provider default");
+    }
+    Runnable dcCheck = () -> {
+      int pi = provider.getSelectedItemPosition();
+      Profile pp = pi <= 0 || pi > all.size() ? app.profiles.defaultProfile() : all.get(pi - 1);
+      dcSet.setVisibility(pp != null && pp.kind == Policy.Kind.DROIDCOMMAND ? View.VISIBLE : View.GONE);
+    };
+    dcCheck.run();
+    provider.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+      @Override
+      public void onItemSelected(android.widget.AdapterView<?> parent, View v, int pos, long rowId) {
+        dcCheck.run();
+      }
+
+      @Override
+      public void onNothingSelected(android.widget.AdapterView<?> parent) {
+        dcCheck.run();
+      }
+    });
+    final java.util.function.Supplier<String[]> sampTexts = () -> {
+      String[] t = new String[samp.length];
+      for (int i = 0; i < samp.length; i++) t[i] = samp[i].getText().toString();
+      return t;
+    };
     final java.util.function.Supplier<EditorDraft> source = () -> {
       int pi = provider.getSelectedItemPosition();
       return new EditorDraft(id, name.getText().toString(), description.getText().toString(), icon.getText().toString(), instructions.getText().toString(),
           project.getText().toString(), pi <= 0 || pi > profileIds.length ? 0 : profileIds[pi - 1], model.getText().toString(), dcaPick[0],
-          pol[Math.max(0, policy.getSelectedItemPosition())], reasoning.getText().toString());
+          pol[Math.max(0, policy.getSelectedItemPosition())], reasoning.getText().toString(), sampTexts.get());
     };
     AlertDialog shown = ui.form(id == 0 ? "Create a specialist" : "Edit bot", form, "Save", () -> {
+      ModelSettings.Parsed settings = ModelSettings.parse(sampTexts.get()); // a non-number refuses the save before anything is written
       long saved = app.store.saveBot(id, name.getText().toString(), description.getText().toString(), instructions.getText().toString(), icon.getText().toString());
       int pi = provider.getSelectedItemPosition();
       String re = reasoning.getText().toString().trim();
       if (!re.matches("[a-z]{0,12}")) throw new IllegalArgumentException("Reasoning effort is a short lowercase word such as low, medium or high.");
-      app.db.update("UPDATE bots SET profile=?,model=?,policy=?,project=?,reasoning=?,dca_model=? WHERE id=?", pi == 0 ? null : (Object) all.get(pi - 1).id, model.getText().toString().trim(), pol[policy.getSelectedItemPosition()], project.getText().toString().trim(), re, dcaPick[0], saved);
+      app.db.update("UPDATE bots SET profile=?,model=?,policy=?,project=?,reasoning=?,dca_model=?,sampling=? WHERE id=?", pi == 0 ? null : (Object) all.get(pi - 1).id, model.getText().toString().trim(), pol[policy.getSelectedItemPosition()], project.getText().toString().trim(), re, dcaPick[0], settings.settings.toJson(), saved);
       PackInstall.markModified(app.db, saved);
       prefs.edit().remove("dca_models_draft").apply();
       render();
+      if (!settings.notes.isEmpty()) ui.info("Model settings adjusted", String.join("\n", settings.notes));
       return true;
     }, null);
     editorDialog = shown;

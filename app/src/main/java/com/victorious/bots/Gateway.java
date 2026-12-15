@@ -125,6 +125,7 @@ public final class Gateway {
     }
     Provider.Cfg cfg = p.cfg(key);
     cfg.model = plan.model;
+    cfg.settings = ModelSettings.forBot(db, r.botId);
     if (r.tools != null && r.tools.length() > 0 && r.purpose == Policy.Purpose.CHAT && p.toolsEnabled()) cfg.tools = r.tools;
     int chars = 0;
     for (Rules.Turn t : r.turns) chars += t.content.length() + (t.toolCalls == null ? 0 : t.toolCalls.length());

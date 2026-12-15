@@ -21,10 +21,19 @@ public final class EditorDraft {
 
   public final long bot; // 0 = a bot that has not been created yet
   public final String name, description, avatar, instructions, project, model, reasoning, policy, dcaModel;
+  /** Raw editor text of the model settings, in {@link ModelSettings.Field} order (blank = provider default). */
+  public final String[] sampling;
   public final long profile; // 0 = inherit the default profile
 
   public EditorDraft(long bot, String name, String description, String avatar, String instructions, String project, long profile, String model, String dcaModel, String policy, String reasoning) {
+    this(bot, name, description, avatar, instructions, project, profile, model, dcaModel, policy, reasoning, null);
+  }
+
+  public EditorDraft(long bot, String name, String description, String avatar, String instructions, String project, long profile, String model, String dcaModel, String policy, String reasoning, String[] sampling) {
     this.bot = bot;
+    int n = ModelSettings.Field.values().length;
+    this.sampling = new String[n];
+    for (int i = 0; i < n; i++) this.sampling[i] = sampling != null && i < sampling.length && sampling[i] != null ? (sampling[i].length() > 40 ? sampling[i].substring(0, 40) : sampling[i]) : "";
     this.name = clip(name);
     this.description = clip(description);
     this.avatar = clip(avatar);
@@ -78,7 +87,7 @@ public final class EditorDraft {
     try {
       return new JSONObject().put("v", 1).put("bot", bot).put("name", name).put("description", description).put("avatar", avatar)
           .put("instructions", instructions).put("project", project).put("profile", profile).put("model", model)
-          .put("dca_model", dcaModel).put("policy", policy).put("reasoning", reasoning).toString();
+          .put("dca_model", dcaModel).put("policy", policy).put("reasoning", reasoning).put("sampling", new org.json.JSONArray(java.util.Arrays.asList(sampling))).toString();
     } catch (JSONException e) {
       throw new IllegalStateException(e);
     }
@@ -91,10 +100,17 @@ public final class EditorDraft {
       JSONObject o = new JSONObject(json);
       if (o.optInt("v") != 1 || !o.has("bot")) return null;
       return new EditorDraft(o.optLong("bot"), o.optString("name"), o.optString("description"), o.optString("avatar"), o.optString("instructions"),
-          o.optString("project"), o.optLong("profile"), o.optString("model"), o.optString("dca_model"), o.optString("policy"), o.optString("reasoning"));
+          o.optString("project"), o.optLong("profile"), o.optString("model"), o.optString("dca_model"), o.optString("policy"), o.optString("reasoning"), samplingFrom(o.optJSONArray("sampling")));
     } catch (JSONException e) {
       return null;
     }
+  }
+
+  private static String[] samplingFrom(org.json.JSONArray a) {
+    if (a == null) return null;
+    String[] s = new String[Math.min(a.length(), ModelSettings.Field.values().length)];
+    for (int i = 0; i < s.length; i++) s[i] = a.optString(i, "");
+    return s;
   }
 
   /** The draft for {@code botId}, or null when there is none or it belongs to another bot. */
