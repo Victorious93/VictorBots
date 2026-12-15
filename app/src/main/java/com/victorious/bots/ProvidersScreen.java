@@ -150,6 +150,7 @@ final class ProvidersScreen {
     EditText pin = null;
     if (pc) pin = ui.field(f, "Certificate SHA-256 fingerprint (only for a private/self-signed certificate; blank uses normal trust)", existing == null ? "" : existing.pin, true);
     final EditText pinF = pin;
+    if (kind == Policy.Kind.CLOUD) addPresetPicker(f, name, base, model);
     JSONObject caps = existing == null ? new JSONObject() : existing.caps;
     f.addView(ui.text("What this model supports (you decide; Test shows what the server actually did)", 12, Ui.ACCENT));
     Switch streaming = ui.toggle(f, "Stream replies (shows first-token time)", caps.optBoolean("streaming", existing == null));
@@ -216,6 +217,43 @@ final class ProvidersScreen {
       f.addView(ui.button("Remove stored key", () -> ui.confirm("Remove key?", "The key for " + existing.name + " will be deleted from this device.", "Remove", () -> { app.secrets.remove(existing.id); h.refresh(); }), false));
     if (existing != null)
       f.addView(ui.button("Delete this profile", () -> ui.confirm("Delete profile?", "Bots using it go back to the default. Its key is deleted.", "Delete", () -> { app.profiles.delete(existing.id); h.refresh(); }), false));
+  }
+
+  /**
+   * The "Preset" picker at the top of the cloud provider editor. Picking one fills in the base URL (and the name if it is
+   * empty); the model field and the API key are never touched, and every field stays editable. Static data only
+   * ({@link ProviderPresets}): nothing is fetched. Example model IDs are hints and may be out of date.
+   */
+  private void addPresetPicker(LinearLayout f, EditText name, EditText base, EditText model) {
+    LinearLayout box = ui.column();
+    box.addView(ui.text("PRESET (OPTIONAL)", 11, Ui.ACCENT));
+    ProviderPresets.Preset current = ProviderPresets.forBase(base.getText().toString());
+    TextView info = ui.text(ProviderPresets.describe(current), 12, Ui.MUTED);
+    Button[] pick = new Button[1];
+    pick[0] = ui.button("Preset: " + (current == null ? "Custom" : current.label), () -> {
+      List<ProviderPresets.Preset> all = ProviderPresets.all();
+      ui.choose("Preset", ProviderPresets.labels(), w -> {
+        ProviderPresets.Preset p = all.get(w);
+        ProviderPresets.Fill fill = ProviderPresets.apply(p, name.getText().toString(), base.getText().toString());
+        name.setText(fill.name);
+        base.setText(fill.base);
+        pick[0].setText("Preset: " + p.label);
+        info.setText(ProviderPresets.describe(p));
+      });
+    }, false);
+    box.addView(pick[0]);
+    box.addView(info);
+    box.addView(ui.button("Example model IDs…", () -> {
+      ProviderPresets.Preset p = ProviderPresets.forBase(base.getText().toString());
+      if (p == null || p.models().isEmpty()) {
+        ui.info("No examples", "Pick a preset first, or type the model ID your provider documents.\n\n" + ProviderPresets.MODEL_HINT_NOTICE);
+        return;
+      }
+      String[] items = p.models().toArray(new String[0]);
+      ui.choose("Example models for " + p.label + " (hints only; may be out of date)", items, w -> model.setText(items[w]));
+    }, false));
+    box.addView(ui.text(ProviderPresets.MODEL_HINT_NOTICE + " " + ProviderPresets.KEY_NOTICE, 11, Ui.MUTED));
+    f.addView(box, 0);
   }
 
   /** The optional VictorLinux preset. Never used unless the owner taps "Add VictorLinux PC". */
