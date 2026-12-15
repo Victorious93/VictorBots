@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v10)
 
+### Fixed (passwords inside URLs are redacted; no schema change)
+- `Redact.text` and the PC runner's `redact()` now hide the password in a URL's user-info part (`https://bob:pa55word@host/x` becomes `https://bob:[redacted]@host/x`) in logs, error text and exports. The user name and host stay; URLs without a password, or with an `@` only in the path or query, are unchanged.
+- Tests: `RedactTest` (8 new checks), `UrlUserinfoRedactionTests` in `pc-runner/test_runner_guards.py`.
+
 ### Added (MCP servers on the phone; no schema change)
 - **More → MCP servers on this phone.** Add an MCP server that speaks Streamable HTTP: one on this phone (for example in Termux, at `http://127.0.0.1`, the only place plain http is allowed), on your home network or online over https, with an optional bearer token (Keystore-encrypted, bound to the server's address and pin) and certificate pin. VictorBots discovers and installs nothing.
 - Per bot, choose which of the server's tools it may use. **Every call asks you first** ("Run this tool?", with the exact arguments) unless the server marks the tool read-only and you chose "without asking". No screen, no answer within two minutes, dismissing the dialog or Stop all mean the call does not run.
