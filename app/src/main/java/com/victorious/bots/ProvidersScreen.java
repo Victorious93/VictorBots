@@ -399,6 +399,12 @@ final class ProvidersScreen {
     body.addView(ui.heading("Every request, with where it went.", 28));
     body.addView(ui.text(UsageStats.totals(app.db), 13, Ui.MUTED));
     body.addView(ui.text("Tokens come only from what the server reported; “unknown” means it did not say. Costs are estimates from rates you enter, never invoices.", 12, Ui.MUTED));
+    LinearLayout daily = ui.card(body);
+    daily.addView(ui.text("Cloud tokens by bot today (UTC)", 13, Ui.ACCENT));
+    daily.addView(ui.text("Successful cloud calls recorded by this app only. Older unattributed requests and other devices are not included. This is not a spending limit.", 12, Ui.MUTED));
+    List<String> cloud = UsageStats.cloudToday(app.db, System.currentTimeMillis());
+    if (cloud.isEmpty()) daily.addView(ui.text("No attributed cloud usage recorded today.", 12, Ui.MUTED));
+    for (String bot : cloud) daily.addView(ui.text(bot, 12, Ui.FG));
     for (UsageStats.Row r : UsageStats.recent(app.db, 60)) {
       LinearLayout c = ui.card(body);
       c.addView(ui.text(r.when + " · " + r.kind, 10, Ui.ACCENT));
