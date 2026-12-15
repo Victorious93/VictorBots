@@ -128,7 +128,8 @@ public final class BotApp extends Application {
         // Model-driven tools: owner-initiated chat only, bots whose owner switched model use on.
         List<ToolLoop.Binding> bindings = purpose == Policy.Purpose.CHAT ? ToolLoop.bindings(db, botId) : new ArrayList<ToolLoop.Binding>();
         if (!bindings.isEmpty()) {
-          tools = new ToolLoop(gateway, new RunnerHost(botId)).run(q, bindings);
+          Policy.Mode mode = gateway.plan(botId, profileOverride, purpose, confirmed, "").mode;
+          tools = new ToolLoop(gateway, new WebSearch.Routing(new RunnerHost(botId), webSearch(), mode, confirmed)).run(q, bindings);
           res = tools.last;
         } else res = gateway.run(q);
         JSONObject meta = new JSONObject().put("model_requested", res.plan.model).put("model_reported", res.reply.modelReported).put("latency_ms", tools != null ? tools.latencyMs : res.reply.latencyMs).put("streamed", res.reply.streamed).put("profile", res.plan.profile.name).put("profile_id", res.plan.profile.id);
@@ -155,6 +156,21 @@ public final class BotApp extends Application {
       }
       notifyChanged();
     });
+  }
+
+  /** This phone's web search with the owner's engine and optional key, or null when it is off. */
+  public WebSearch webSearch() {
+    WebSearch.Config c = WebSearch.load(kv);
+    if (c.engine == WebSearch.Engine.OFF) return null;
+    String key = "";
+    if (c.engine == WebSearch.Engine.TAVILY) {
+      try {
+        key = secrets.read(WebSearch.SECRET_ID, WebSearch.TAVILY_BINDING);
+      } catch (Exception e) {
+        key = "";
+      }
+    }
+    return new WebSearch(c, key, WebSearch.LIVE);
   }
 
   /** Executes a bot's tool calls on the PC runner that holds the connector. Only reads exist there. */
