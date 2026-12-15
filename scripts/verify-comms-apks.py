@@ -66,7 +66,7 @@ def verify_archive(role, apk, archive, expected_digest):
     return archive_digest, archive_apk_digest
 
 
-def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
+def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output, *, device_api=None):
     """Commit is an operator-supplied label; a binary cannot prove which commit built it."""
     if not HEX40.fullmatch(commit):
         raise ValueError(f"{role}: provide the complete 40-character source commit")
@@ -79,9 +79,22 @@ def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
         raise ValueError(f"{role}: expected package {PACKAGES[role]}")
     sdk_lines = [line for line in badging.splitlines() if line.startswith("sdkVersion:")]
     sdk_match = MIN_SDK.fullmatch(sdk_lines[0]) if len(sdk_lines) == 1 else None
-    signers = {s.lower() for s in CERT.findall(read_tool([str(build_tools / "apksigner"), "verify", "--print-certs", str(path)]))}
+    minimum = int(sdk_match[1]) if sdk_match else None
+    if device_api is not None:
+        if minimum is None:
+            raise ValueError(f"{role}: missing or invalid minimum Android API in APK metadata")
+        if minimum > device_api:
+            raise ValueError(f"{role}: requires Android API {minimum}, target is {device_api}")
+    verify = [str(build_tools / "apksigner"), "verify", "--print-certs"]
+    signers = {s.lower() for s in CERT.findall(read_tool([*verify, str(path)]))}
     if len(signers) != 1:
         raise ValueError(f"{role}: expected exactly one verified signer")
+    if device_api is not None:
+        target_verify = [*verify, "--min-sdk-version", str(device_api),
+                         "--max-sdk-version", str(device_api), str(path)]
+        target_signers = {s.lower() for s in CERT.findall(read_tool(target_verify))}
+        if target_signers != signers:
+            raise ValueError(f"{role}: signer differs at target Android API {device_api}")
     with path.open("rb") as data:
         checksum = stream_sha256(data)
     return {
@@ -89,7 +102,7 @@ def apk_evidence(role, commit, apk, build_tools, read_tool=tool_output):
         "package": fields[1],
         "version_code": int(fields[2]),
         "version_name": fields[3],
-        "min_sdk": int(sdk_match[1]) if sdk_match else None,
+        "min_sdk": minimum,
         "apk_file": path.name,
         "apk_sha256": checksum,
         "signer_sha256": signers.pop(),
@@ -213,16 +226,10 @@ def main():
         verified = {}
         for role, (digest, archive) in pins.items():
             verified[role] = verify_archive(role, getattr(args, role)[1], archive, digest)
-        apps = {role: apk_evidence(role, *getattr(args, role), args.build_tools.resolve()) for role in PACKAGES}
+        apps = {role: apk_evidence(role, *getattr(args, role), args.build_tools.resolve(),
+                                   device_api=args.device_api) for role in PACKAGES}
         if apps["droidcommand"]["signer_sha256"] != pin.lower():
             raise ValueError("DroidCommand signer differs from the trusted VictorBots pin; do not pair with this APK")
-        if args.device_api is not None:
-            for role, app in apps.items():
-                minimum = app["min_sdk"]
-                if minimum is None:
-                    raise ValueError(f"{role}: missing or invalid minimum Android API in APK metadata")
-                if minimum > args.device_api:
-                    raise ValueError(f"{role}: requires Android API {minimum}, target is {args.device_api}")
         if args.hosted_droidcommand:
             verify_hosted_droidcommand(args.droidcommand[1], apps["droidcommand"]["version_name"])
         if device_abi is not None:

@@ -56,7 +56,7 @@ For VictorBots and VictorSMS, take the source head and ZIP pin from each artifac
 | DroidCommand-AI (isolated test variant) | | | |
 | VictorSMS (standard, not VoIP) | | | |
 
-For an authorized ARM64 device, supply the matching APKs and ZIPs and the actual Android API. Use the independently established DroidCommand signer already pinned in VictorBots. Acceptance preflight only accepts the isolated ARM64 fixture and rejects the historical `--hosted-droidcommand` option. That option checks legacy x86_64 identity only and cannot attest isolation.
+For an authorized ARM64 device, supply the matching APKs and ZIPs and the actual Android API. Preflight checks each APK's signature both across its declared range and at that exact API, and requires the same single signer. Use the independently established DroidCommand signer already pinned in VictorBots. Acceptance preflight only accepts the isolated ARM64 fixture and rejects the historical `--hosted-droidcommand` option. That option checks legacy x86_64 identity only and cannot attest isolation.
 
 ```sh
 python3 scripts/verify-comms-apks.py \

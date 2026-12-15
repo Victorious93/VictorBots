@@ -93,6 +93,29 @@ class FleetApkPreflightTest(unittest.TestCase):
             for path in entries:
                 apk.writestr(path, b"stub")
 
+    def test_target_api_verifies_signature_without_weakening_the_broad_check(self):
+        baseline = self.metadata("com.victorious.bots")
+        verify_at_target = ["verify", "--print-certs", "--min-sdk-version", "28",
+                            "--max-sdk-version", "28", str(self.apk)]
+        for target_pin in (self.pin, "c" * 64):
+            with self.subTest(target_pin=target_pin):
+                calls = []
+
+                def read(argv):
+                    calls.append(argv[1:])
+                    if argv[1:] == verify_at_target:
+                        return f"Signer #1 certificate SHA-256 digest: {target_pin}\n"
+                    output = baseline(argv)
+                    return output + "sdkVersion:'28'\n" if argv[0].endswith("/aapt") else output
+
+                args = ("victorbots", self.commit, self.apk, self.tools, read)
+                if target_pin == self.pin:
+                    self.assertEqual(APP.apk_evidence(*args, device_api=28)["signer_sha256"], self.pin)
+                else:
+                    with self.assertRaisesRegex(ValueError, "signer differs at target Android API 28"):
+                        APP.apk_evidence(*args, device_api=28)
+                self.assertEqual(calls[1:], [["verify", "--print-certs", str(self.apk)], verify_at_target])
+
     def test_hosted_variant_accepts_exact_x86_64_without_nested_payload(self):
         self.hosted_zip("lib/x86_64/libexample.so", "assets/notice.txt")
         APP.verify_hosted_droidcommand(self.apk, "1.0-fleet-hosted-test")
@@ -211,6 +234,17 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
         for role, path in self.paths.items():
             args.extend((f"--{role}", self.COMMIT, str(path)))
         return subprocess.run(args + list(extra), text=True, capture_output=True, timeout=30)
+
+    def test_cli_refuses_preflight_if_a_peer_signer_differs_at_target_api(self):
+        self.fake_tool("apksigner", f"""
+target = ["--min-sdk-version", "34", "--max-sdk-version", "34"]
+pin = {"c" * 64!r} if apk.stem == "victorsms" and sys.argv[3:-1] == target else {self.PIN!r}
+print(f"V2 Signer: certificate SHA-256 digest: {{pin}}")
+""")
+        result = self.invoke(hosted=False, extra=["--device-api", "34"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("victorsms: signer differs at target Android API 34", result.stderr)
+        self.assertEqual(result.stdout, "")
 
     def test_hosted_command_verifies_identity_without_claiming_a_handoff(self):
         result = self.invoke()
