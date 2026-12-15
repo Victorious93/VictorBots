@@ -2,6 +2,11 @@
 
 ## Unreleased (schema v10)
 
+### Added (richer reply formatting; no schema change)
+- Replies now show **pipe tables** (header in the accent colour, alignment as written, sideways scrolling, at most 60 rows and 12 columns with a note for the rest), **block quotes**, **horizontal rules**, **task lists** (☐/☑, display only) and **strikethrough**.
+- **Code blocks are coloured** (keywords, strings, comments, numbers) for Java, Kotlin, JavaScript/TypeScript, C/C++, Go, Rust, Python, shell, SQL, JSON and YAML; blocks with no or another language hint stay plain. **Copy code** still copies the original text.
+- **Maths**: LaTeX in `$…$`, `\(…\)`, `$$…$$` and `\[…\]` is shown as readable Unicode by the new `MathText` (Greek letters, operators, super- and subscripts, fractions, roots, ℝ/ℕ/ℤ). It is not a typesetter; a maths block has **Copy LaTeX**. Prices such as "$5 and $10" stay text (Pandoc's rule), and `\$` escapes a dollar.
+- Still no third-party library and no HTML. Code: `Markdown`, `MarkdownView`, new `Highlight` and `MathText` (both pure Java). Tests: `tests/jvm/RichReplyTest.java`; `MarkdownTest` unchanged and green. Not run on a device.
 ### Changed (file intake off the UI thread; photos shrunk to fit; no schema change)
 - Picked files are now read in the background, so attaching a large log or photo no longer freezes the chat screen. A "Reading N file(s)…" line shows meanwhile, and Send waits until reading finishes.
 - **Photos up to 24 MB** (was 4 MB) are accepted: VictorBots turns them upright, scales them to at most 1,568 px on the long side and saves them again, which also removes camera, time and location details. Screenshots stay PNG when they fit. The attachment line says what was done ("resized to 1568×1176, photo details removed"). The 4 MB limit on what is sent is unchanged.
