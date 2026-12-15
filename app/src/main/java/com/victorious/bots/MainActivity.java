@@ -841,9 +841,10 @@ public final class MainActivity extends Activity implements Host {
     }
     if (!pending.isEmpty()) {
       StringBuilder sb = new StringBuilder("Attached: ");
-      for (int i = 0; i < pendingMeta.size(); i++) sb.append(i == 0 ? "" : ", ").append(pendingMeta.get(i).name).append(pendingMeta.get(i).truncated ? " (shortened)" : "");
+      for (int i = 0; i < pendingMeta.size(); i++) sb.append(i == 0 ? "" : ", ").append(pendingMeta.get(i).name).append(pendingMeta.get(i).truncated ? " (shortened)" : "").append(pendingMeta.get(i).note.isEmpty() ? "" : " (" + pendingMeta.get(i).note + ")");
       page.addView(ui.text(sb.toString(), 12, Ui.ACCENT));
     }
+    if (attachReading > 0) page.addView(ui.text("Reading " + attachReading + " file(s)…", 12, Ui.MUTED));
     if (editUserId != 0) {
       page.addView(ui.text("Editing your last message. Sending replaces it and the reply after it. The old version is kept hidden on this phone, not sent anywhere.", 12, Ui.ACCENT));
       page.addView(ui.chip("Cancel edit", "Cancel editing", () -> { editUserId = 0; draft = storedDraft(chatId); pending.clear(); pendingMeta.clear(); render(); }));
@@ -1275,6 +1276,10 @@ public final class MainActivity extends Activity implements Host {
   private void send() {
     String input = composer.getText().toString().trim();
     if (input.isEmpty()) return;
+    if (attachReading > 0) {
+      ui.toast("Still reading the attached files. Send again in a moment.");
+      return;
+    }
     if (editUserId != 0) {
       ChatHistory.Replacement r = ChatHistory.forEdit(ChatHistory.from(app.db.rows("SELECT * FROM messages WHERE chat=? ORDER BY id", chatId)), editUserId, input);
       if (r == null) {
@@ -1603,38 +1608,68 @@ public final class MainActivity extends Activity implements Host {
     return out.toByteArray();
   }
 
+  /** Files picked but still being read on a background thread; sending waits until this is 0. */
+  private int attachReading;
+
+  /**
+   * Reads picked files off the UI thread (up to {@link Attachments#MAX_SCAN_BYTES} each), shrinking
+   * images on the way, then adds them to this chat's pending list on the UI thread.
+   */
   private void handleAttach(Intent data) {
     List<Uri> uris = new ArrayList<>();
     if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
     else if (data.getData() != null) uris.add(data.getData());
-    StringBuilder refused = new StringBuilder();
-    for (Uri u : uris) {
-      if (pending.size() >= Attachments.MAX_FILES) {
-        refused.append("• Only ").append(Attachments.MAX_FILES).append(" files per message.\n");
-        break;
-      }
-      try {
-        String name = displayName(u);
-        Attachments.Result r;
-        try (InputStream in = getContentResolver().openInputStream(u)) {
-          r = Attachments.read(name, in);
-        }
-        if (r.kind.equals("unsupported")) {
-          refused.append("• ").append(r.name).append(": ").append(r.reason).append('\n');
-          continue;
-        }
-        PromptBuilder.Attachment a = new PromptBuilder.Attachment();
-        a.name = r.name;
-        a.text = r.text;
-        a.truncated = r.truncated;
-        if (r.kind.equals("image")) a.images.add(r.dataUri);
-        pending.add(a);
-        pendingMeta.add(r);
-      } catch (Exception e) {
-        refused.append("• ").append(u.getLastPathSegment()).append(": could not be read.\n");
-      }
+    if (uris.isEmpty()) return;
+    final long forChat = chatId;
+    final int room = Math.max(0, Attachments.MAX_FILES - pending.size() - attachReading);
+    final List<Uri> take = new ArrayList<>(uris.subList(0, Math.min(room, uris.size())));
+    final int skipped = uris.size() - take.size();
+    if (take.isEmpty()) {
+      ui.info("Some files were not attached", "• Only " + Attachments.MAX_FILES + " files per message.\n");
+      return;
     }
-    if (refused.length() > 0) ui.info("Some files were not attached", refused.toString());
+    attachReading += take.size();
+    ui.toast(take.size() == 1 ? "Reading the file…" : "Reading " + take.size() + " files…");
+    app.runAsync(() -> {
+      List<Attachments.Result> results = new ArrayList<>();
+      StringBuilder refused = new StringBuilder();
+      Attachments.Shrinker shrink = new ImageShrink();
+      for (Uri u : take) {
+        try {
+          String name = displayName(u);
+          Attachments.Result r;
+          try (InputStream in = getContentResolver().openInputStream(u)) {
+            if (in == null) throw new IOException("Cannot open the file.");
+            r = Attachments.read(name, in, shrink);
+          }
+          if (r.kind.equals("unsupported")) refused.append("• ").append(r.name).append(": ").append(r.reason).append('\n');
+          else results.add(r);
+        } catch (Exception | OutOfMemoryError e) {
+          refused.append("• ").append(u.getLastPathSegment()).append(": could not be read.\n");
+        }
+      }
+      if (skipped > 0) refused.append("• Only ").append(Attachments.MAX_FILES).append(" files per message.\n");
+      runOnUiThread(() -> {
+        attachReading -= take.size();
+        if (isFinishing() || isDestroyed()) return;
+        if (chatId != forChat) {
+          ui.info("Files not attached", "You left that conversation before the files were read. Attach them again there.");
+          render();
+          return;
+        }
+        for (Attachments.Result r : results) {
+          PromptBuilder.Attachment a = new PromptBuilder.Attachment();
+          a.name = r.name;
+          a.text = r.text;
+          a.truncated = r.truncated;
+          if (r.kind.equals("image")) a.images.add(r.dataUri);
+          pending.add(a);
+          pendingMeta.add(r);
+        }
+        if (refused.length() > 0) ui.info("Some files were not attached", refused.toString());
+        render();
+      });
+    });
   }
 
   private String displayName(Uri u) {
