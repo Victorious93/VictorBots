@@ -245,8 +245,8 @@ public final class WebSearchTest {
     T.check("WebSearch follows no redirects", ws.contains("setInstanceFollowRedirects(false)"));
     T.check("BotApp routes tools through WebSearch.Routing", app.contains("new WebSearch.Routing(new RunnerHost(botId)"));
     T.check("send dialog names the search engine", main.contains("Search words the bot writes go to"));
-    T.check("runner connector lists exclude the web switch", more.contains("bc.connector<>?\", WebSearch.CONNECTOR") && more.contains("connector<>?\", botId, WebSearch.CONNECTOR"));
-    T.check("runner may not take the reserved id", more.contains("is reserved for this phone's web search"));
+    T.check("runner connector lists exclude the phone's own tools", more.contains("WHERE bc.connector NOT LIKE 'phone-%'") && more.contains("WHERE bot=? AND connector NOT LIKE 'phone-%'"));
+    T.check("runner may not take a reserved id", more.contains("conn.optString(\"id\").startsWith(\"phone-\")"));
     T.check("no paid engine offered", !ws.toLowerCase(Locale.ROOT).contains("brave") && !ws.toLowerCase(Locale.ROOT).contains("serpapi"));
     T.done();
   }

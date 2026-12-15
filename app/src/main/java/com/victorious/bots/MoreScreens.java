@@ -50,6 +50,7 @@ final class MoreScreens {
         else routines(body);
         return;
       case "web": back(body); webSearch(body); return;
+      case "mcp": back(body); mcpServers(body); return;
       case "connectors": back(body); connectors(body); return;
       case "tasks": back(body); tasks(body); return;
       case "backup": back(body); backup(body); return;
@@ -90,6 +91,7 @@ final class MoreScreens {
         {"skills", "Skills", "Reusable task instructions (they never grant permissions)."},
         {"routines", "Routines", "Opt-in scheduled work on the PC or the phone, with templates and optional completion notices."},
         {"web", "Web search", "Let chosen bots search the web while you chat. Off until you pick a free engine."},
+        {"mcp", "MCP servers on this phone", "Tools from MCP servers you add (for example one in Termux). Bots ask you before each call."},
         {"connectors", "Connectors", "Read-only repository access through your PC runner."},
         {"tasks", "Task drafts", "Notes to yourself. Status here is manual."},
         {"backup", "Backup & restore", "Versioned export; restore with preview and conflict handling."},
@@ -608,6 +610,120 @@ final class MoreScreens {
     }, null);
   }
 
+  // ------------------------------------------------------------------ MCP servers on the phone
+  private void mcpServers(LinearLayout body) {
+    body.addView(ui.text("MCP SERVERS", 11, Ui.ACCENT));
+    body.addView(ui.heading("Tools on this phone.", 28));
+    body.addView(ui.text("Add an MCP server that speaks Streamable HTTP: one running on this phone (for example in Termux, at http://127.0.0.1), on your home network, or online over https. Then choose, per bot, which of its tools the bot may use. Every call asks you first and shows the exact arguments; only tools the server marks read-only can be set to run without asking. Calls happen only in chats you start, on a profile with tool calls on, and your policy decides each server. What a tool returns goes to the bot's model provider. Servers that need an OAuth sign-in are not supported; a bearer token is.", 13, Ui.MUTED));
+    body.addView(ui.button("＋  Add an MCP server…", () -> mcpForm(null), true));
+    List<JSONObject> bots = app.db.rows("SELECT id,name FROM bots ORDER BY id");
+    for (McpTools.Server s : McpTools.servers(app.kv)) {
+      LinearLayout c = ui.card(body);
+      c.addView(ui.heading(s.id, 17));
+      c.addView(ui.text(s.url + (s.kind() == Policy.Kind.PC ? " · counts as your PC" : " · counts as cloud") + (app.secrets.has(s.secretId()) ? " · token stored" : "") + (s.pin.isEmpty() ? "" : " · pinned"), 12, Ui.MUTED));
+      for (JSONObject bot : bots) {
+        McpTools.Grant g = McpTools.grant(app.db, bot.optLong("id"), s);
+        if (!g.tools.isEmpty()) c.addView(ui.text(bot.optString("name") + ": " + String.join(", ", g.tools) + (g.noAsk.isEmpty() ? " (asks each time)" : " · without asking: " + String.join(", ", g.noAsk)), 12, Ui.ACCENT));
+      }
+      c.addView(ui.button("Choose tools for a bot…", () -> mcpPickBot(s), false));
+      c.addView(ui.button("Edit server…", () -> mcpForm(s), false));
+      c.addView(ui.button("Remove", () -> ui.confirm("Remove “" + s.id + "”?", "Its token is deleted and no bot can use it any more.", "Remove", () -> { McpTools.remove(app.kv, app.db, app.secrets, s.id); h.refresh(); }), false));
+    }
+  }
+
+  private void mcpForm(McpTools.Server old) {
+    LinearLayout f = ui.column();
+    f.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    EditText name = ui.field(f, "Short name (a-z, 0-9, -)", old == null ? "" : old.id, false);
+    name.setEnabled(old == null);
+    EditText url = ui.field(f, "Address of the MCP endpoint (https://…/mcp, or http://127.0.0.1:PORT/mcp on this phone)", old == null ? "" : old.url, false);
+    EditText pin = ui.field(f, "Certificate SHA-256 pin (only for a self-signed certificate)", old == null ? "" : old.pin, false);
+    EditText token = ui.field(f, old != null && app.secrets.has(old.secretId()) ? "Bearer token (leave empty to keep the stored one)" : "Bearer token (optional)", "", false);
+    token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    ui.form(old == null ? "Add an MCP server" : "Edit “" + old.id + "”", f, "Save", () -> {
+      String oldBinding = old == null ? "" : old.binding();
+      McpTools.Server s = McpTools.save(app.kv, old == null ? name.getText().toString() : old.id, url.getText().toString(), pin.getText().toString());
+      String t = token.getText().toString().trim();
+      if (!t.isEmpty()) {
+        if (t.length() > 4000 || t.matches(".*[\\s\\p{Cntrl}].*")) throw new IllegalArgumentException("The token has spaces or control characters.");
+        app.secrets.save(s.secretId(), s.binding(), t);
+      } else if (old != null && !oldBinding.equals(s.binding())) app.secrets.remove(s.secretId()); // never send an old token to a new address
+      h.refresh();
+      return true;
+    }, null);
+  }
+
+  private void mcpPickBot(McpTools.Server s) {
+    List<JSONObject> bots = app.db.rows("SELECT id,name FROM bots ORDER BY id");
+    if (bots.isEmpty()) {
+      ui.info("No bots", "Create a bot first.");
+      return;
+    }
+    String[] names = new String[bots.size()];
+    for (int i = 0; i < names.length; i++) names[i] = bots.get(i).optString("name");
+    ui.choose("Which bot?", names, w -> {
+      long bot = bots.get(w).optLong("id");
+      Policy.Decision d = Policy.decide(app.profiles.globalMode(), s.kind(), Policy.Purpose.CHAT, true);
+      if (!d.allowed) {
+        ui.info("Not allowed by your policy", d.reason);
+        return;
+      }
+      ui.toast("Asking " + s.host() + " for its tools…");
+      app.runAsync(() -> {
+        try {
+          String token = app.secrets.read(s.secretId(), s.binding());
+          List<JSONObject> tools = new McpTools.Client(s, token, McpTools.LIVE).tools();
+          h.act().runOnUiThread(() -> mcpPickTools(s, bot, names[w], tools));
+        } catch (Exception e) {
+          h.act().runOnUiThread(() -> ui.info("Could not list the tools", String.valueOf(e.getMessage())));
+        }
+      });
+    });
+  }
+
+  private void mcpPickTools(McpTools.Server s, long bot, String botName, List<JSONObject> tools) {
+    if (tools.isEmpty()) {
+      ui.info("No usable tools", "The server listed no tools with a usable name (letters, digits, _ and -, at most 36 characters).");
+      return;
+    }
+    McpTools.Grant g = McpTools.grant(app.db, bot, s);
+    String[] labels = new String[tools.size()];
+    boolean[] on = new boolean[tools.size()];
+    Set<String> readOnly = new HashSet<>();
+    for (int i = 0; i < labels.length; i++) {
+      JSONObject t = tools.get(i);
+      String n = t.optString("name");
+      JSONObject ann = t.optJSONObject("annotations");
+      boolean ro = ann != null && ann.optBoolean("readOnlyHint", false);
+      if (ro) readOnly.add(n);
+      labels[i] = n + (ro ? "  (server says read-only)" : "  (may change things)") + " — " + Ui.clip(t.optString("description"), 120);
+      on[i] = g.tools.contains(n);
+    }
+    new android.app.AlertDialog.Builder(h.act()).setTitle("Tools “" + botName + "” may use").setMultiChoiceItems(labels, on, (d, i, checked) -> on[i] = checked).setNegativeButton("Cancel", null).setPositiveButton("Next", (d, x) -> {
+      List<String> chosen = new ArrayList<>();
+      for (int i = 0; i < on.length; i++) if (on[i]) chosen.add(tools.get(i).optString("name"));
+      List<String> quietable = new ArrayList<>();
+      for (String n : chosen) if (readOnly.contains(n)) quietable.add(n);
+      if (quietable.isEmpty()) {
+        McpTools.setGrant(app.db, bot, s, chosen, new ArrayList<String>(), readOnly);
+        h.refresh();
+        return;
+      }
+      boolean[] quiet = new boolean[quietable.size()];
+      for (int i = 0; i < quiet.length; i++) quiet[i] = g.noAsk.contains(quietable.get(i));
+      new android.app.AlertDialog.Builder(h.act()).setTitle("Run these without asking?").setMultiChoiceItems(quietable.toArray(new String[0]), quiet, (d2, i, checked) -> quiet[i] = checked)
+          .setPositiveButton("Save", (d2, y) -> {
+            List<String> nq = new ArrayList<>();
+            for (int i = 0; i < quiet.length; i++) if (quiet[i]) nq.add(quietable.get(i));
+            McpTools.setGrant(app.db, bot, s, chosen, nq, readOnly);
+            h.refresh();
+          }).setNegativeButton("Ask every time", (d2, y) -> {
+            McpTools.setGrant(app.db, bot, s, chosen, new ArrayList<String>(), readOnly);
+            h.refresh();
+          }).show();
+    }).show();
+  }
+
   // ------------------------------------------------------------------ connectors
   private void connectors(LinearLayout body) {
     body.addView(ui.text("CONNECTORS", 11, Ui.ACCENT));
@@ -631,7 +747,7 @@ final class MoreScreens {
         h.act().runOnUiThread(() -> ui.info("Runner unreachable", String.valueOf(e.getMessage())));
       }
     }), true));
-    for (JSONObject r : app.db.rows("SELECT bc.*,b.name bname FROM bot_connectors bc JOIN bots b ON b.id=bc.bot WHERE bc.connector<>?", WebSearch.CONNECTOR)) {
+    for (JSONObject r : app.db.rows("SELECT bc.*,b.name bname FROM bot_connectors bc JOIN bots b ON b.id=bc.bot WHERE bc.connector NOT LIKE 'phone-%'")) {
       LinearLayout c = ui.card(body);
       c.addView(ui.heading(r.optString("bname") + " → " + r.optString("connector"), 16));
       c.addView(ui.text("Tools allowed: " + r.optString("tools"), 12, Ui.MUTED));
@@ -674,8 +790,8 @@ final class MoreScreens {
           for (int i = 0; i < bn.length; i++) bn[i] = bots.get(i).optString("name");
           ui.choose("Enable for which bot?", bn, k -> {
             long bot = bots.get(k).optLong("id");
-            if (WebSearch.CONNECTOR.equals(conn.optString("id"))) {
-              ui.info("Name reserved", "“" + WebSearch.CONNECTOR + "” is reserved for this phone's web search. Rename the connector on the runner.");
+            if (conn.optString("id").startsWith("phone-")) {
+              ui.info("Name reserved", "Names starting with “phone-” are reserved for this phone's own tools (web search, MCP servers). Rename the connector on the runner.");
               return;
             }
             app.db.update("INSERT OR REPLACE INTO bot_connectors(bot,connector,profile,tools) VALUES(?,?,?,?)", bot, conn.optString("id"), pc.id, conn.optJSONArray("tools").toString());
@@ -692,7 +808,7 @@ final class MoreScreens {
 
   /** Owner-driven read: pick a tool and arguments; the result becomes a quoted attachment for this message. */
   void connectorAttach(long botId, Attach done) {
-    List<JSONObject> rows = app.db.rows("SELECT * FROM bot_connectors WHERE bot=? AND connector<>?", botId, WebSearch.CONNECTOR);
+    List<JSONObject> rows = app.db.rows("SELECT * FROM bot_connectors WHERE bot=? AND connector NOT LIKE 'phone-%'", botId);
     if (rows.isEmpty()) {
       ui.info("No connector enabled", "Enable a read-only connector for this bot under More → Connectors.");
       return;

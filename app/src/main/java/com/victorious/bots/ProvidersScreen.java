@@ -154,7 +154,7 @@ final class ProvidersScreen {
     JSONObject caps = existing == null ? new JSONObject() : existing.caps;
     f.addView(ui.text("What this model supports (you decide; Test shows what the server actually did)", 12, Ui.ACCENT));
     Switch streaming = ui.toggle(f, "Stream replies (shows first-token time)", caps.optBoolean("streaming", existing == null));
-    Switch tools = ui.toggle(f, "Model supports tool calls (VictorBots still never executes them itself)", caps.optBoolean("tools", false));
+    Switch tools = ui.toggle(f, "Model supports tool calls (only tools you switched on for a bot are offered to it)", caps.optBoolean("tools", false));
     Switch images = ui.toggle(f, "Model accepts images", caps.optBoolean("images", false));
     EditText ctx = ui.field(f, "Context window in tokens (blank = assume 4096)", caps.optInt("context_tokens", 0) == 0 ? "" : "" + caps.optInt("context_tokens"), false);
     ctx.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -279,7 +279,7 @@ final class ProvidersScreen {
     VictorLinux.Capabilities[] found = {null};
     String[] foundFor = {""};
     Switch streaming = ui.toggle(f, "Stream replies (shows first-token time)", old.optBoolean("streaming", true));
-    Switch tools = ui.toggle(f, "Model supports tool calls (VictorBots still never executes them itself)", old.optBoolean("tools", false));
+    Switch tools = ui.toggle(f, "Model supports tool calls (only tools you switched on for a bot are offered to it)", old.optBoolean("tools", false));
     Switch images = ui.toggle(f, "Model accepts images", old.optBoolean("images", false));
     f.addView(ui.neonButton("Detect capabilities (GET " + VictorLinux.CAPABILITIES_PATH + ")", () -> {
       Provider.Cfg cfg;

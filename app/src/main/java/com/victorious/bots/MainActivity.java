@@ -207,6 +207,7 @@ public final class MainActivity extends Activity implements Host {
   protected void onResume() {
     super.onResume();
     foreground = true;
+    app.toolPrompt = this::showToolPrompt;
     app.changed = () -> {
       if (foreground) {
         captureDraft();
@@ -223,6 +224,7 @@ public final class MainActivity extends Activity implements Host {
     saveOpenDraft(); // leaving the app keeps unsent composer text for this conversation
     voice.stop();
     foreground = false;
+    app.toolPrompt = null;
     app.changed = null;
     super.onPause();
   }
@@ -1335,14 +1337,17 @@ public final class MainActivity extends Activity implements Host {
       List<ToolLoop.Binding> toolBindings = ToolLoop.bindings(app.db, botId);
       if (!toolBindings.isEmpty()) {
         StringBuilder tn = new StringBuilder();
-        boolean web = false;
+        boolean web = false, mcp = false;
         for (ToolLoop.Binding b : toolBindings) {
           boolean w = WebSearch.CONNECTOR.equals(b.connector);
           web |= w;
-          tn.append(tn.length() > 0 ? ", " : "").append(w ? "web search" : b.connector);
+          boolean m = b.connector.startsWith(McpTools.PREFIX);
+          mcp |= m;
+          tn.append(tn.length() > 0 ? ", " : "").append(w ? "web search" : m ? "MCP server “" + b.connector.substring(McpTools.PREFIX.length()) + "”" : b.connector);
         }
         if (plan.profile.toolsEnabled()) {
-          msg.append("\nThe bot may read through ").append(tn).append(" (read-only, up to ").append(ToolLoop.MAX_CALLS).append(" calls). What it reads is sent to ").append(Hosts.host(plan.profile.base)).append(".\n");
+          msg.append("\nThe bot may use ").append(tn).append(" (up to ").append(ToolLoop.MAX_CALLS).append(" calls). What it gets back is sent to ").append(Hosts.host(plan.profile.base)).append(".\n");
+          if (mcp) msg.append("MCP tools ask you before each call unless you allowed a read-only tool without asking. Keep this screen open to answer.\n");
           if (web) {
             WebSearch.Config wc = WebSearch.load(app.kv);
             msg.append(wc.engine == WebSearch.Engine.OFF ? "Web search is switched off on this phone, so the bot cannot search.\n" : "Search words the bot writes go to " + wc.describe() + ".\n");
@@ -1606,6 +1611,24 @@ public final class MainActivity extends Activity implements Host {
       }
     }
     return out.toByteArray();
+  }
+
+  /** One MCP tool call to allow or refuse; answered exactly once (a dismissed dialog is a refusal). */
+  private void showToolPrompt(String server, String tool, String args, java.util.function.Consumer<Boolean> answer) {
+    java.util.concurrent.atomic.AtomicBoolean answered = new java.util.concurrent.atomic.AtomicBoolean(false);
+    java.util.function.Consumer<Boolean> once = yes -> {
+      if (answered.compareAndSet(false, true)) answer.accept(yes);
+    };
+    McpTools.Server s = McpTools.server(app.kv, server);
+    String where = s == null ? server : server + " (" + s.host() + ")";
+    String msg = "The bot wants to run “" + tool + "” on the MCP server " + where + ".\n\nArguments, exactly as they will be sent:\n" + Ui.clip(args, 3000) + "\n\nWhat the tool returns goes to the bot's model provider. Nothing runs unless you tap Run once.";
+    AlertDialog d = new AlertDialog.Builder(this).setTitle("Run this tool?").setMessage(msg)
+        .setNegativeButton("Don't run", (x, w) -> once.accept(false))
+        .setPositiveButton("Run once", (x, w) -> once.accept(true))
+        .setOnCancelListener(x -> once.accept(false))
+        .setOnDismissListener(x -> once.accept(false))
+        .create();
+    d.show();
   }
 
   /** Files picked but still being read on a background thread; sending waits until this is 0. */

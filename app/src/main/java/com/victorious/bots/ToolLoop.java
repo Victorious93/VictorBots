@@ -17,7 +17,9 @@ import org.json.JSONObject;
  *   <li>Tool output is untrusted data ({@link Untrusted}); it cannot change policy, start jobs or
  *       complete anything. Bounded: rounds, calls, argument and result size, no repeated identical call.
  *   <li>The model only ever <em>requests</em>; the runner executes, redacts and bounds. No write or exec
- *       tool is reachable here: those stay Jobs, which the owner approves.
+ *       tool of the runner is reachable here: those stay Jobs, which the owner approves. Phone-side tools
+ *       ({@link WebSearch}, {@link McpTools}) run on the phone under their own rules: an MCP tool asks the
+ *       owner before each call unless the server marks it read-only and the owner chose "without asking".
  *   <li>Owner-initiated chat only: Gateway ignores tools for every other purpose.
  * </ul>
  */
@@ -134,7 +136,7 @@ public final class ToolLoop {
           defs.put(
               new JSONObject()
                   .put("type", "function")
-                  .put("function", new JSONObject().put("name", name).put("description", "Read-only. " + clip(t.optString("description"), 600)).put("parameters", schema)));
+                  .put("function", new JSONObject().put("name", name).put("description", (b.connector.startsWith(McpTools.PREFIX) ? "May ask the owner before it runs. " : "Read-only. ") + clip(t.optString("description"), 600)).put("parameters", schema)));
         } catch (JSONException e) {
           continue;
         }

@@ -2,6 +2,13 @@
 
 ## Unreleased (schema v10)
 
+### Added (MCP servers on the phone; no schema change)
+- **More → MCP servers on this phone.** Add an MCP server that speaks Streamable HTTP: one on this phone (for example in Termux, at `http://127.0.0.1`, the only place plain http is allowed), on your home network or online over https, with an optional bearer token (Keystore-encrypted, bound to the server's address and pin) and certificate pin. VictorBots discovers and installs nothing.
+- Per bot, choose which of the server's tools it may use. **Every call asks you first** ("Run this tool?", with the exact arguments) unless the server marks the tool read-only and you chose "without asking". No screen, no answer within two minutes, dismissing the dialog or Stop all mean the call does not run.
+- Calls run inside `ToolLoop` like the PC runner's tools: owner-initiated chats only, a profile with tool calls on, at most 8 calls, results quoted as untrusted data and listed under the reply. Policy decides each server: one on this phone or your home network counts as your PC, any other as cloud.
+- Not supported yet: OAuth sign-in, the older HTTP+SSE transport, sampling and elicitation, resources and prompts. Runner connector names starting with `phone-` are now reserved.
+- Tests: `tests/jvm/McpToolsTest.java` (a real TLS fake MCP server). Not run on a device or against a real MCP server.
+
 ### Added (richer reply formatting; no schema change)
 - Replies now show **pipe tables** (header in the accent colour, alignment as written, sideways scrolling, at most 60 rows and 12 columns with a note for the rest), **block quotes**, **horizontal rules**, **task lists** (☐/☑, display only) and **strikethrough**.
 - **Code blocks are coloured** (keywords, strings, comments, numbers) for Java, Kotlin, JavaScript/TypeScript, C/C++, Go, Rust, Python, shell, SQL, JSON and YAML; blocks with no or another language hint stay plain. **Copy code** still copies the original text.
