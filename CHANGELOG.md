@@ -2,6 +2,8 @@
 
 ## Unreleased (schema v10)
 
+### Changed (picker file work off the UI thread; no schema change)
+- Exporting the workspace, choosing an avatar, reading a backup to import, reading a character card file and saving a job artifact now happen in the background with a short notice, so a large file no longer freezes the screen. Code: `MainActivity.offMain`. Tests: `tests/jvm/PickerIoTest.java`. Not run on a device.
 ### Changed (earlier attachments in follow-up questions; no schema change)
 - **Follow-up questions now see what you attached earlier.** Text files attached to your earlier messages come along again as quoted data, and on a profile with image input on, the 4 newest earlier images do too (stored privately on the phone after sending, never exported or backed up). Images count against the context budget (about 1,500 tokens each), so a small context window keeps fewer; the model is told when an earlier image is left out.
 - **Edit & resend** now re-attaches stored images instead of asking you to attach them again.
