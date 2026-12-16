@@ -305,7 +305,8 @@ print(f"V2 Signer: certificate SHA-256 digest: {{pin}}")
         }
         path = self.root / "verified.json"
         path.write_text(json.dumps({**report, **overrides}), encoding="utf-8")
-        return ["--isolated-droidcommand-report", str(path)]
+        return ["--isolated-droidcommand-report", str(path),
+                "--isolated-droidcommand-evidence-pin", "d" * 64]
 
     def test_arm_acceptance_refuses_missing_or_cross_bound_fixture_evidence(self):
         self.fake_zip("droidcommand", "classes.dex")
@@ -324,6 +325,31 @@ print(f"V2 Signer: certificate SHA-256 digest: {{pin}}")
                 result = self.invoke(hosted=False, extra=flags + self.report_args(34, **{key: value}))
                 self.assertEqual(1, result.returncode, result.stderr)
                 self.assertEqual("", result.stdout)
+
+    def test_arm_acceptance_requires_independent_evidence_archive_pin(self):
+        self.fake_zip("droidcommand", "classes.dex")
+        flags = ["--acceptance-preflight", "--device-abi", "arm64-v8a", "--device-api", "34",
+                 *self.archive_pins()]
+        extra = self.report_args(34)[:2]
+        no_pin = self.invoke(hosted=False, extra=flags + extra)
+        self.assertEqual(1, no_pin.returncode, no_pin.stderr)
+        self.assertEqual("", no_pin.stdout)
+        self.assertIn("evidence ZIP pin", no_pin.stderr)
+
+    def test_arm_acceptance_requires_report_digest_to_match_evidence_archive_pin(self):
+        self.fake_zip("droidcommand", "classes.dex")
+        flags = ["--acceptance-preflight", "--device-abi", "arm64-v8a", "--device-api", "34",
+                 *self.archive_pins()]
+        for evidence_digest in ("e" * 64, "not-a-digest"):
+            with self.subTest(evidence_digest=evidence_digest):
+                result = self.invoke(hosted=False, extra=flags + self.report_args(
+                    34, ci_archive_sha256=evidence_digest,
+                ))
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertEqual("", result.stdout)
+        exact = self.invoke(hosted=False, extra=flags + self.report_args(34, ci_archive_sha256="D" * 64))
+        self.assertEqual(0, exact.returncode, exact.stderr)
+        self.assertEqual("d" * 64, json.loads(exact.stdout)["apps"]["droidcommand"]["ci_evidence_archive_sha256"])
 
     def test_legacy_hosted_identity_check_cannot_be_acceptance_preflight(self):
         result = self.invoke(extra=["--acceptance-preflight", "--device-api", "34",

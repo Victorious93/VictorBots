@@ -192,6 +192,8 @@ def main():
                         help="verify the downloaded ZIP digest and selected APK; specify for all three roles")
     for role in PACKAGES:
         parser.add_argument(f"--{role}", required=True, nargs=2, metavar=("COMMIT", "APK"))
+    parser.add_argument("--isolated-droidcommand-evidence-pin",
+                        help="independently published SHA-256 of the unsigned fixture's CI evidence ZIP")
     args = parser.parse_args()
     if args.hosted_droidcommand and args.device_abi not in (None, "x86_64"):
         parser.error("the dedicated hosted DroidCommand APK requires x86_64")
@@ -210,8 +212,9 @@ def main():
                 raise ValueError("unknown or duplicate archive role")
             pins[role] = (digest, archive)
         arm_acceptance = args.acceptance_preflight and device_abi == "arm64-v8a"
-        if args.isolated_droidcommand_report is not None and not arm_acceptance:
-            raise ValueError("isolated fixture report applies only to ARM64 acceptance preflight")
+        evidence_pin = args.isolated_droidcommand_evidence_pin
+        if (args.isolated_droidcommand_report is not None or evidence_pin is not None) and not arm_acceptance:
+            raise ValueError("isolated fixture evidence applies only to ARM64 acceptance preflight")
         if args.acceptance_preflight:
             if pins.keys() != PACKAGES.keys():
                 raise ValueError("acceptance preflight requires all three archive pins")
@@ -221,6 +224,8 @@ def main():
                 raise ValueError("acceptance preflight requires the target Android API level")
             if arm_acceptance and args.isolated_droidcommand_report is None:
                 raise ValueError("ARM64 acceptance requires the isolated DroidCommand fixture report")
+            if arm_acceptance and (evidence_pin is None or not HEX64.fullmatch(evidence_pin)):
+                raise ValueError("ARM64 acceptance requires a valid DroidCommand CI evidence ZIP pin")
         if pins and pins.keys() != PACKAGES.keys():
             raise ValueError("archive pins are required for all three roles")
         verified = {}
@@ -240,9 +245,12 @@ def main():
                 raise ValueError(f"{role}: APK changed during preflight")
             apps[role]["artifact_archive_sha256"] = archive_digest
         if arm_acceptance:
-            apps["droidcommand"]["ci_evidence_archive_sha256"] = match_isolated_droidcommand_report(
+            report_digest = match_isolated_droidcommand_report(
                 args.isolated_droidcommand_report, apps["droidcommand"], args.device_api,
             )
+            if report_digest != evidence_pin.lower():
+                raise ValueError("droidcommand: fixture report does not match the CI evidence ZIP pin")
+            apps["droidcommand"]["ci_evidence_archive_sha256"] = report_digest
     except (OSError, ValueError, NotImplementedError, subprocess.SubprocessError, zipfile.BadZipFile) as err:
         print(f"APK preflight failed: {err}", file=sys.stderr)
         return 1

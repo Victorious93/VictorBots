@@ -65,6 +65,7 @@ python3 scripts/verify-comms-apks.py \
   --device-api "${DEVICE_API:?}" \
   --device-abi arm64-v8a \
   --isolated-droidcommand-report "${DCA_REPORT:?}" \
+  --isolated-droidcommand-evidence-pin "${DCA_CI_EVIDENCE_SHA256:?}" \
   --droidcommand-pin "${TRUSTED_DCA_SHA256:?}" \
   --archive-pin victorbots "${VB_ZIP_SHA256:?}" "${VB_ZIP:?}" \
   --archive-pin droidcommand "${DCA_ZIP_SHA256:?}" "${DCA_ZIP:?}" \
@@ -73,6 +74,8 @@ python3 scripts/verify-comms-apks.py \
   --droidcommand "${DCA_COMMIT:?}" "${DCA_APK:?}" \
   --victorsms "${VS_COMMIT:?}" "${VS_APK:?}"
 ```
+
+Set `DCA_CI_EVIDENCE_SHA256` from GitHub Actions for the exact unsigned evidence ZIP, not from the report or the local signed-APK ZIP. Preflight refuses a locally generated report that names a different evidence ZIP. It still relies on the pinned fixture verifier above to verify the actual evidence and APK bytes.
 
 Keep the JSON with the run record. Require `all_artifact_archives_verified: true`, `selected_device_abi: arm64-v8a`, and `isolated_droidcommand_report_matched: true`; the separate fixture verifier, not a hosted flag, establishes isolation. ZIP pins bind selected APK bytes to their archive. Commit labels are supplied by the operator, **not** extracted from or attested by the APK. Identity preflight alone cannot establish source ancestry, installation, runtime compatibility, or a successful handoff. Verify the other pairings in their owner screens instead of treating a package name as permission.
 
