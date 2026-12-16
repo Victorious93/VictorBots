@@ -4,7 +4,7 @@
 
 `MainActivity.offMain` runs the file work behind a picker result on a background thread (`app.runAsync`) and hands the result to the UI thread, dropping it if the screen has closed: workspace export (build and write), avatar import (read up to 8 MB, decode, save), backup import (read), character card file (read), and saving a job artifact (write).
 
-* Ran: `bash scripts/test-jvm.sh` (67 suites, 0 failed), including the new `PickerIoTest` (9 source checks). `CharacterCardTest`'s bounded-read check now names the new variable; its meaning is unchanged.
+* Ran: `bash scripts/test-jvm.sh` (68 suites, 0 failed, on top of #124), including the new `PickerIoTest` (9 source checks). `CharacterCardTest`'s bounded-read check now names the new variable; its meaning is unchanged.
 * Not run: no emulator, device or Android build here (CI builds the APK). None of these pickers was opened. Still on the UI thread: making a bot from a character card with its image as the avatar (one decode of a card PNG at **Create this bot**).
 ## Earlier attachments in follow-up questions (no schema change) — 2026-12-16
 
