@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## CommsFollowUp concurrent asks (tests only) — 2026-12-16
+
+New `tests/jvm/CommsFollowUpConcurrentTest.java` (12 checks) closing the gap noted under the CommsFollowUp entry below. Two threads ask through one `CommsFollowUp` while the first exchange is blocked in a fake transport. No app source changed.
+
+* Ran: `bash scripts/test-jvm.sh` with the system JDK, full suite (rc 0, 5525 passed, 0 failed across the 62 suites that print a summary line) and `CommsFollowUpConcurrentTest` alone (12 passed). Mutation check: replacing the `IN_FLIGHT` compare-and-set in `CommsClient.run` with an unconditional set made the new test hang (the run was killed by a timeout, so no FAIL lines were read); the source was then restored with `git checkout`.
+* Covered: while one ask is outstanding the second is refused as `not_sent` with no second exchange, leaves the waiting state untouched, and the first ask's request id is the one remembered; the gate is released afterwards and the next tap re-sends the same id.
+* Not run: no Android build, emulator or device. Not covered: more than two threads, and `ask` calls from two different `CommsClient` instances (the gate is static, so [Likely] the same result, not tested).
+
 ## Certificate pinning (tests only) — 2026-12-15
 
 New `tests/jvm/TlsPinTest.java` (10 checks) for `Tls.pinnedFactory`, whose only earlier coverage was indirect (provider, runner and MCP tests that connect with the right pin). No app source changed.
@@ -14,7 +22,7 @@ New `tests/jvm/CommsFollowUpTest.java` (21 checks) for `CommsFollowUp`, whose on
 
 * Ran: `bash scripts/test-jvm.sh` with the system JDK, full suite (rc 0, 62 suites, 5503 passed, 0 failed), and `CommsFollowUpTest` alone (21 passed, 0 failed). Mutation check: making `not_sent` clear the waiting state failed 5 of the new checks; the source was then restored.
 * Not run: no Android build, emulator or device. The tests use a fake transport, not droidcommand-AI.
-* Not covered: concurrent `ask` calls from two threads on one `CommsFollowUp`.
+* Not covered here: concurrent `ask` calls (see `CommsFollowUpConcurrentTest`, 2026-12-16).
 
 ## Passwords inside URLs are redacted — 2026-12-15
 
