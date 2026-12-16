@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Highlight edge cases (tests only) — 2026-12-16
+
+New `tests/jvm/HighlightTest.java` (27 checks) for `Highlight`, whose only earlier coverage was inside `RichReplyTest`: null/empty input, `supports`, the 4,000-token and 30,000-character caps, unclosed block comments and triple strings, `#` comment opener rules in shell (`a#b`, `$#`), SQL case-insensitivity and `--` comments, backtick strings, trailing backslash, number-boundary rules and token ordering. No app source changed.
+* Ran: `HighlightTest` compiled and run on its own with the system JDK against only `Highlight`, `T` and the test (27 passed, 0 failed).
+* Not run: the full `scripts/test-jvm.sh` suite (the test-library download from Maven Central returned HTTP 429 in this session), any Android build, emulator or device. CI runs the full suite.
+
 ## MathText command-chain depth limit — 2026-12-16
 
 `MathText` (LaTeX to Unicode in chat replies) limited brace nesting but not brace-free command chains.
