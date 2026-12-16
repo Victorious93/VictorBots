@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## RoutineNotice edge cases (tests only) — 2026-12-16
+
+New `tests/jvm/RoutineNoticeTest.java` (59 checks). Until now `RoutineNotice` was covered only by a few wording and opt-in checks inside `RoutineTemplatesTest`. Covered: `clip` (null, boundary, never splits a surrogate pair, never longer than the limit); status labels and title fallbacks; notice body text (where it ran, outcome, error clipped to 180, blank error ignored); history lines; `Summary.of` counts, latest-run choice regardless of list order, PC routines never showing a phone next-run time; `freshCompletions` (first call only records a baseline, unfinished runs never notify, baseline per routine, damaged baseline reset, no store); `fromRunner` (seconds vs milliseconds, `note` / `job_state`, junk entries). No production code changed.
+* Ran: `RoutineNoticeTest` compiled with the same pure-source set as `scripts/test-jvm.sh` and run with the system JDK (59 passed, 0 failed). The full suite was not completed in this session (the runner is slow here and was stopped); its first 103-check stretch passed before it was stopped. CI runs the whole suite.
+* Not run: Android parts (`RoutineAlerts` posting), instrumentation tests.
+
 ## MemoryAssistant.parseFacts edge cases (tests only) — 2026-12-16
 
 New `tests/jvm/MemoryAssistantParseTest.java` (17 checks). `parseFacts` (model reply to suggestion strings) had two checks inside `MemoryTest`. Covered: empty, malformed and object-only replies; the five-fact cap; skipped non-string and too-short items not using up slots; whitespace collapsing; the 6-character minimum and `Memory.MAX_BODY` boundaries; prose and code fences around the array. No production code changed.
