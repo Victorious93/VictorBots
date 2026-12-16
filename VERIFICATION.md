@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## MemoryAssistant.parseFacts edge cases (tests only) — 2026-12-16
+
+New `tests/jvm/MemoryAssistantParseTest.java` (17 checks). `parseFacts` (model reply to suggestion strings) had two checks inside `MemoryTest`. Covered: empty, malformed and object-only replies; the five-fact cap; skipped non-string and too-short items not using up slots; whitespace collapsing; the 6-character minimum and `Memory.MAX_BODY` boundaries; prose and code fences around the array. No production code changed.
+* Ran: `bash scripts/test-jvm.sh MemoryAssistantParseTest MemoryTest` with the system JDK (17 passed, 0 failed; MemoryTest 54 passed, 0 failed). The full suite was started first but cut off by the session's time limit, so it was not completed here; CI runs it.
+* Not run: the full suite to completion, pc-runner tests, any Android build, emulator or device.
+
 ## Picker file work off the UI thread (no schema change) — 2026-12-16
 
 `MainActivity.offMain` runs the file work behind a picker result on a background thread (`app.runAsync`) and hands the result to the UI thread, dropping it if the screen has closed: workspace export (build and write), avatar import (read up to 8 MB, decode, save), backup import (read), character card file (read), and saving a job artifact (write).
