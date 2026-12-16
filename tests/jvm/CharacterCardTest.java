@@ -307,7 +307,7 @@ public final class CharacterCardTest {
     T.check("nothing executed", !pc2.contains("Runtime") && !pc2.contains("ProcessBuilder") && !sc2.contains("Runtime") && !sc2.contains("ProcessBuilder") && !sc2.contains("Gateway") && !sc2.contains("DcaExec"));
     T.check("picker is open-document, openable", sc2.contains("ACTION_OPEN_DOCUMENT") && sc2.contains("CATEGORY_OPENABLE"));
     T.check("no lasting or granted access", !sc2.contains("takePersistableUriPermission") && !sc2.contains("FLAG_GRANT_") && !sc2.contains("EXTRA_STREAM") && !code(main).contains("takePersistableUriPermission"));
-    T.check("card file read bounded", main.contains("readBoundedBytes(data.getData(), CharacterCard.MAX_FILE)"));
+    T.check("card file read bounded", main.contains("readBoundedBytes(picked, CharacterCard.MAX_FILE)"));
     T.check("bot created only from the Create button", sc2.split("saveBot\\(", -1).length == 2 && sc2.contains("\"Create this bot\", this::create"));
     T.check("onFile does not save", !code(screen.substring(screen.indexOf("void onFile"), screen.indexOf("void onReadFailed"))).contains("save"));
     T.check("avatar is opt-in", sc2.contains("useAvatar = false") && !sc2.contains("useAvatar = true"));

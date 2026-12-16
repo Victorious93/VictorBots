@@ -1501,33 +1501,45 @@ public final class MainActivity extends Activity implements Host {
       else if (request == DCA_EXEC) jobsScreen.onDcaResult(result, data);
       else if (result == RESULT_OK && data != null) {
         if (request == EXPORT && data.getData() != null) {
-          try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
-            if (out == null) throw new IOException("Could not open export destination.");
-            out.write(Backup.export(app.db).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-          }
-          ui.toast("Workspace exported (no keys or tokens included)");
+          Uri dest = data.getData();
+          offMain("Exporting…", () -> {
+            try (OutputStream out = getContentResolver().openOutputStream(dest, "wt")) {
+              if (out == null) throw new IOException("Could not open export destination.");
+              out.write(Backup.export(app.db).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            return true;
+          }, ok -> ui.toast("Workspace exported (no keys or tokens included)"), this::error);
         } else if (request == IMAGE && data.getData() != null) {
-          saveAvatar(data.getData(), imageBot);
-          ui.toast("Avatar updated");
+          Uri picked = data.getData();
+          long bot = imageBot;
+          offMain("Saving the avatar…", () -> {
+            saveAvatar(picked, bot);
+            return true;
+          }, ok -> ui.toast("Avatar updated"), this::error);
         } else if (request == ATTACH) handleAttach(data);
         else if (request == BOT_FOLDER && data.getData() != null) {
           BotFolderAccess.accept(this, prefs, data.getData());
           ui.toast("Bot folder chosen");
         }
-        else if (request == IMPORT && data.getData() != null) more.importChosen(readBounded(data.getData(), Backup.MAX_BYTES));
+        else if (request == IMPORT && data.getData() != null) {
+          Uri picked = data.getData();
+          offMain("Reading the backup…", () -> readBounded(picked, Backup.MAX_BYTES), more::importChosen, this::error);
+        }
         else if (request == CARD && data.getData() != null) {
-          try {
-            more.cardFile(readBoundedBytes(data.getData(), CharacterCard.MAX_FILE));
-          } catch (IOException e) {
-            more.cardReadFailed(e.getMessage());
-          }
+          Uri picked = data.getData();
+          offMain("Reading the card…", () -> readBoundedBytes(picked, CharacterCard.MAX_FILE), more::cardFile, e -> more.cardReadFailed(e.getMessage()));
         }
         else if (request == SAVE_ARTIFACT && data.getData() != null && artifactToSave != null) {
-          try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
-            out.write(artifactToSave);
-          }
+          Uri dest = data.getData();
+          byte[] bytes = artifactToSave;
           artifactToSave = null;
-          ui.toast("Saved");
+          offMain("Saving…", () -> {
+            try (OutputStream out = getContentResolver().openOutputStream(dest, "wt")) {
+              if (out == null) throw new IOException("Could not open the destination.");
+              out.write(bytes);
+            }
+            return true;
+          }, ok -> ui.toast("Saved"), this::error);
         }
       }
     } catch (Exception e) {
@@ -1607,6 +1619,33 @@ public final class MainActivity extends Activity implements Host {
   public void saveArtifactBytes(byte[] data, String name) {
     artifactToSave = data;
     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, name), SAVE_ARTIFACT);
+  }
+
+  /**
+   * Runs file work for a picker result on a background thread, then hands its result to the UI thread.
+   * Nothing is shown if this screen has closed meanwhile; an error goes to {@code failed}.
+   */
+  private <T> void offMain(String busy, java.util.concurrent.Callable<T> work, java.util.function.Consumer<T> done, java.util.function.Consumer<Exception> failed) {
+    ui.toast(busy);
+    app.runAsync(() -> {
+      T result = null;
+      Exception error = null;
+      try {
+        result = work.call();
+      } catch (Exception e) {
+        error = e;
+      } catch (OutOfMemoryError e) {
+        error = new IOException("The file is too large for this phone's memory.");
+      }
+      T r = result;
+      Exception x = error;
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed()) return;
+        if (x != null) failed.accept(x);
+        else done.accept(r);
+        render();
+      });
+    });
   }
 
   private String readBounded(Uri uri, int max) throws IOException {
