@@ -56,7 +56,7 @@ For VictorBots and VictorSMS, take the source head and ZIP pin from each artifac
 | DroidCommand-AI (isolated test variant) | | | |
 | VictorSMS (standard, not VoIP) | | | |
 
-For an authorized ARM64 device, supply the matching APKs and ZIPs and the actual Android API. Preflight checks each APK's signature both across its declared range and at that exact API, and requires the same single signer. Use the independently established DroidCommand signer already pinned in VictorBots. Acceptance preflight only accepts the isolated ARM64 fixture and rejects the historical `--hosted-droidcommand` option. That option checks legacy x86_64 identity only and cannot attest isolation.
+For an authorized ARM64 device, supply the matching APKs and ZIPs and the actual Android API. Preflight checks each APK's signature both across its declared range and at that exact API, and requires the same single signer. Use the independently established DroidCommand signer already pinned in VictorBots and the trusted pins for the two peer APKs. Do not populate any pin from the APK currently being verified. Acceptance preflight only accepts the isolated ARM64 fixture and rejects the historical `--hosted-droidcommand` option. That option checks legacy x86_64 identity only and cannot attest isolation.
 
 ```sh
 python3 scripts/verify-comms-apks.py \
@@ -67,6 +67,8 @@ python3 scripts/verify-comms-apks.py \
   --isolated-droidcommand-report "${DCA_REPORT:?}" \
   --isolated-droidcommand-evidence-pin "${DCA_CI_EVIDENCE_SHA256:?}" \
   --droidcommand-pin "${TRUSTED_DCA_SHA256:?}" \
+  --victorbots-pin "${TRUSTED_VB_SHA256:?}" \
+  --victorsms-pin "${TRUSTED_VS_SHA256:?}" \
   --archive-pin victorbots "${VB_ZIP_SHA256:?}" "${VB_ZIP:?}" \
   --archive-pin droidcommand "${DCA_ZIP_SHA256:?}" "${DCA_ZIP:?}" \
   --archive-pin victorsms "${VS_ZIP_SHA256:?}" "${VS_ZIP:?}" \
@@ -77,7 +79,7 @@ python3 scripts/verify-comms-apks.py \
 
 Set `DCA_CI_EVIDENCE_SHA256` from GitHub Actions for the exact unsigned evidence ZIP, not from the report or the local signed-APK ZIP. Preflight refuses a locally generated report that names a different evidence ZIP. It still relies on the pinned fixture verifier above to verify the actual evidence and APK bytes.
 
-Keep the JSON with the run record. Require `all_artifact_archives_verified: true`, `selected_device_abi: arm64-v8a`, and `isolated_droidcommand_report_matched: true`; the separate fixture verifier, not a hosted flag, establishes isolation. ZIP pins bind selected APK bytes to their archive. Commit labels are supplied by the operator, **not** extracted from or attested by the APK. Identity preflight alone cannot establish source ancestry, installation, runtime compatibility, or a successful handoff. Verify the other pairings in their owner screens instead of treating a package name as permission.
+Keep the JSON with the run record. Require `all_artifact_archives_verified: true`, `both_peer_signer_pins_verified: true`, `selected_device_abi: arm64-v8a`, and `isolated_droidcommand_report_matched: true`; the separate fixture verifier, not a hosted flag, establishes isolation. ZIP pins bind selected APK bytes to their archive. Commit labels are supplied by the operator, **not** extracted from or attested by the APK. Identity preflight alone cannot establish source ancestry, installation, runtime compatibility, or a successful handoff. Verify the other pairings in their owner screens instead of treating a package name as permission.
 
 Use the target's [Android API level](https://developer.android.com/guide/topics/manifest/uses-sdk-element), not its version name. Preflight refuses a higher or ambiguous minimum API and a wrong ABI. Use only an authorized isolated test device without a SIM or live accounts; a primary phone should not change its default SMS app for this test. Neither root, Shizuku, nor a provider model is needed. An architecture label alone does not establish build isolation; do not substitute an ordinary APK or drop the isolation checks to get a passing result.
 

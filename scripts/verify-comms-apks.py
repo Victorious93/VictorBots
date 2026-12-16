@@ -177,6 +177,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-tools", type=Path, required=True, help="Android SDK build-tools directory containing aapt and apksigner")
     parser.add_argument("--droidcommand-pin", required=True, help="DroidCommand signer already expected by VictorBots, SHA-256 hex")
+    parser.add_argument("--victorbots-pin", help="independently trusted VictorBots signer, SHA-256 hex")
+    parser.add_argument("--victorsms-pin", help="independently trusted VictorSMS signer, SHA-256 hex")
     parser.add_argument("--hosted-droidcommand", action="store_true",
                         help="check historical x86_64 APK identity only; not valid for acceptance")
     parser.add_argument("--device-abi", choices=("arm64-v8a", "x86_64"),
@@ -228,6 +230,17 @@ def main():
                 raise ValueError("ARM64 acceptance requires a valid DroidCommand CI evidence ZIP pin")
         if pins and pins.keys() != PACKAGES.keys():
             raise ValueError("archive pins are required for all three roles")
+        peer_pins = {}
+        for role in ("victorbots", "victorsms"):
+            value = getattr(args, f"{role}_pin")
+            if value is None:
+                if args.acceptance_preflight:
+                    raise ValueError(f"{role}: acceptance preflight requires an independently trusted signer pin")
+                continue
+            peer_pin = value.replace(":", "")
+            if not HEX64.fullmatch(peer_pin):
+                raise ValueError(f"{role}: signer pin must be a SHA-256 certificate digest")
+            peer_pins[role] = peer_pin.lower()
         verified = {}
         for role, (digest, archive) in pins.items():
             verified[role] = verify_archive(role, getattr(args, role)[1], archive, digest)
@@ -235,6 +248,9 @@ def main():
                                    device_api=args.device_api) for role in PACKAGES}
         if apps["droidcommand"]["signer_sha256"] != pin.lower():
             raise ValueError("DroidCommand signer differs from the trusted VictorBots pin; do not pair with this APK")
+        for role, trusted_pin in peer_pins.items():
+            if apps[role]["signer_sha256"] != trusted_pin:
+                raise ValueError(f"{role}: signer differs from the trusted peer pin; do not pair with this APK")
         if args.hosted_droidcommand:
             verify_hosted_droidcommand(args.droidcommand[1], apps["droidcommand"]["version_name"])
         if device_abi is not None:
@@ -256,6 +272,7 @@ def main():
         return 1
     print(json.dumps({"phase": "apk_identity_preflight_only", "three_app_handoff_run": False,
                       "all_artifact_archives_verified": bool(verified),
+                      "both_peer_signer_pins_verified": len(peer_pins) == 2,
                       "selected_device_abi": device_abi,
                       "selected_device_api": args.device_api,
                       "isolated_droidcommand_report_matched": arm_acceptance,

@@ -223,7 +223,7 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
             for name in names:
                 archive.writestr(name, b"synthetic fixture, not an installable APK")
 
-    def invoke(self, *, hosted=True, pin=None, extra=()):
+    def invoke(self, *, hosted=True, pin=None, extra=(), peer_pins=None):
         args = [
             sys.executable, str(self.source),
             "--build-tools", str(self.tools),
@@ -233,6 +233,11 @@ print("V2 Signer: certificate SHA-256 digest: {self.PIN}")
             args.append("--hosted-droidcommand")
         for role, path in self.paths.items():
             args.extend((f"--{role}", self.COMMIT, str(path)))
+        if peer_pins is None:
+            peer_pins = {role: self.PIN for role in ("victorbots", "victorsms")}
+        if "--acceptance-preflight" in extra:
+            for role, digest in peer_pins.items():
+                args.extend((f"--{role}-pin", digest))
         return subprocess.run(args + list(extra), text=True, capture_output=True, timeout=30)
 
     def test_cli_refuses_preflight_if_a_peer_signer_differs_at_target_api(self):
@@ -307,6 +312,30 @@ print(f"V2 Signer: certificate SHA-256 digest: {{pin}}")
         path.write_text(json.dumps({**report, **overrides}), encoding="utf-8")
         return ["--isolated-droidcommand-report", str(path),
                 "--isolated-droidcommand-evidence-pin", "d" * 64]
+
+    def test_acceptance_requires_and_verifies_both_independent_peer_signers(self):
+        self.fake_zip("droidcommand", "classes.dex")
+        self.fake_zip("victorsms", "lib/arm64-v8a/libsms.so")
+        pins = {"victorbots": "e" * 64, "victorsms": "f" * 64}
+        fake_pins = {**pins, "droidcommand": self.PIN}
+        self.fake_tool("apksigner", f"""
+pins = {fake_pins!r}
+print("V2 Signer: certificate SHA-256 digest: " + pins[apk.stem])
+""")
+        flags = ["--acceptance-preflight", "--device-abi", "arm64-v8a", "--device-api", "34",
+                 *self.archive_pins(), *self.report_args(34)]
+        ready = self.invoke(hosted=False, extra=flags, peer_pins=pins)
+        self.assertEqual(0, ready.returncode, ready.stderr)
+        self.assertTrue(json.loads(ready.stdout)["both_peer_signer_pins_verified"])
+        for role in pins:
+            for values in ({k: v for k, v in pins.items() if k != role},
+                           {**pins, role: pins[next(k for k in pins if k != role)]},
+                           {**pins, role: "not-a-pin"}):
+                with self.subTest(role=role, values=values):
+                    result = self.invoke(hosted=False, extra=flags, peer_pins=values)
+                    self.assertEqual(1, result.returncode)
+                    self.assertEqual("", result.stdout)
+                    self.assertIn(role, result.stderr)
 
     def test_arm_acceptance_refuses_missing_or_cross_bound_fixture_evidence(self):
         self.fake_zip("droidcommand", "classes.dex")
