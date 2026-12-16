@@ -2,6 +2,11 @@
 
 ## Unreleased (schema v10)
 
+### Changed (earlier attachments in follow-up questions; no schema change)
+- **Follow-up questions now see what you attached earlier.** Text files attached to your earlier messages come along again as quoted data, and on a profile with image input on, the 4 newest earlier images do too (stored privately on the phone after sending, never exported or backed up). Images count against the context budget (about 1,500 tokens each), so a small context window keeps fewer; the model is told when an earlier image is left out.
+- **Edit & resend** now re-attaches stored images instead of asking you to attach them again.
+- Code: `ChatImages`, `ChatImageFiles`, `PromptBuilder.withImages`, `Rules.IMAGE_TOKENS`, `MainActivity.saveAttachment`/`loadStoredAttachments`. Tests: `tests/jvm/ChatImagesTest.java`. Not run on a device.
+
 ### Fixed (MathText: brace-free command chains no longer recurse without limit; no schema change)
 - `MathText.toUnicode` already capped brace nesting at 12, but a chain such as `\frac\frac\frac…` (up to the 4000-character input cap) recursed once per command and overflowed a 256 KB thread stack. Past the depth limit the command is now kept as written. Shallow input is unchanged. `RichReplyTest` (3 new checks, one of which fails without the fix).
 
