@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Earlier attachments in follow-up questions (no schema change) — 2026-12-16
+
+New `ChatImages.java` (pure Java) and `ChatImageFiles.java` (Android, `files/chat-images`): an image you attach is stored privately after it is sent (in the background), with its file name in the existing, unused `attachments.path` column. `PromptBuilder` now rebuilds your earlier messages with what was attached to them: text files as quoted untrusted data, and, with `withImages(...)` on a profile with image input on, up to the 4 newest earlier images (the model is told when an image is not included). `Rules.plan` charges 1,500 tokens per earlier image, so a small context window keeps fewer. **Edit & resend** re-attaches stored images. Unreferenced files are pruned at app start. Images are never exported or backed up.
+
+* Ran: `bash scripts/test-jvm.sh` (67 suites, 0 failed), including the new `ChatImagesTest` (32 checks: storing only real images under the send limit, file names tied to the attachment, path tricks and changed files refused, earlier text files and images in the history turn, no images on a profile without image input or without the store, the newest four only, a small window keeping fewer, budget charge in `Rules.plan`, pruning orphans and a deleted chat's images, source checks). `tests/RulesTest.java` 19 checks still pass.
+* Behaviour change: before this, a follow-up question did not include the text of files attached earlier, only the messages. It now does, within the context budget, so older turns may drop out sooner in chats with large attachments.
+* Not run: no emulator, device or Android build here (CI builds the APK). `ChatImageFiles` never wrote a file on a phone. No real vision model received an earlier image. Team chats and routines still send no earlier images (they never had attachments to carry).
+
 ## JobMonitor failure and reconcile paths (tests only) — 2026-12-16
 
 New `tests/jvm/JobMonitorTest.java` (41 checks). `JobMonitor` was only exercised through `RunnerTest` (the happy path against the real Python runner). The new test drives it against a scripted fake runner over real TLS (`TestServer`). No app source changed.
