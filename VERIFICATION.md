@@ -1,5 +1,14 @@
 # Victorious Framework — VictorBots verification
 
+## JobMonitor failure and reconcile paths (tests only) — 2026-12-16
+
+New `tests/jvm/JobMonitorTest.java` (41 checks). `JobMonitor` was only exercised through `RunnerTest` (the happy path against the real Python runner). The new test drives it against a scripted fake runner over real TLS (`TestServer`). No app source changed.
+
+* Covered: one send per submit and a refused second submit that sends nothing; polling asks only for events after the stored sequence and a replayed report changes nothing; a garbled reply counts as unreachable and leaves the job as it was; a `completed` report with a non-zero exit code becomes failed; finished jobs are not polled again; an UNKNOWN job is looked up by the phone's own request id, stays UNKNOWN when the runner has no record, is reconciled from the runner's record when it has one, and is never resubmitted; an HTTP error or garbled reply to a send gives UNKNOWN; a refused connection gives back-to-draft with nothing sent; an unreachable runner leaves UNKNOWN jobs unchanged.
+* Ran: `bash scripts/test-jvm.sh JobMonitorTest` (41 passed, 0 failed) with the system JDK; the baseline `bash scripts/test-jvm.sh` ran clean (rc 0, 65 suites) on `7614803` before the test was added. Mutation check: forcing `JobMonitor.submit` to always mark "not sent" made 4 checks fail (server error and garbled reply after the send, and the two unreachable-poll counts); the source was restored with `git checkout`.
+* Not run: the full suite again with the new test included (the second full run was cut off by the session's time limit), any Android build, emulator or device. CI runs the full suite.
+* Observation, not changed: a send answered with HTTP 401/403 also becomes UNKNOWN, because the request body had already gone out. That is the safe direction (never auto-resend) but it means a wrong token shows "outcome unknown" rather than "not sent".
+
 ## Highlight edge cases (tests only) — 2026-12-16
 
 New `tests/jvm/HighlightTest.java` (27 checks) for `Highlight`, whose only earlier coverage was inside `RichReplyTest`: null/empty input, `supports`, the 4,000-token and 30,000-character caps, unclosed block comments and triple strings, `#` comment opener rules in shell (`a#b`, `$#`), SQL case-insensitivity and `--` comments, backtick strings, trailing backslash, number-boundary rules and token ordering. No app source changed.
