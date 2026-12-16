@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Tiers report edge cases (tests only) — 2026-12-16
+
+New `tests/jvm/TiersTest.java` (35 checks). `Tiers` was covered only by a short stretch inside `ActionGateTest`. Covered: tier value wording (running/present/absent/not_running/none, case and spaces, booleans, `available` flag beating `status`, numbers, null, unknown words); unusable replies (null, refused, garbage, wrong version) keeping the previous report; a reply with no `tiers` field meaning "unavailable"; staleness (an available claim becomes unknown just past 24 h, an unavailable one stays unavailable, non-root never stale); clock set back over a minute; never-asked report; store/load round trip, corrupt or hostile stored JSON, negative stored time, and the stored source note being clipped. No production code changed.
+* Ran: `TiersTest` (35 passed, 0 failed), `ActionGateTest` (65 passed) and `GatewayTest` (145 passed), compiled with the same pure-source set as `scripts/test-jvm.sh`. `scripts/fetch-test-libs.sh` was rate-limited (HTTP 429) for the slf4j jar, so the compile and run steps were done by hand with the existing json and sqlite jars. A full-suite run was started but stopped for time; CI runs the whole suite.
+* Not run: Android parts, instrumentation tests.
+
 ## RoutineNotice edge cases (tests only) — 2026-12-16
 
 New `tests/jvm/RoutineNoticeTest.java` (59 checks). Until now `RoutineNotice` was covered only by a few wording and opt-in checks inside `RoutineTemplatesTest`. Covered: `clip` (null, boundary, never splits a surrogate pair, never longer than the limit); status labels and title fallbacks; notice body text (where it ran, outcome, error clipped to 180, blank error ignored); history lines; `Summary.of` counts, latest-run choice regardless of list order, PC routines never showing a phone next-run time; `freshCompletions` (first call only records a baseline, unfinished runs never notify, baseline per routine, damaged baseline reset, no store); `fromRunner` (seconds vs milliseconds, `note` / `job_state`, junk entries). No production code changed.
