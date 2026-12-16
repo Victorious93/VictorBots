@@ -164,6 +164,14 @@ Change on top of `main` 1228108 (#83): `Redact.java` (`escapedJson` handles any 
 * Not run: no device or emulator; Android's ICU regex engine not exercised.
 * Still not covered: a bare word whose value contains a space; escaped single quotes (`\'`) at any depth; a deep value that a run of a different depth ends is treated as ending the enclosing string, so the rest after it is read as outside the value.
 
+## Environment-word suffixes on secret key names — 2026-12-16
+
+Change in `Redact.java` and `pc-runner/victorbots_runner.py`: one environment word after a secret name (`API_KEY_PROD`, `DB_PASSWORD_STAGING`, `SECRET_KEY_PRODUCTION`, `token_test`, `SECRET_DEV`, `password_v2_old`) is now part of the name, so its value is redacted. Before, these values passed through unchanged (found by running `Redact.text` on them). Words accepted: prod, production, stage, staging, dev, development, test, live, old, new, backup. Other word suffixes are still not part of the name (`token_count`, `token_count_prod`, `tokens_prod` keep their values).
+
+* Ran: `bash scripts/test-jvm.sh` (rc 0; `RedactTest` 298 passed, 0 failed; test jars fetched from Google's Maven mirror because repo1 returned 429, SHA-256 checked against the pins); in `pc-runner/`: `python3 -I test_runner_guards.py` (41 OK), `python3 -I test_runner.py` (15 OK, 1 skipped).
+* Not run: no Android build, emulator or device; Android's ICU regex engine not exercised; no mutation check.
+* Still not covered: other word suffixes after a secret word (`SECRET_BACKUP_KEY`, `PASSWORD_HASH`-style names are deliberately left), JSON escaped two or more levels deep, a bare word containing a space. Over-redaction is possible for a setting such as `token_test` that holds a non-secret; that is the safe direction.
+
 ## Versioned and prefixed secret key names — 2026-12-13
 
 Change in `Redact.java` and `pc-runner/victorbots_runner.py`: names with a version or number suffix (`TOKEN_SECRET_V2`, `API_KEY_2`, `password2`) are redacted; word suffixes (`token_count`) and plurals (`max_tokens`) are not. In the app, a bare word or number under a quoted *prefixed* key (`"client_secret": 12345678`) was also left in place, unlike the runner; it is now redacted.

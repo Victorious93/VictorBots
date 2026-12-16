@@ -13,10 +13,11 @@ public final class Redact {
       Pattern.compile("(?i)(\\b[a-z][a-z0-9+.-]{1,15}://[^\\s/:@\"'<>\\\\]{0,64}:)[^\\s/@\"'<>\\\\]{1,256}@");
   private static final Pattern KEYLIKE = Pattern.compile("\\b(sk|pk|rk|key|tok|ghp|gho|ghs|xox[bap])[-_][A-Za-z0-9_-]{8,}");
   // The longer "secret key" names come first: SECRET_KEY, SECRET_KEY_BASE, AWS_SECRET_ACCESS_KEY, secretAccessKey.
-  // A version or number suffix is part of the name: TOKEN_SECRET_V2, API_KEY_2, password2. Other suffixes
-  // are not, so token_count and secret_name keep their values.
+  // A version or number suffix is part of the name: TOKEN_SECRET_V2, API_KEY_2, password2. So is one environment
+  // word (API_KEY_PROD, DB_PASSWORD_STAGING). Other suffixes are not, so token_count and secret_name keep their values.
   private static final String KEYS =
-      "(?:api[_-]?key|token|secret(?:[_-]?access)?[_-]?key(?:[_-]?base)?|secret|password|passwd)(?:[_-]?v?[0-9]{1,4})?";
+      "(?:api[_-]?key|token|secret(?:[_-]?access)?[_-]?key(?:[_-]?base)?|secret|password|passwd)(?:[_-]?v?[0-9]{1,4})?"
+      + "(?:[_-](?:prod(?:uction)?|stag(?:e|ing)|dev(?:elopment)?|test|live|old|new|backup))?";
   private static final Pattern KV =
       Pattern.compile("(?i)(" + KEYS + ")\\s*[=:]\\s*[^\\s\"',;]{4,}");
 

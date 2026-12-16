@@ -93,6 +93,15 @@ class Redact(unittest.TestCase):
         self.assertEqual(vr.redact("token_count=12345"), "token_count=12345")
         self.assertEqual(vr.redact('{"tokens_v2": 5000}'), '{"tokens_v2": 5000}')
 
+    def test_environment_word_after_a_secret_name(self):
+        for name in ("API_KEY_PROD", "DB_PASSWORD_STAGING", "SECRET_KEY_PRODUCTION", "token_test", "SECRET_DEV", "password_v2_old"):
+            with self.subTest(name=name):
+                self.assertEqual(vr.redact(name + "=fixture1234abcd"), name + "=[redacted]")
+                self.assertEqual(vr.redact('{"%s": "fixture1234abcd"}' % name), '{"%s": "[redacted]"}' % name)
+                self.assertEqual(vr.redact('{"%s": fixture1234abcd}' % name), '{"%s": [redacted]}' % name)
+        self.assertEqual(vr.redact("token_count_prod=12345"), "token_count_prod=12345")
+        self.assertEqual(vr.redact('{"tokens_prod": 5000}'), '{"tokens_prod": 5000}')
+
     def test_key_value_secrets(self):
         for text in ("api_key=hunter2hunter2", "TOKEN: abcd1234", "password = 'p4ssw0rd'", "passwd:xyz789", "secret=abcd"):
             with self.subTest(text=text):
