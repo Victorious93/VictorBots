@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## MathText command-chain depth limit — 2026-12-16
+
+`MathText` (LaTeX to Unicode in chat replies) limited brace nesting but not brace-free command chains.
+* Ran: `RichReplyTest` compiled and run on its own with the system JDK against only `Markdown`, `MathText`, `Highlight`, `MarkdownClicks` and `T` (88 passed, 0 failed). With the `MathText` change reverted the same test fails (`StackOverflowError` for `\frac`, `\sqrt`, `\mathbb`, `\vec`, `\text`, `\begin` chains on a 256 KB stack), so the new check does catch the problem.
+* Not run: the full `scripts/test-jvm.sh` suite (the test-library download from Maven Central returned HTTP 429 in this session, so nothing else was re-run), any Android build, emulator or device. [Likely] no effect on the Android main thread (8 MB stack); this protects smaller-stack threads and keeps the "never fails" claim true.
+
 ## CommsFollowUp concurrent asks (tests only) — 2026-12-16
 
 New `tests/jvm/CommsFollowUpConcurrentTest.java` (12 checks) closing the gap noted under the CommsFollowUp entry below. Two threads ask through one `CommsFollowUp` while the first exchange is blocked in a fake transport. No app source changed.

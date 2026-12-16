@@ -195,6 +195,17 @@ public final class MathText {
       return b.toString();
     }
     if (c == '\\') {
+      if (depth >= MAX_DEPTH) {
+        // Chains such as \\frac\\frac\\frac… nest without braces; past the limit keep the command as written
+        // instead of recursing (a 4000-character input could otherwise overflow a small thread stack).
+        int k = pos[0] + 1;
+        if (k < s.length() && Character.isLetter(s.charAt(k))) {
+          while (k < s.length() && Character.isLetter(s.charAt(k))) k++;
+        } else if (k < s.length()) k++;
+        String lit = s.substring(pos[0], k);
+        pos[0] = k;
+        return lit;
+      }
       command(s, pos, b, depth + 1);
       return b.toString();
     }

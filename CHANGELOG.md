@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v10)
 
+### Fixed (MathText: brace-free command chains no longer recurse without limit; no schema change)
+- `MathText.toUnicode` already capped brace nesting at 12, but a chain such as `\frac\frac\frac…` (up to the 4000-character input cap) recursed once per command and overflowed a 256 KB thread stack. Past the depth limit the command is now kept as written. Shallow input is unchanged. `RichReplyTest` (3 new checks, one of which fails without the fix).
+
 ### Tests (certificate pinning; no app change)
 - New `tests/jvm/TlsPinTest.java` (10 checks): a matching pin connects to a real local TLS server (colon-separated lowercase also accepted); another certificate's pin, an all-zero pin and a one-digit-off pin are refused; malformed pins are refused before any connection; SHA-256 known vector.
 

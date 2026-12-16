@@ -116,6 +116,29 @@ public final class RichReplyTest {
     for (int i = 0; i < 5000; i++) deep.append('{');
     T.check("very deep or long input returns quickly", MathText.toUnicode(deep.toString()) != null && MathText.toUnicode("x^{" + deep.substring(0, 1000)) != null);
 
+    // Brace-free nesting must be bounded too: each pattern fills MAX_INPUT and must not overflow a small stack.
+    String[] chains = {"\\frac", "\\sqrt", "\\mathbb", "\\vec", "\\text", "\\begin", "\\frac{", "^\\hat", "\\sqrt["};
+    final boolean[] chainOk = {true};
+    Thread small = new Thread(null, () -> {
+      for (String c : chains) {
+        StringBuilder b = new StringBuilder();
+        while (b.length() + c.length() <= MathText.MAX_INPUT) b.append(c);
+        try {
+          chainOk[0] &= MathText.toUnicode(b.toString()) != null;
+        } catch (Throwable err) {
+          System.out.println("  threw on " + c + ": " + err);
+          chainOk[0] = false;
+        }
+      }
+    }, "mathtext-small-stack", 256 * 1024);
+    small.start();
+    small.join();
+    T.check("brace-free command chains never overflow a 256 KB stack", chainOk[0]);
+    T.eq("shallow nesting unchanged", "((1⁄2)⁄3)⁄4", MathText.toUnicode("\\frac{\\frac{\\frac12}{3}}{4}"));
+    char[] over = new char[MathText.MAX_INPUT + 1];
+    Arrays.fill(over, 'x');
+    T.eq("input over the limit is returned unchanged", new String(over), MathText.toUnicode(new String(over)));
+
     // ---- code colouring
     T.eq("java keywords, string, number, comment", "1:public 1:static 1:int 4:42 2:\"hi\" 3:// note", kinds("public static int x = 42; s = \"hi\"; // note", "java"));
     T.eq("python comment and triple string", "1:def 2:'''doc''' 3:# c", kinds("def f():\n  '''doc'''\n  # c", "python"));
