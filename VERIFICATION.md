@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## MemoryAssistant.parseFacts edge cases (tests only) — 2026-12-16
+
+New `tests/jvm/MemoryAssistantParseTest.java` (17 checks). `parseFacts` (model reply to suggestion strings) had two checks inside `MemoryTest`. Covered: empty, malformed and object-only replies; the five-fact cap; skipped non-string and too-short items not using up slots; whitespace collapsing; the 6-character minimum and `Memory.MAX_BODY` boundaries; prose and code fences around the array. No production code changed.
+* Ran: `bash scripts/test-jvm.sh MemoryAssistantParseTest MemoryTest` with the system JDK (17 passed, 0 failed; MemoryTest 54 passed, 0 failed). The full suite was started first but cut off by the session's time limit, so it was not completed here; CI runs it.
+* Not run: the full suite to completion, pc-runner tests, any Android build, emulator or device.
+
 ## JobMonitor failure and reconcile paths (tests only) — 2026-12-16
 
 New `tests/jvm/JobMonitorTest.java` (41 checks). `JobMonitor` was only exercised through `RunnerTest` (the happy path against the real Python runner). The new test drives it against a scripted fake runner over real TLS (`TestServer`). No app source changed.
