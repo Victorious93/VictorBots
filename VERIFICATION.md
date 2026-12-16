@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Picker file work off the UI thread (no schema change) — 2026-12-16
+
+`MainActivity.offMain` runs the file work behind a picker result on a background thread (`app.runAsync`) and hands the result to the UI thread, dropping it if the screen has closed: workspace export (build and write), avatar import (read up to 8 MB, decode, save), backup import (read), character card file (read), and saving a job artifact (write).
+
+* Ran: `bash scripts/test-jvm.sh` (67 suites, 0 failed), including the new `PickerIoTest` (9 source checks). `CharacterCardTest`'s bounded-read check now names the new variable; its meaning is unchanged.
+* Not run: no emulator, device or Android build here (CI builds the APK). None of these pickers was opened. Still on the UI thread: making a bot from a character card with its image as the avatar (one decode of a card PNG at **Create this bot**).
 ## Earlier attachments in follow-up questions (no schema change) — 2026-12-16
 
 New `ChatImages.java` (pure Java) and `ChatImageFiles.java` (Android, `files/chat-images`): an image you attach is stored privately after it is sent (in the background), with its file name in the existing, unused `attachments.path` column. `PromptBuilder` now rebuilds your earlier messages with what was attached to them: text files as quoted untrusted data, and, with `withImages(...)` on a profile with image input on, up to the 4 newest earlier images (the model is told when an image is not included). `Rules.plan` charges 1,500 tokens per earlier image, so a small context window keeps fewer. **Edit & resend** re-attaches stored images. Unreferenced files are pruned at app start. Images are never exported or backed up.
