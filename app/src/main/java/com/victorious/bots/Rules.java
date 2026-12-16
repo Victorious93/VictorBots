@@ -43,6 +43,9 @@ public final class Rules {
       throw new IllegalArgumentException(label + " exceeds " + max + " characters.");
   }
 
+  /** Budget charged for one image in an earlier turn: between what common vision APIs bill for a 1,568 px image. */
+  public static final int IMAGE_TOKENS = 1500;
+
   public static final class Turn {
     public final String role, content;
     /** data: URIs of owner-selected images; empty for text-only turns. */
@@ -148,7 +151,7 @@ public final class Rules {
       Turn t = history.get(i);
       if (!t.role.equals("user") && !t.role.equals("assistant")) continue;
       considered++;
-      long cost = tokens(t.content, charsPerToken);
+      long cost = tokens(t.content, charsPerToken) + (long) t.images.size() * IMAGE_TOKENS;
       if (cost > remaining) break;
       kept.add(0, t);
       remaining -= cost;

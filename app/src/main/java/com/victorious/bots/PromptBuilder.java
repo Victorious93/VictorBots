@@ -23,10 +23,17 @@ public final class PromptBuilder {
 
   private final Db db;
   private final Memory mem;
+  private ChatImages.Files imageFiles;
 
   public PromptBuilder(Db db, Memory mem) {
     this.db = db;
     this.mem = mem;
+  }
+
+  /** Lets earlier images of this chat go to the model again (only on a profile with image input on). */
+  public PromptBuilder withImages(ChatImages.Files files) {
+    this.imageFiles = files;
+    return this;
   }
 
   public Built build(JSONObject bot, JSONObject chat, Profile profile, String input, List<Attachment> files, String extraSystem) {
@@ -63,15 +70,39 @@ public final class PromptBuilder {
     List<Rules.Turn> history = new ArrayList<>();
     if (chat != null) {
       boolean team = chat.optString("kind").equals("team");
-      for (JSONObject m : db.rows("SELECT role,body,author FROM messages WHERE chat=? AND status='done'" + ChatHistory.notIn(exclude) + " ORDER BY id", chat.optLong("id"))) {
+      List<JSONObject> rows = db.rows("SELECT id,role,body,author FROM messages WHERE chat=? AND status='done'" + ChatHistory.notIn(exclude) + " ORDER BY id", chat.optLong("id"));
+      // Earlier images: only the newest few, only where the profile takes images and the files are still there.
+      int imageRoom = imageFiles != null && profile != null && profile.images() ? ChatImages.MAX_HISTORY_IMAGES : 0;
+      List<Rules.Turn> reversed = new ArrayList<>();
+      for (int k = rows.size() - 1; k >= 0; k--) {
+        JSONObject m = rows.get(k);
         long author = m.optLong("author");
         String body = m.optString("body");
         if (team && author != 0 && author != botId) {
           JSONObject other = db.one("SELECT name FROM bots WHERE id=?", author);
-          history.add(new Rules.Turn("user", Untrusted.wrap("peer message from the bot " + (other == null ? "?" : other.optString("name")), body)));
-        } else if (team && author == botId) history.add(new Rules.Turn("assistant", body));
-        else history.add(new Rules.Turn(m.optString("role"), body));
+          reversed.add(new Rules.Turn("user", Untrusted.wrap("peer message from the bot " + (other == null ? "?" : other.optString("name")), body)));
+        } else if (team && author == botId) reversed.add(new Rules.Turn("assistant", body));
+        else if ("user".equals(m.optString("role"))) {
+          // The owner's own message: what was attached to it comes along, as it did when it was sent.
+          StringBuilder content = new StringBuilder(body);
+          List<String> imgs = new ArrayList<>();
+          for (JSONObject a : db.rows("SELECT name,kind,body,truncated,path FROM attachments WHERE message=? ORDER BY id", m.optLong("id"))) {
+            String name = a.optString("name");
+            if ("text".equals(a.optString("kind")) && !a.optString("body").isEmpty())
+              content.append("\n\n").append(Untrusted.wrap("attached file " + name + (a.optInt("truncated") == 1 ? " (shortened)" : ""), a.optString("body")));
+            else if ("image".equals(a.optString("kind"))) {
+              String uri = imgs.size() < imageRoom ? ChatImages.dataUri(imageFiles, a.optString("path")) : null;
+              if (uri != null) {
+                imgs.add(uri);
+                content.append("\n\n[Image “").append(name).append("” attached to this message]");
+              } else content.append("\n\n[An image “").append(name).append("” was attached to this message; it is not included now]");
+            }
+          }
+          imageRoom -= imgs.size();
+          reversed.add(new Rules.Turn("user", content.toString(), imgs));
+        } else reversed.add(new Rules.Turn(m.optString("role"), body));
       }
+      for (int k = reversed.size() - 1; k >= 0; k--) history.add(reversed.get(k));
     }
     b.plan = Rules.plan(history, system.toString(), user.toString(), window, reserve, cpt, basis);
     if (!images.isEmpty()) {
