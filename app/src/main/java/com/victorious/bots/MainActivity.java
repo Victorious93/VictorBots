@@ -1041,21 +1041,26 @@ public final class MainActivity extends Activity implements Host {
     render();
   }
 
-  /** Text attachments of the original message are re-attached; anything else must be attached again by the owner. */
+  /** Text files and stored images of the original message are re-attached; anything else must be attached again by the owner. */
   private boolean loadStoredAttachments(long userMsg) {
     pending.clear();
     pendingMeta.clear();
-    for (JSONObject a : app.db.rows("SELECT name,mime,size,sha256,kind,body,truncated FROM attachments WHERE message=?", userMsg)) {
-      if (!a.optString("kind").equals("text")) {
-        ui.info("Attach it again", "This message had " + a.optString("name") + ", which is not stored for reuse (only text files are). Attach it again with the paperclip, then send.");
+    for (JSONObject a : app.db.rows("SELECT name,mime,size,sha256,kind,body,truncated,path FROM attachments WHERE message=?", userMsg)) {
+      String image = a.optString("kind").equals("image") ? ChatImages.dataUri(app.chatImages, a.optString("path")) : null;
+      if (!a.optString("kind").equals("text") && image == null) {
+        ui.info("Attach it again", "This message had " + a.optString("name") + ", which is not stored for reuse. Attach it again with the paperclip, then send.");
+        pending.clear();
+        pendingMeta.clear();
         return false;
       }
       PromptBuilder.Attachment pa = new PromptBuilder.Attachment();
       pa.name = a.optString("name");
-      pa.text = a.optString("body");
+      pa.text = image != null ? "" : a.optString("body");
       pa.truncated = a.optInt("truncated") == 1;
+      if (image != null) pa.images.add(image);
       Attachments.Result r = new Attachments.Result();
-      r.kind = "text";
+      r.kind = image != null ? "image" : "text";
+      r.dataUri = image != null ? image : "";
       r.name = pa.name;
       r.mime = a.optString("mime");
       r.size = a.optLong("size");
@@ -1324,7 +1329,7 @@ public final class MainActivity extends Activity implements Host {
         return;
       }
       if (plan.model.isEmpty()) throw new IllegalStateException("No model is set. Open the bot menu → Edit bot, or More → Providers.");
-      PromptBuilder.Built built = new PromptBuilder(app.db, app.memory).build(bot, chatRow, plan.profile, text, pending, "", replace == null ? null : replace.ids);
+      PromptBuilder.Built built = new PromptBuilder(app.db, app.memory).withImages(app.chatImages).build(bot, chatRow, plan.profile, text, pending, "", replace == null ? null : replace.ids);
       if (!pendingImages(built).isEmpty() && !plan.profile.images()) throw new IllegalStateException("This provider profile is not set up for images. Turn on image input in the profile only if the model supports it.");
       StringBuilder msg = new StringBuilder();
       msg.append("To: ").append(Diagnostics.destination(plan.profile)).append("\nModel: ").append(plan.model).append("\nPolicy: ").append(plan.mode.label).append("\n\n");
@@ -1401,7 +1406,17 @@ public final class MainActivity extends Activity implements Host {
   }
 
   private void saveAttachment(long msg, Attachments.Result r) {
-    app.db.insert("INSERT INTO attachments(message,name,mime,size,sha256,kind,body,truncated) VALUES(?,?,?,?,?,?,?,?)", msg, r.name, r.mime == null ? "" : r.mime, r.size, r.sha256, r.kind, r.kind.equals("text") ? r.text : "", r.truncated ? 1 : 0);
+    long id = app.db.insert("INSERT INTO attachments(message,name,mime,size,sha256,kind,body,truncated) VALUES(?,?,?,?,?,?,?,?)", msg, r.name, r.mime == null ? "" : r.mime, r.size, r.sha256, r.kind, r.kind.equals("text") ? r.text : "", r.truncated ? 1 : 0);
+    if (r.kind.equals("image") && !r.dataUri.isEmpty()) {
+      String uri = r.dataUri;
+      app.runAsync(() -> {
+        try {
+          ChatImages.save(app.chatImages, app.db, id, uri); // kept privately so a follow-up can show it again
+        } catch (IOException e) {
+          // not kept: a later question simply does not include this image, and says so to the model
+        }
+      });
+    }
   }
 
   /** DroidCommand answers only after its own consent screen; it is never used for unattended work. */

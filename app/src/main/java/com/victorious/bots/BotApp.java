@@ -61,6 +61,8 @@ public final class BotApp extends Application {
     Jobs.recover(db);
     Routines.recover(db);
     LegacyMigration.run(this, store, profiles, secrets, kv, prefs);
+    chatImages = new ChatImageFiles(this);
+    misc.execute(() -> ChatImages.prune(chatImages, db)); // images of deleted chats or replaced messages
     poller.scheduleWithFixedDelay(this::pollJobs, 3, 3, TimeUnit.SECONDS);
     RoutineService.reschedule(this);
   }
@@ -165,6 +167,9 @@ public final class BotApp extends Application {
   }
 
   public volatile ToolPrompt toolPrompt;
+
+  /** Images attached in chats, kept privately so follow-up questions can show them again. */
+  public ChatImages.Files chatImages;
 
   /**
    * Blocks the chat worker until the owner answers on screen. No screen, no answer within two minutes,
