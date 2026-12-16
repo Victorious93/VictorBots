@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v10)
 
+### Tests (certificate pinning; no app change)
+- New `tests/jvm/TlsPinTest.java` (10 checks): a matching pin connects to a real local TLS server (colon-separated lowercase also accepted); another certificate's pin, an all-zero pin and a one-digit-off pin are refused; malformed pins are refused before any connection; SHA-256 known vector.
+
 ### Tests (CommsFollowUp state transitions; no app change)
 - New `tests/jvm/CommsFollowUpTest.java` (21 checks): `not_sent` leaves a waiting request unchanged (also while running, so the next tap is still a receipt); `no_reply` and refused or unparseable replies clear the wait and the next call uses a fresh request id; another capability or changed arguments never reuse a waiting id; null and empty arguments are one request; the caller's map is copied.
 

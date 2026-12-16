@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Certificate pinning (tests only) — 2026-12-15
+
+New `tests/jvm/TlsPinTest.java` (10 checks) for `Tls.pinnedFactory`, whose only earlier coverage was indirect (provider, runner and MCP tests that connect with the right pin). No app source changed.
+
+* Ran: `bash scripts/test-jvm.sh` with the system JDK, full suite (rc 0, 63 suites, 5513 passed, 0 failed), and `TlsPinTest` alone (10 passed). Mutation check: disabling the fingerprint comparison in `Tls` failed the 3 wrong-pin checks; the source was then restored.
+* Covered: SHA-256 known vector; malformed pins refused before connecting; matching pin (also colon-separated lowercase) connects to a real local TLS server; another certificate's pin, an all-zero pin and a one-digit-off pin are refused.
+* Not run: no Android build, emulator or device. Not covered: expired-certificate rejection and client-certificate refusal (no test fixture for an expired certificate yet).
+
 ## CommsFollowUp state transitions (tests only) — 2026-12-15
 
 New `tests/jvm/CommsFollowUpTest.java` (21 checks) for `CommsFollowUp`, whose only earlier coverage was inside `CommsGateTest`. No app source changed.
