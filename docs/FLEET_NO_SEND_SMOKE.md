@@ -22,7 +22,7 @@ Before accepting a DroidCommand test artifact, link its exact build definition a
 
 ### Separate draft-only fixture path
 
-The [isolated DroidCommand evidence run](https://github.com/Victorious93/droidcommand-AI/actions/runs/49249297512) verifies the unsigned package at `825597c0c4766e9338fdfd8ebb82fd2e6037196a`. Its [report ZIP](https://github.com/Victorious93/droidcommand-AI/actions/runs/49249297512/artifacts/16731984592) has GitHub-listed SHA-256 `36851c132d8651f0b66ccbedbb467860d72afc98b90857a2fb19b6a24a974643`. It contains **no APK**. Follow the [owner signing and exact-payload verification instructions](https://github.com/Victorious93/droidcommand-AI/blob/825597c0c4766e9338fdfd8ebb82fd2e6037196a/fleet-draft-fixture/host-checks/README.md#signer-handoff-for-an-isolated-test-device). Require the same verification result to report `ci_payload_match: true`, `signer_verified: true`, and `signature_device_api` matching the intended device. It must still report `device_tested: false`; this is not an install or handoff result.
+The [isolated DroidCommand evidence run](https://github.com/Victorious93/droidcommand-AI/actions/runs/49249297512) verifies the unsigned package at `825597c0c4766e9338fdfd8ebb82fd2e6037196a`. Its [report ZIP](https://github.com/Victorious93/droidcommand-AI/actions/runs/49249297512/artifacts/16731984592) has GitHub-listed SHA-256 `36851c132d8651f0b66ccbedbb467860d72afc98b90857a2fb19b6a24a974643`. It contains **no APK**. GitHub lists its expiry as **2026-12-21 08:59 UTC**. If the pinned evidence is unavailable, stop and verify a fresh exact isolated run before replacing any pin; do not use the broad app build instead. Follow the [owner signing and exact-payload verification instructions](https://github.com/Victorious93/droidcommand-AI/blob/825597c0c4766e9338fdfd8ebb82fd2e6037196a/fleet-draft-fixture/host-checks/README.md#signer-handoff-for-an-isolated-test-device). Require the same verification result to report `ci_payload_match: true`, `signer_verified: true`, and `signature_device_api` matching the intended device. It must still report `device_tested: false`; this is not an install or handoff result.
 
 Only after verification, use a **new local ZIP** containing the one verified signed APK for the preflight's DroidCommand archive pin. For example, choose an unused output path and run `zip -j "$DCA_ZIP" "$DCA_APK"`, then `sha256sum "$DCA_ZIP"`. Keep that digest separate from the Actions evidence ZIP. The local ZIP only binds the tested file bytes; it is not an Actions artifact, a new source attestation, or a substitute for the independent signer pin. Save the signed-fixture verifier’s JSON output locally. Preflight requires that report and matches its APK digest, signer, source commit and target API to the selected APK. A hand-edited or untrusted report is not proof; generate it with the pinned fixture verifier and the exact evidence ZIP. Keep the owner's signing key local; do not put it in either ZIP. There is currently no eligible signed kit.
 
@@ -80,6 +80,19 @@ Set `DCA_CI_EVIDENCE_SHA256` from GitHub Actions for the exact unsigned evidence
 Keep the JSON with the run record. Require `all_artifact_archives_verified: true`, `selected_device_abi: arm64-v8a`, and `isolated_droidcommand_report_matched: true`; the separate fixture verifier, not a hosted flag, establishes isolation. ZIP pins bind selected APK bytes to their archive. Commit labels are supplied by the operator, **not** extracted from or attested by the APK. Identity preflight alone cannot establish source ancestry, installation, runtime compatibility, or a successful handoff. Verify the other pairings in their owner screens instead of treating a package name as permission.
 
 Use the target's [Android API level](https://developer.android.com/guide/topics/manifest/uses-sdk-element), not its version name. Preflight refuses a higher or ambiguous minimum API and a wrong ABI. Use only an authorized isolated test device without a SIM or live accounts; a primary phone should not change its default SMS app for this test. Neither root, Shizuku, nor a provider model is needed. An architecture label alone does not establish build isolation; do not substitute an ordinary APK or drop the isolation checks to get a passing result.
+
+### Check a spare phone without installing anything
+
+Start with the model and Android version from **Settings → About phone**; no serial, IMEI, phone number or screenshots are needed. A model name or an ARM64 CPU alone does not prove the installed Android build supports ARM64 apps.
+
+If the owner separately approves read-only USB debugging on this spare phone, disconnect other USB Android devices and use the trusted Android SDK `adb`:
+
+```sh
+adb -d shell getprop ro.build.version.sdk
+adb -d shell getprop ro.product.cpu.abilist
+```
+
+Record only the numeric API and ABI list. Require API 28 or newer and an explicit `arm64-v8a` entry. If either value is missing or ambiguous, stop; do not change OS, default SMS settings, or root permissions for this check. These queries do not install or pair anything. Disconnect the phone and turn USB debugging off if it was enabled only for this check.
 
 ## 2. Run a no-send fixture on one isolated device
 
