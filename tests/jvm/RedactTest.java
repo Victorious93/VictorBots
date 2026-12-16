@@ -98,6 +98,13 @@ public final class RedactTest {
       T.eq(name + " is redacted in escaped JSON", "{\\\"" + name + "\\\": \\\"[redacted]\\\"}",
           Redact.text("{\\\"" + name + "\\\": \\\"fixture1234abcd\\\"}"));
     }
+    for (String name : new String[] {"API_KEY_PROD", "DB_PASSWORD_STAGING", "SECRET_KEY_PRODUCTION", "token_test", "SECRET_DEV", "password_v2_old"}) {
+      T.eq(name + " is redacted", name + "=[redacted]", Redact.text(name + "=fixture1234abcd"));
+      T.eq(name + " is redacted when quoted", "{\"" + name + "\": \"[redacted]\"}", Redact.text("{\"" + name + "\": \"fixture1234abcd\"}"));
+      T.eq(name + " is redacted as a bare word", "{\"" + name + "\": [redacted]}", Redact.text("{\"" + name + "\": fixture1234abcd}"));
+    }
+    T.eq("an environment word after a non-secret word is left", "token_count_prod=12345", Redact.text("token_count_prod=12345"));
+    T.eq("a plural before an environment word is left", "{\"tokens_prod\": 5000}", Redact.text("{\"tokens_prod\": 5000}"));
     T.eq("bare word under a prefixed key", "{\"client_secret\": [redacted]}", Redact.text("{\"client_secret\": abcdef123}"));
     T.eq("bare number under a prefixed key", "{\"client_secret\": [redacted]}", Redact.text("{\"client_secret\": 12345678}"));
     T.eq("a prefixed plural is left", "{\"max_tokens\": 5000}", Redact.text("{\"max_tokens\": 5000}"));
