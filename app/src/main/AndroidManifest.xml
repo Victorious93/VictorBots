@@ -15,6 +15,8 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="com.victorious.bots.QUICK_ASK" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
             <intent-filter><action android:name="com.victorious.bots.OPEN_ROUTINE" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+            <!-- MCP OAuth sign-in: the browser returns to com.victorious.bots:/oauth/mcp (RFC 8252 private-use scheme). McpAuth checks the one-time state. -->
+            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="com.victorious.bots" /></intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <!-- Share text / Ask a bot: the only other exported activity. Plain text only, out of Recents, no history, no other screen. -->

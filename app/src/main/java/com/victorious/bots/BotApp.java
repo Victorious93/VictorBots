@@ -132,6 +132,7 @@ public final class BotApp extends Application {
         if (!bindings.isEmpty()) {
           Policy.Mode mode = gateway.plan(botId, profileOverride, purpose, confirmed, "").mode;
           try (McpTools.Routing host = new McpTools.Routing(new WebSearch.Routing(new RunnerHost(botId), webSearch(), mode, confirmed), kv, secrets, McpTools.LIVE, McpTools.LIVE_SSE, mode, confirmed, this::confirmTool, cancel)) {
+            host.withTokens(s -> McpAuth.token(kv, secrets, s, McpAuth.LIVE, McpAuth.policy(mode, confirmed), System.currentTimeMillis()));
             tools = new ToolLoop(gateway, host).run(q, bindings);
           }
           res = tools.last;
