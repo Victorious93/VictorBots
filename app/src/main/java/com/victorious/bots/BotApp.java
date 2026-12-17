@@ -131,8 +131,9 @@ public final class BotApp extends Application {
         List<ToolLoop.Binding> bindings = purpose == Policy.Purpose.CHAT ? ToolLoop.bindings(db, botId) : new ArrayList<ToolLoop.Binding>();
         if (!bindings.isEmpty()) {
           Policy.Mode mode = gateway.plan(botId, profileOverride, purpose, confirmed, "").mode;
-          ToolLoop.Host host = new McpTools.Routing(new WebSearch.Routing(new RunnerHost(botId), webSearch(), mode, confirmed), kv, secrets, McpTools.LIVE, mode, confirmed, this::confirmTool, cancel);
-          tools = new ToolLoop(gateway, host).run(q, bindings);
+          try (McpTools.Routing host = new McpTools.Routing(new WebSearch.Routing(new RunnerHost(botId), webSearch(), mode, confirmed), kv, secrets, McpTools.LIVE, McpTools.LIVE_SSE, mode, confirmed, this::confirmTool, cancel)) {
+            tools = new ToolLoop(gateway, host).run(q, bindings);
+          }
           res = tools.last;
         } else res = gateway.run(q);
         JSONObject meta = new JSONObject().put("model_requested", res.plan.model).put("model_reported", res.reply.modelReported).put("latency_ms", tools != null ? tools.latencyMs : res.reply.latencyMs).put("streamed", res.reply.streamed).put("profile", res.plan.profile.name).put("profile_id", res.plan.profile.id);
