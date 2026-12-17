@@ -614,21 +614,65 @@ final class MoreScreens {
   private void mcpServers(LinearLayout body) {
     body.addView(ui.text("MCP SERVERS", 11, Ui.ACCENT));
     body.addView(ui.heading("Tools on this phone.", 28));
-    body.addView(ui.text("Add an MCP server that speaks Streamable HTTP or the older HTTP+SSE transport (VictorBots tries the newer one first): one running on this phone (for example in Termux, at http://127.0.0.1), on your home network, or online over https. Then choose, per bot, which of its tools the bot may use. Every call asks you first and shows the exact arguments; only tools the server marks read-only can be set to run without asking. Calls happen only in chats you start, on a profile with tool calls on, and your policy decides each server. What a tool returns goes to the bot's model provider. Servers that need an OAuth sign-in are not supported; a bearer token is.", 13, Ui.MUTED));
+    body.addView(ui.text("Add an MCP server that speaks Streamable HTTP or the older HTTP+SSE transport (VictorBots tries the newer one first): one running on this phone (for example in Termux, at http://127.0.0.1), on your home network, or online over https. Then choose, per bot, which of its tools the bot may use. Every call asks you first and shows the exact arguments; only tools the server marks read-only can be set to run without asking. Calls happen only in chats you start, on a profile with tool calls on, and your policy decides each server. What a tool returns goes to the bot's model provider. A server can use a bearer token, or an OAuth sign-in: tap Sign in and finish it in your browser (VictorBots never sees your password).", 13, Ui.MUTED));
     body.addView(ui.button("＋  Add an MCP server…", () -> mcpForm(null), true));
     List<JSONObject> bots = app.db.rows("SELECT id,name FROM bots ORDER BY id");
     for (McpTools.Server s : McpTools.servers(app.kv)) {
       LinearLayout c = ui.card(body);
       c.addView(ui.heading(s.id, 17));
-      c.addView(ui.text(s.url + (s.kind() == Policy.Kind.PC ? " · counts as your PC" : " · counts as cloud") + (app.secrets.has(s.secretId()) ? " · token stored" : "") + (s.pin.isEmpty() ? "" : " · pinned"), 12, Ui.MUTED));
+      String signIn = McpAuth.status(app.kv, app.secrets, s, System.currentTimeMillis());
+      c.addView(ui.text(s.url + (s.kind() == Policy.Kind.PC ? " · counts as your PC" : " · counts as cloud") + (!signIn.isEmpty() ? " · " + signIn : app.secrets.has(s.secretId()) ? " · token stored" : "") + (s.pin.isEmpty() ? "" : " · pinned"), 12, Ui.MUTED));
       for (JSONObject bot : bots) {
         McpTools.Grant g = McpTools.grant(app.db, bot.optLong("id"), s);
         if (!g.tools.isEmpty()) c.addView(ui.text(bot.optString("name") + ": " + String.join(", ", g.tools) + (g.noAsk.isEmpty() ? " (asks each time)" : " · without asking: " + String.join(", ", g.noAsk)), 12, Ui.ACCENT));
       }
       c.addView(ui.button("Choose tools for a bot…", () -> mcpPickBot(s), false));
+      c.addView(ui.button(McpAuth.signedIn(app.kv, s) ? "Sign in again" : "Sign in (OAuth)…", () -> mcpSignIn(s), false));
+      if (McpAuth.signedIn(app.kv, s))
+        c.addView(ui.button("Sign out", () -> ui.confirm("Sign out of “" + s.id + "”?", "Its tokens are deleted from this phone. Bots can't use it until you sign in again.", "Sign out", () -> { McpAuth.signOut(app.kv, app.secrets, s); h.refresh(); }), false));
       c.addView(ui.button("Edit server…", () -> mcpForm(s), false));
       c.addView(ui.button("Remove", () -> ui.confirm("Remove “" + s.id + "”?", "Its token is deleted and no bot can use it any more.", "Remove", () -> { McpTools.remove(app.kv, app.db, app.secrets, s.id); h.refresh(); }), false));
     }
+  }
+
+  /** Finds the server's sign-in page (in the background) and opens it in the browser; MainActivity takes the answer. */
+  private void mcpSignIn(McpTools.Server s) {
+    ui.toast("Finding the sign-in page for " + s.host() + "…");
+    app.runAsync(() -> {
+      try {
+        String url = McpAuth.begin(app.kv, app.secrets, s, McpAuth.LIVE, McpTools.LIVE, McpAuth.policy(app.profiles.globalMode(), true), System.currentTimeMillis());
+        h.act().runOnUiThread(() -> {
+          try {
+            h.act().startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addCategory(android.content.Intent.CATEGORY_BROWSABLE));
+            ui.toast("Finish the sign-in in your browser; it comes back here.");
+          } catch (android.content.ActivityNotFoundException e) {
+            ui.info("No browser", "This phone has no browser to open the sign-in page.");
+          }
+        });
+      } catch (Exception e) {
+        h.act().runOnUiThread(() -> ui.info("Could not start the sign-in", String.valueOf(e.getMessage())));
+      }
+    });
+  }
+
+  /** Called by MainActivity with the browser's answer. */
+  void mcpSignInReturned(String uri) {
+    app.runAsync(() -> {
+      String title, text;
+      try {
+        String id = McpAuth.finish(app.kv, app.secrets, uri, McpAuth.LIVE, McpAuth.policy(app.profiles.globalMode(), true), System.currentTimeMillis());
+        title = "Signed in";
+        text = "“" + id + "” is signed in. Choose its tools for a bot to use them.";
+      } catch (Exception e) {
+        title = "Sign-in not finished";
+        text = String.valueOf(e.getMessage());
+      }
+      String t = title, x = text;
+      h.act().runOnUiThread(() -> {
+        h.go("More", "mcp", 0);
+        ui.info(t, x);
+      });
+    });
   }
 
   private void mcpForm(McpTools.Server old) {
@@ -671,7 +715,7 @@ final class MoreScreens {
       ui.toast("Asking " + s.host() + " for its tools…");
       app.runAsync(() -> {
         try {
-          String token = app.secrets.read(s.secretId(), s.binding());
+          String token = McpAuth.token(app.kv, app.secrets, s, McpAuth.LIVE, McpAuth.policy(app.profiles.globalMode(), true), System.currentTimeMillis());
           List<JSONObject> tools;
           try (McpTools.Client client = new McpTools.Client(s, token, McpTools.LIVE, McpTools.LIVE_SSE)) {
             tools = client.tools();

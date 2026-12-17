@@ -158,8 +158,8 @@ public final class GatewayTest {
       if (!name.equals("Diagnostics.java") && !name.equals("Provider.java") && (src.contains("Provider.models(") || src.contains("Provider.ollamaInfo("))) { violations++; System.out.println("  discovery bypass in " + name); }
       // PackFetch is owner-initiated pack/index download (no model text, no keys, no Gateway).
       // WebSearch sends only a search query and McpTools only a tool call, never a model request; Policy decides
-      // each call (WebSearchTest, McpToolsTest).
-      if (src.contains("openConnection()") && !name.equals("Provider.java") && !name.equals("RunnerClient.java") && !name.equals("Connectors.java") && !name.equals("PackFetch.java") && !name.equals("WebSearch.java") && !name.equals("McpTools.java")) { violations++; System.out.println("  raw connection in " + name); }
+      // each call (WebSearchTest, McpToolsTest). McpAuth only signs in to an MCP server you chose, each host checked by Policy (McpAuthTest).
+      if (src.contains("openConnection()") && !name.equals("Provider.java") && !name.equals("RunnerClient.java") && !name.equals("Connectors.java") && !name.equals("PackFetch.java") && !name.equals("WebSearch.java") && !name.equals("McpTools.java") && !name.equals("McpAuth.java")) { violations++; System.out.println("  raw connection in " + name); }
     }
     T.eq("no inference path bypasses the Gateway", 0, violations);
     T.done();
