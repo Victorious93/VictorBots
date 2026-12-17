@@ -138,6 +138,15 @@ def verify_hosted_droidcommand(apk, version):
         raise ValueError("droidcommand: hosted APK must contain only x86_64 native libraries")
 
 
+def unique_report_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate fixture report field")
+        result[key] = value
+    return result
+
+
 def match_isolated_droidcommand_report(path, app, device_api):
     """Cross-check a locally generated verifier report; do not attest the report itself."""
     limit = 256 * 1024
@@ -149,7 +158,7 @@ def match_isolated_droidcommand_report(path, app, device_api):
     if len(raw) > limit:
         raise ValueError("droidcommand: fixture report exceeds size limit")
     try:
-        report = json.loads(raw)
+        report = json.loads(raw, object_pairs_hook=unique_report_object)
     except (ValueError, RecursionError):
         raise ValueError("droidcommand: invalid fixture report") from None
     if (not isinstance(report, dict)
@@ -157,7 +166,8 @@ def match_isolated_droidcommand_report(path, app, device_api):
             or app["min_sdk"] != 28 or app["native_abis"]
             or report.get("package") != app["package"]
             or report.get("version_name") != app["version_name"]
-            or report.get("min_sdk") != app["min_sdk"]
+            or type(report.get("min_sdk")) is not int
+            or report["min_sdk"] != app["min_sdk"]
             or report.get("native_libraries") is not False
             or report.get("device_tested") is not False
             or report.get("ci_payload_match") is not True
