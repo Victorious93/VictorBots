@@ -614,7 +614,7 @@ final class MoreScreens {
   private void mcpServers(LinearLayout body) {
     body.addView(ui.text("MCP SERVERS", 11, Ui.ACCENT));
     body.addView(ui.heading("Tools on this phone.", 28));
-    body.addView(ui.text("Add an MCP server that speaks Streamable HTTP: one running on this phone (for example in Termux, at http://127.0.0.1), on your home network, or online over https. Then choose, per bot, which of its tools the bot may use. Every call asks you first and shows the exact arguments; only tools the server marks read-only can be set to run without asking. Calls happen only in chats you start, on a profile with tool calls on, and your policy decides each server. What a tool returns goes to the bot's model provider. Servers that need an OAuth sign-in are not supported; a bearer token is.", 13, Ui.MUTED));
+    body.addView(ui.text("Add an MCP server that speaks Streamable HTTP or the older HTTP+SSE transport (VictorBots tries the newer one first): one running on this phone (for example in Termux, at http://127.0.0.1), on your home network, or online over https. Then choose, per bot, which of its tools the bot may use. Every call asks you first and shows the exact arguments; only tools the server marks read-only can be set to run without asking. Calls happen only in chats you start, on a profile with tool calls on, and your policy decides each server. What a tool returns goes to the bot's model provider. Servers that need an OAuth sign-in are not supported; a bearer token is.", 13, Ui.MUTED));
     body.addView(ui.button("＋  Add an MCP server…", () -> mcpForm(null), true));
     List<JSONObject> bots = app.db.rows("SELECT id,name FROM bots ORDER BY id");
     for (McpTools.Server s : McpTools.servers(app.kv)) {
@@ -672,7 +672,10 @@ final class MoreScreens {
       app.runAsync(() -> {
         try {
           String token = app.secrets.read(s.secretId(), s.binding());
-          List<JSONObject> tools = new McpTools.Client(s, token, McpTools.LIVE).tools();
+          List<JSONObject> tools;
+          try (McpTools.Client client = new McpTools.Client(s, token, McpTools.LIVE, McpTools.LIVE_SSE)) {
+            tools = client.tools();
+          }
           h.act().runOnUiThread(() -> mcpPickTools(s, bot, names[w], tools));
         } catch (Exception e) {
           h.act().runOnUiThread(() -> ui.info("Could not list the tools", String.valueOf(e.getMessage())));
