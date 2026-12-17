@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Character card import fully off the UI thread (no schema change) — 2026-12-17
+
+`CardScreen.read(bytes)` now parses the picked card file and decodes the small preview of its image inside `MainActivity.offMain`, so `onFile` only stores the result and the review screen shows the already-decoded preview instead of decoding the PNG on every redraw. **Create this bot** saves the bot and, when chosen, decodes and re-encodes the card image as the avatar in `offMain` too; a second tap while it works does nothing, and the button reads "Creating…". `offMain` is now package-private so the card screen can use it.
+
+* Ran: `bash scripts/test-jvm.sh` (68 suites, 0 failed) on top of `10abd7e`; `PickerIoTest` now 15 checks (6 new: parse and preview in `read`, nothing decoded in `onFile` or the review, create's save and avatar inside `offMain`, the double-tap guard, `creating` cleared on success and on failure), `CharacterCardTest` 99 checks unchanged.
+* Not run: no emulator, device or Android build here (CI builds the APK). No card was imported on a phone.
 ## Markdown link-target edge cases (tests only) — 2026-12-17
 
 New `tests/jvm/MarkdownUrlTest.java` (34 checks). `Markdown.safeUrl`, `hostOf` and the mismatch flag had a list of hostile targets in `MarkdownTest`; this adds the boundaries it did not pin. Covered: port 1 and 65535 allowed, 0, 65536, six digits and a signed port refused; IPv6 literals (with and without a port, missing bracket, text after the bracket, empty port, port 0); where the authority ends (query or fragment directly after the host, `@` after the path or in the query is not credentials, trailing-dot host, empty host with a port, `https:` alone, null and blank, trimming); `hostOf` for IPv6 and stopping at `?` and `#`; the mismatch flag (subdomain trick, label with a path, same host with another port or case, sentence labels, a flagged link is still a link, a refused target is never a link). No production code changed.

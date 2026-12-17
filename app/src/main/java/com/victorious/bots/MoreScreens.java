@@ -66,8 +66,8 @@ final class MoreScreens {
     }
   }
 
-  void cardFile(byte[] bytes) {
-    cards.onFile(bytes);
+  void cardFile(CardScreen.Read read) {
+    cards.onFile(read);
     h.go("More", "cards", 0);
   }
 
