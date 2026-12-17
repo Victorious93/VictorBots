@@ -1,6 +1,8 @@
 package com.victorious.bots;
 
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -13,7 +15,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * MCP servers the phone itself talks to (Streamable HTTP transport, JSON-RPC 2.0), so a bot's model can
+ * MCP servers the phone itself talks to (Streamable HTTP transport, JSON-RPC 2.0, and the older HTTP+SSE
+ * transport of protocol 2024-11-05 as a fallback), so a bot's model can
  * use their tools during a chat you started, without the PC runner. Every call still runs inside
  * {@link ToolLoop}: owner-initiated chat only, a profile with tool calls on, bounded, results quoted as untrusted.
  *
@@ -34,7 +37,7 @@ public final class McpTools {
   public static final String WORKSPACE = "phone";
   /** Workspace suffix listing tools that run without asking: "phone;noask=a,b". */
   static final String NOASK = ";noask=";
-  public static final String PROTOCOL = "2025-06-18";
+  public static final String PROTOCOL = "2025-06-18", LEGACY_PROTOCOL = "2024-11-05";
   public static final int MAX_SERVERS = 12, MAX_TOOLS = 64, MAX_BYTES = 1024 * 1024, MAX_PAGES = 4;
   static final long SECRET_BASE = -2_000_000_000L;
   static final String K_SERVERS = "mcp_servers";
@@ -231,34 +234,119 @@ public final class McpTools {
 
   public static final Http LIVE = McpTools::post;
 
-  /** One server's session for one chat request. Not thread-safe; ToolLoop calls it from one thread. */
-  public static final class Client {
+  /** The older HTTP+SSE transport's long-lived event stream, replaced in tests. */
+  public interface Sse {
+    Events open(String url, Map<String, String> headers, String pin) throws Exception;
+  }
+
+  /** Server-sent events in arrival order. {@link #next} returns null when the stream ends. */
+  public interface Events extends Closeable {
+    Event next() throws IOException;
+  }
+
+  public static final class Event {
+    public final String name, data;
+
+    public Event(String name, String data) {
+      this.name = name;
+      this.data = data;
+    }
+  }
+
+  public static final Sse LIVE_SSE = McpTools::openEvents;
+
+  /** Why the new transport's start failed in a way that means "try the older transport". */
+  private static final class Fallback extends Exception {
+    Fallback(int status) {
+      super("HTTP " + status);
+    }
+  }
+
+  /**
+   * One server's session for one chat request. Not thread-safe; ToolLoop calls it from one thread. Close it when the
+   * request ends: with the older transport it holds an open event stream.
+   */
+  public static final class Client implements Closeable {
     private final Server server;
     private final String token;
     private final Http http;
-    private String session = "", version = PROTOCOL;
+    private final Sse sse;
+    private String session = "", version = PROTOCOL, endpoint = "";
+    private Events events;
     private boolean ready;
     private int nextId = 1;
 
+    /** Streamable HTTP only. */
     public Client(Server server, String token, Http http) {
+      this(server, token, http, null);
+    }
+
+    /**
+     * Streamable HTTP first; when {@code sse} is set and the server answers the first POST with a 4xx other than
+     * 401, 403 or 429, the older HTTP+SSE transport, as the MCP specification's compatibility section describes.
+     */
+    public Client(Server server, String token, Http http, Sse sse) {
       this.server = server;
       this.token = token == null ? "" : token;
       this.http = http;
+      this.sse = sse;
+    }
+
+    /** True once the older HTTP+SSE transport is in use. */
+    public boolean legacy() {
+      return events != null;
     }
 
     private void start() throws Exception {
       if (ready) return;
-      JSONObject init =
-          rpc(
-              "initialize",
-              new JSONObject()
-                  .put("protocolVersion", PROTOCOL)
-                  .put("capabilities", new JSONObject())
-                  .put("clientInfo", new JSONObject().put("name", "VictorBots").put("version", "0.2.0")));
-      String v = init.optString("protocolVersion", PROTOCOL);
+      JSONObject init;
+      try {
+        init = rpc("initialize", initParams(PROTOCOL));
+      } catch (Fallback f) {
+        openLegacy();
+        init = rpc("initialize", initParams(LEGACY_PROTOCOL));
+      }
+      String v = init.optString("protocolVersion", version);
       if (v.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) version = v;
       notifyInitialized();
       ready = true;
+    }
+
+    private static JSONObject initParams(String protocol) throws JSONException {
+      return new JSONObject()
+          .put("protocolVersion", protocol)
+          .put("capabilities", new JSONObject())
+          .put("clientInfo", new JSONObject().put("name", "VictorBots").put("version", "0.2.0"));
+    }
+
+    /** GETs the server address for its event stream and waits for the {@code endpoint} event naming where to POST. */
+    private void openLegacy() throws Exception {
+      version = LEGACY_PROTOCOL;
+      Map<String, String> h = new LinkedHashMap<>();
+      h.put("Accept", "text/event-stream");
+      if (!token.isEmpty()) h.put("Authorization", "Bearer " + token);
+      events = sse.open(server.url, h, server.pin);
+      for (int i = 0; i < 16; i++) {
+        Event e = events.next();
+        if (e == null) break;
+        if (e.name.equals("endpoint")) {
+          endpoint = legacyEndpoint(server.url, e.data);
+          return;
+        }
+      }
+      close();
+      throw new IllegalStateException("the server does not speak MCP over HTTP (no endpoint event)");
+    }
+
+    @Override
+    public void close() {
+      Events e = events;
+      if (e == null) return;
+      try {
+        e.close();
+      } catch (IOException ignored) {
+        // closing a finished stream
+      }
     }
 
     /** {@code tools/list}: name, description, input schema and the server's read-only hint. */
@@ -291,15 +379,17 @@ public final class McpTools {
 
     private void notifyInitialized() throws Exception {
       JSONObject msg = new JSONObject().put("jsonrpc", "2.0").put("method", "notifications/initialized");
-      Response res = http.send(server.url, msg.toString(), headers(), server.pin);
+      Response res = http.send(legacy() ? endpoint : server.url, msg.toString(), headers(), server.pin);
       if (res.status >= 300) throw new IllegalStateException("the server refused the start (HTTP " + res.status + ")");
     }
 
     private JSONObject rpc(String method, JSONObject params) throws Exception {
       int id = nextId++;
       JSONObject msg = new JSONObject().put("jsonrpc", "2.0").put("id", id).put("method", method).put("params", params);
+      if (legacy()) return unwrap(legacyRpc(id, msg), id);
       Response res = http.send(server.url, msg.toString(), headers(), server.pin);
       if (res.status == 401 || res.status == 403) throw new IllegalStateException("the server refused access (HTTP " + res.status + "); check its token");
+      if (!ready && sse != null && method.equals("initialize") && res.status >= 400 && res.status < 500 && res.status != 429) throw new Fallback(res.status);
       if (res.status == 404 && !session.isEmpty()) throw new IllegalStateException("the server ended the session (HTTP 404)");
       if (res.status < 200 || res.status >= 300) throw new IllegalStateException("HTTP " + res.status);
       if (!res.session.isEmpty() && session.isEmpty()) {
@@ -307,6 +397,29 @@ public final class McpTools {
         session = res.session;
       }
       JSONObject reply = res.type.toLowerCase(Locale.ROOT).startsWith("text/event-stream") ? fromEvents(res.body, id) : new JSONObject(res.body);
+      return unwrap(reply, id);
+    }
+
+    /** Older transport: POST to the endpoint (any 2xx, usually 202), then the answer arrives as a {@code message} event. */
+    private JSONObject legacyRpc(int id, JSONObject msg) throws Exception {
+      Response res = http.send(endpoint, msg.toString(), headers(), server.pin);
+      if (res.status == 401 || res.status == 403) throw new IllegalStateException("the server refused access (HTTP " + res.status + "); check its token");
+      if (res.status < 200 || res.status >= 300) throw new IllegalStateException("HTTP " + res.status);
+      for (int seen = 0; seen < 256; seen++) {
+        Event e = events.next();
+        if (e == null) break;
+        if (!e.name.equals("message")) continue;
+        try {
+          JSONObject o = new JSONObject(e.data);
+          if (o.optInt("id", -1) == id && (o.has("result") || o.has("error"))) return o;
+        } catch (JSONException ignored) {
+          // not JSON: skip this event
+        }
+      }
+      throw new IllegalStateException("the server's event stream ended without an answer");
+    }
+
+    private JSONObject unwrap(JSONObject reply, int id) {
       if (reply.optInt("id", -1) != id) throw new IllegalStateException("the server's answer did not match the request");
       JSONObject err = reply.optJSONObject("error");
       if (err != null) throw new IllegalStateException("the server answered with an error: " + Redact.snippet(err.optString("message"), 160));
@@ -319,7 +432,7 @@ public final class McpTools {
       Map<String, String> h = new LinkedHashMap<>();
       h.put("Content-Type", "application/json");
       h.put("Accept", "application/json, text/event-stream");
-      if (ready || !session.isEmpty()) h.put("MCP-Protocol-Version", version);
+      if (!legacy() && (ready || !session.isEmpty())) h.put("MCP-Protocol-Version", version);
       if (!session.isEmpty()) h.put("Mcp-Session-Id", session);
       if (!token.isEmpty()) h.put("Authorization", "Bearer " + token);
       return h;
@@ -345,6 +458,127 @@ public final class McpTools {
       }
     }
     throw new IllegalStateException("the server's event stream ended without an answer");
+  }
+
+  /**
+   * The older transport's POST address from its {@code endpoint} event: a relative or absolute address that must
+   * stay on the server's own origin (same scheme, host and port), with no user info or fragment. Anything else is
+   * refused, so a server cannot send the phone's calls, or its token, somewhere else.
+   */
+  public static String legacyEndpoint(String serverUrl, String data) {
+    String d = data == null ? "" : data.trim();
+    if (d.isEmpty() || d.length() > 2048 || !d.matches("[\\x21-\\x7e]+")) throw new IllegalStateException("the server's endpoint event is unusable");
+    URI base, u;
+    try {
+      base = new URI(serverUrl);
+      u = base.resolve(new URI(d));
+    } catch (Exception e) {
+      throw new IllegalStateException("the server's endpoint event is not an address");
+    }
+    if (u.getRawUserInfo() != null || u.getRawFragment() != null) throw new IllegalStateException("the server's endpoint has a user name or # part");
+    if (!Hosts.origin(u.toString()).equalsIgnoreCase(Hosts.origin(serverUrl)) || !String.valueOf(u.getScheme()).equalsIgnoreCase(base.getScheme()))
+      throw new IllegalStateException("the server's endpoint points to another address (" + Redact.snippet(String.valueOf(u.getHost()), 60) + "), which is not used");
+    return u.toString();
+  }
+
+  /** Reads server-sent events from a stream: {@code event:} and {@code data:} lines, comments skipped, bounded. */
+  public static final class EventReader implements Events {
+    private final InputStream in;
+    private final Closeable onClose;
+    private long total;
+    private final long maxTotal;
+
+    public EventReader(InputStream in, Closeable onClose, long maxTotal) {
+      this.in = in;
+      this.onClose = onClose;
+      this.maxTotal = maxTotal;
+    }
+
+    @Override
+    public Event next() throws IOException {
+      String name = "message";
+      StringBuilder data = null;
+      while (true) {
+        String line = line();
+        if (line == null) return data == null ? null : new Event(name, data.toString());
+        if (line.isEmpty()) {
+          if (data != null) return new Event(name, data.toString());
+          name = "message";
+          continue;
+        }
+        if (line.startsWith(":")) continue;
+        int c = line.indexOf(':');
+        String field = c < 0 ? line : line.substring(0, c);
+        String value = c < 0 ? "" : line.substring(c + 1).startsWith(" ") ? line.substring(c + 2) : line.substring(c + 1);
+        if (field.equals("event")) name = value.isEmpty() ? "message" : value;
+        else if (field.equals("data")) {
+          if (data == null) data = new StringBuilder();
+          else data.append('\n');
+          if (data.length() + value.length() > MAX_BYTES) throw new IOException("an event was larger than " + (MAX_BYTES / 1024) + " KB");
+          data.append(value);
+        }
+      }
+    }
+
+    /** One line without its end (LF, CR or CRLF); null at the end of the stream. */
+    private String line() throws IOException {
+      ByteArrayOutputStream b = new ByteArrayOutputStream();
+      while (true) {
+        int ch = in.read();
+        if (ch < 0) return b.size() == 0 ? null : b.toString("UTF-8");
+        if (++total > maxTotal) throw new IOException("the event stream was larger than " + (maxTotal / 1024) + " KB");
+        if (ch == '\n') return b.toString("UTF-8");
+        if (ch == '\r') {
+          in.mark(1);
+          int n = in.read();
+          if (n != '\n' && n >= 0) in.reset();
+          return b.toString("UTF-8");
+        }
+        if (b.size() >= MAX_BYTES) throw new IOException("an event line was larger than " + (MAX_BYTES / 1024) + " KB");
+        b.write(ch);
+      }
+    }
+
+    @Override
+    public void close() throws IOException {
+      try {
+        in.close();
+      } finally {
+        if (onClose != null) onClose.close();
+      }
+    }
+  }
+
+  /** GET for the older transport's event stream: same rules as {@link #post}, 30 s per read, 8 MB in all. */
+  static Events openEvents(String url, Map<String, String> headers, String pin) throws Exception {
+    URI u = new URI(url);
+    boolean plain = "http".equalsIgnoreCase(u.getScheme());
+    if (plain && !Hosts.isLoopback(u.getHost())) throw new IllegalArgumentException("plain http only to this phone");
+    if (!plain && !"https".equalsIgnoreCase(u.getScheme())) throw new IllegalArgumentException("only https");
+    HttpURLConnection c = (HttpURLConnection) u.toURL().openConnection();
+    boolean ok = false;
+    try {
+      if (c instanceof HttpsURLConnection && pin != null && !pin.isEmpty()) {
+        ((HttpsURLConnection) c).setSSLSocketFactory(Tls.pinnedFactory(pin));
+        ((HttpsURLConnection) c).setHostnameVerifier(Tls.PIN_ONLY);
+      }
+      c.setInstanceFollowRedirects(false);
+      c.setUseCaches(false);
+      c.setConnectTimeout(8000);
+      c.setReadTimeout(30000);
+      c.setRequestMethod("GET");
+      for (Map.Entry<String, String> h : headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
+      int status = c.getResponseCode();
+      if (status == 401 || status == 403) throw new IllegalStateException("the server refused access (HTTP " + status + "); check its token");
+      if (status >= 300 && status < 400) throw new IllegalStateException("the server answered with a redirect, which is not followed");
+      String type = c.getContentType() == null ? "" : c.getContentType().toLowerCase(Locale.ROOT);
+      if (status != 200 || !type.startsWith("text/event-stream")) throw new IllegalStateException("the server does not speak MCP over HTTP (HTTP " + status + ")");
+      Events e = new EventReader(new java.io.BufferedInputStream(c.getInputStream()), c::disconnect, 8L * MAX_BYTES);
+      ok = true;
+      return e;
+    } finally {
+      if (!ok) c.disconnect();
+    }
   }
 
   /** Text for the model: text items as written, other items named but not passed on. */
@@ -429,11 +663,12 @@ public final class McpTools {
    * Sends {@code phone-mcp-*} connectors to the phone's MCP client and everything else to {@code next}
    * (web search, then the PC runner).
    */
-  public static final class Routing implements ToolLoop.Host {
+  public static final class Routing implements ToolLoop.Host, Closeable {
     private final ToolLoop.Host next;
     private final KV kv;
     private final Secrets secrets;
     private final Http http;
+    private final Sse sse;
     private final Policy.Mode mode;
     private final boolean ownerConfirmed;
     private final Confirm confirm;
@@ -442,10 +677,16 @@ public final class McpTools {
     private final Map<String, Set<String>> readOnly = new HashMap<>();
 
     public Routing(ToolLoop.Host next, KV kv, Secrets secrets, Http http, Policy.Mode mode, boolean ownerConfirmed, Confirm confirm, Provider.Cancel cancel) {
+      this(next, kv, secrets, http, null, mode, ownerConfirmed, confirm, cancel);
+    }
+
+    /** With {@code sse} set, servers on the older HTTP+SSE transport work too. Close it when the request ends. */
+    public Routing(ToolLoop.Host next, KV kv, Secrets secrets, Http http, Sse sse, Policy.Mode mode, boolean ownerConfirmed, Confirm confirm, Provider.Cancel cancel) {
       this.next = next;
       this.kv = kv;
       this.secrets = secrets;
       this.http = http;
+      this.sse = sse;
       this.mode = mode;
       this.ownerConfirmed = ownerConfirmed;
       this.confirm = confirm;
@@ -467,7 +708,7 @@ public final class McpTools {
         } catch (SecurityException e) {
           throw new IllegalStateException("the stored token no longer matches this server's address or pin; enter it again");
         }
-        c = new Client(s, token, http);
+        c = new Client(s, token, http, sse);
         clients.put(s.id, c);
       }
       return c;
@@ -508,6 +749,13 @@ public final class McpTools {
         if (confirm == null || !confirm.allow(s.id, tool, shown, cancel)) return result(true, "Not run: the owner did not allow this call. Do not retry it; say what you would have done instead.");
       }
       return client(s).call(tool, args);
+    }
+
+    /** Ends every open event stream (older transport). Safe to call more than once. */
+    @Override
+    public void close() {
+      for (Client c : clients.values()) c.close();
+      clients.clear();
     }
   }
 
