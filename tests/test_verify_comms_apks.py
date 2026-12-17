@@ -355,6 +355,24 @@ print("V2 Signer: certificate SHA-256 digest: " + pins[apk.stem])
                 self.assertEqual(1, result.returncode, result.stderr)
                 self.assertEqual("", result.stdout)
 
+    def test_arm_acceptance_refuses_ambiguous_report_fields(self):
+        self.fake_zip("droidcommand", "classes.dex")
+        flags = ["--acceptance-preflight", "--device-abi", "arm64-v8a", "--device-api", "34",
+                 *self.archive_pins()]
+        for name, prefix, overrides in (
+            ("duplicate field", '{"device_tested": true, ', {}),
+            ("noninteger minimum API", "", {"min_sdk": 28.0}),
+        ):
+            with self.subTest(name=name):
+                args = self.report_args(34, **overrides)
+                path = Path(args[1])
+                if prefix:
+                    path.write_text(prefix + path.read_text(encoding="utf-8")[1:], encoding="utf-8")
+                result = self.invoke(hosted=False, extra=flags + args)
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertEqual("", result.stdout)
+                self.assertIn("fixture report", result.stderr)
+
     def test_arm_acceptance_requires_independent_evidence_archive_pin(self):
         self.fake_zip("droidcommand", "classes.dex")
         flags = ["--acceptance-preflight", "--device-abi", "arm64-v8a", "--device-api", "34",
