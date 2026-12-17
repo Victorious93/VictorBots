@@ -1527,7 +1527,7 @@ public final class MainActivity extends Activity implements Host {
         }
         else if (request == CARD && data.getData() != null) {
           Uri picked = data.getData();
-          offMain("Reading the card…", () -> readBoundedBytes(picked, CharacterCard.MAX_FILE), more::cardFile, e -> more.cardReadFailed(e.getMessage()));
+          offMain("Reading the card…", () -> CardScreen.read(readBoundedBytes(picked, CharacterCard.MAX_FILE)), more::cardFile, e -> more.cardReadFailed(e.getMessage()));
         }
         else if (request == SAVE_ARTIFACT && data.getData() != null && artifactToSave != null) {
           Uri dest = data.getData();
@@ -1625,7 +1625,7 @@ public final class MainActivity extends Activity implements Host {
    * Runs file work for a picker result on a background thread, then hands its result to the UI thread.
    * Nothing is shown if this screen has closed meanwhile; an error goes to {@code failed}.
    */
-  private <T> void offMain(String busy, java.util.concurrent.Callable<T> work, java.util.function.Consumer<T> done, java.util.function.Consumer<Exception> failed) {
+  <T> void offMain(String busy, java.util.concurrent.Callable<T> work, java.util.function.Consumer<T> done, java.util.function.Consumer<Exception> failed) {
     ui.toast(busy);
     app.runAsync(() -> {
       T result = null;
