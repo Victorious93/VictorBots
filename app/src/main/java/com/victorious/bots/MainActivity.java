@@ -99,6 +99,19 @@ public final class MainActivity extends Activity implements Host {
     handleQuickAsk(in);
     handleRoutineOpen(in);
     handleShareOpen(in);
+    handleSignInReturn(in);
+  }
+
+  /**
+   * The browser coming back from an MCP server's OAuth sign-in. Only the address is taken; McpAuth checks it against
+   * the sign-in started here (one-time state, 10 minutes), so another app sending this intent achieves nothing.
+   */
+  private void handleSignInReturn(Intent in) {
+    if (in == null || !Intent.ACTION_VIEW.equals(in.getAction()) || in.getData() == null) return;
+    String uri = in.getDataString();
+    setIntent(new Intent());
+    if (!McpAuth.isReturn(uri)) return;
+    more.mcpSignInReturned(uri);
   }
 
   /**
