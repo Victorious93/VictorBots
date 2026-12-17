@@ -133,6 +133,7 @@ public final class McpTools {
     for (Iterator<Server> it = all.iterator(); it.hasNext(); ) {
       Server s = it.next();
       if (s.id.equals(id)) {
+        McpAuth.signOut(kv, secrets, s);
         secrets.remove(s.secretId());
         db.update("DELETE FROM bot_connectors WHERE connector=?", s.connector());
         it.remove();
@@ -229,7 +230,7 @@ public final class McpTools {
 
   public static final class Response {
     public int status;
-    public String type = "", session = "", body = "";
+    public String type = "", session = "", body = "", auth = "";
   }
 
   public static final Http LIVE = McpTools::post;
@@ -388,6 +389,8 @@ public final class McpTools {
       JSONObject msg = new JSONObject().put("jsonrpc", "2.0").put("id", id).put("method", method).put("params", params);
       if (legacy()) return unwrap(legacyRpc(id, msg), id);
       Response res = http.send(server.url, msg.toString(), headers(), server.pin);
+      if (res.status == 401 && McpAuth.challenge(res.auth).containsKey("resource_metadata"))
+        throw new IllegalStateException("the server needs a sign-in: tap Sign in for " + server.id + " in More → MCP servers on this phone");
       if (res.status == 401 || res.status == 403) throw new IllegalStateException("the server refused access (HTTP " + res.status + "); check its token");
       if (!ready && sse != null && method.equals("initialize") && res.status >= 400 && res.status < 500 && res.status != 429) throw new Fallback(res.status);
       if (res.status == 404 && !session.isEmpty()) throw new IllegalStateException("the server ended the session (HTTP 404)");
@@ -630,6 +633,8 @@ public final class McpTools {
       r.type = c.getContentType() == null ? "" : c.getContentType();
       String sid = c.getHeaderField("Mcp-Session-Id");
       r.session = sid == null ? "" : sid.trim();
+      String www = c.getHeaderField("WWW-Authenticate");
+      r.auth = www == null ? "" : www;
       if (r.status >= 300 && r.status < 400) throw new IllegalStateException("the server answered with a redirect, which is not followed");
       InputStream in = r.status >= 400 ? c.getErrorStream() : c.getInputStream();
       r.body = in == null ? "" : read(in);
@@ -654,6 +659,11 @@ public final class McpTools {
 
   // ------------------------------------------------------------------ routing
 
+  /** The token to send to a server ("" for none). */
+  public interface TokenSource {
+    String token(Server s) throws Exception;
+  }
+
   /** Asks the owner, on screen, whether one tool call may run. Must answer false when nobody can see it. */
   public interface Confirm {
     boolean allow(String server, String tool, String argsJson, Provider.Cancel cancel);
@@ -675,6 +685,7 @@ public final class McpTools {
     private final Provider.Cancel cancel;
     private final Map<String, Client> clients = new HashMap<>();
     private final Map<String, Set<String>> readOnly = new HashMap<>();
+    private TokenSource tokens;
 
     public Routing(ToolLoop.Host next, KV kv, Secrets secrets, Http http, Policy.Mode mode, boolean ownerConfirmed, Confirm confirm, Provider.Cancel cancel) {
       this(next, kv, secrets, http, null, mode, ownerConfirmed, confirm, cancel);
@@ -699,15 +710,23 @@ public final class McpTools {
       return s;
     }
 
+    /** Where tokens come from: by default the stored bearer token; BotApp passes one that refreshes OAuth sign-ins. */
+    public Routing withTokens(TokenSource t) {
+      tokens = t;
+      return this;
+    }
+
     private Client client(Server s) throws Exception {
       Client c = clients.get(s.id);
       if (c == null) {
         String token;
-        try {
-          token = secrets.read(s.secretId(), s.binding());
-        } catch (SecurityException e) {
-          throw new IllegalStateException("the stored token no longer matches this server's address or pin; enter it again");
-        }
+        if (tokens != null) token = tokens.token(s);
+        else
+          try {
+            token = secrets.read(s.secretId(), s.binding());
+          } catch (SecurityException e) {
+            throw new IllegalStateException("the stored token no longer matches this server's address or pin; enter it again");
+          }
         c = new Client(s, token, http, sse);
         clients.put(s.id, c);
       }
