@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## Markdown link-target edge cases (tests only) — 2026-12-17
+
+New `tests/jvm/MarkdownUrlTest.java` (34 checks). `Markdown.safeUrl`, `hostOf` and the mismatch flag had a list of hostile targets in `MarkdownTest`; this adds the boundaries it did not pin. Covered: port 1 and 65535 allowed, 0, 65536, six digits and a signed port refused; IPv6 literals (with and without a port, missing bracket, text after the bracket, empty port, port 0); where the authority ends (query or fragment directly after the host, `@` after the path or in the query is not credentials, trailing-dot host, empty host with a port, `https:` alone, null and blank, trimming); `hostOf` for IPv6 and stopping at `?` and `#`; the mismatch flag (subdomain trick, label with a path, same host with another port or case, sentence labels, a flagged link is still a link, a refused target is never a link). No production code changed.
+* Ran: the new test compiled with `Markdown`, `MathText` and `T` and run with the system JDK (34 passed, 0 failed). Deliberate break: allowing ports 0 to 99999 failed 3 checks, then was reverted. Removing the `@` check alone did not fail any check, because the port check also refuses `host:80@evil/`; the two checks are redundant for that input.
+* Not run: `bash scripts/test-jvm.sh` for the whole suite (CI runs it), Android parts, instrumentation tests, a device.
+* Not changed, noted: `safeUrl` accepts non-ASCII letters and punctuation in the host (for example U+3002, which browsers treat as a dot), so a look-alike host is a link; the mismatch flag only compares the visible label's host with the target's, so it is a warning and not a homograph defence. Not tested here as a requirement.
+
 ## Router.route edge cases (tests only) — 2026-12-17
 
 New `tests/jvm/RouterRouteTest.java` (24 checks). `Router.parse` and `Router.heuristic` have `RouterTest`; `Router.route` (the live Chief of Staff routing call) was covered only indirectly by `TeamTest`. Covered: a usable model reply is used and reaches the PC with its token; the roster leaves out muted members; the usage row has purpose `ROUTING`; under PC_PREFERRED and PC_ONLY a cloud profile is never called for routing and the heuristic answers with an honest "routing call not used" line; a provider error is one attempt (no retry) and falls back with a bounded line; replies naming no listed speaker (prose, unknown id, muted id) fall back with their own wording; a DroidCommand bot is never asked to route. No production code changed.
