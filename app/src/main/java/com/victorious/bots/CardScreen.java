@@ -22,7 +22,8 @@ final class CardScreen {
   private CharacterCard.Card card;
   private CharacterCard.BotDraft draft;
   private byte[] png;
-  private boolean useAvatar;
+  private Bitmap previewBmp;
+  private boolean useAvatar, creating;
   private String error = "", pasted = "";
 
   CardScreen(Host h) {
@@ -39,16 +40,46 @@ final class CardScreen {
         .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/json", "image/png", "text/plain", "application/octet-stream"});
   }
 
-  /** Called by MainActivity with the chosen file's bytes (at most {@link CharacterCard#MAX_FILE}). */
-  void onFile(byte[] bytes) {
-    reset();
-    try {
-      card = CharacterCard.fromFile(bytes);
-      draft = CharacterCard.toBot(card);
-      if (CharacterCard.isPng(bytes)) png = bytes;
-    } catch (CharacterCard.CardException e) {
-      error = e.getMessage();
+  /** A picked card file, parsed and mapped, with the small preview of its image already decoded. */
+  static final class Read {
+    final CharacterCard.Card card;
+    final CharacterCard.BotDraft draft;
+    final byte[] png;
+    final Bitmap preview;
+    final String error;
+
+    private Read(CharacterCard.Card card, CharacterCard.BotDraft draft, byte[] png, Bitmap preview, String error) {
+      this.card = card;
+      this.draft = draft;
+      this.png = png;
+      this.preview = preview;
+      this.error = error;
     }
+  }
+
+  /**
+   * Parses the chosen file's bytes (at most {@link CharacterCard#MAX_FILE}) and decodes the image preview. MainActivity
+   * runs this off the UI thread, so a large PNG never stalls the screen; nothing here saves anything.
+   */
+  static Read read(byte[] bytes) {
+    try {
+      CharacterCard.Card c = CharacterCard.fromFile(bytes);
+      CharacterCard.BotDraft d = CharacterCard.toBot(c);
+      byte[] p = CharacterCard.isPng(bytes) ? bytes : null;
+      return new Read(c, d, p, p == null ? null : preview(p), "");
+    } catch (CharacterCard.CardException e) {
+      return new Read(null, null, null, null, e.getMessage());
+    }
+  }
+
+  /** Called on the UI thread with what {@link #read} found. */
+  void onFile(Read r) {
+    reset();
+    card = r.card;
+    draft = r.draft;
+    png = r.png;
+    previewBmp = r.preview;
+    error = r.error;
   }
 
   void onReadFailed(String why) {
@@ -60,6 +91,7 @@ final class CardScreen {
     card = null;
     draft = null;
     png = null;
+    previewBmp = null;
     useAvatar = false;
     error = "";
   }
@@ -112,7 +144,7 @@ final class CardScreen {
     if (png != null) {
       LinearLayout av = ui.card(body);
       av.addView(ui.text("AVATAR", 11, Ui.ACCENT));
-      Bitmap bmp = preview(png);
+      Bitmap bmp = previewBmp;
       if (bmp != null) {
         ImageView iv = new ImageView(h.act());
         iv.setImageBitmap(bmp);
@@ -131,7 +163,7 @@ final class CardScreen {
     TextView t = ui.text(CharacterCard.review(card, draft), 13, Ui.FG);
     t.setTextIsSelectable(true);
     c.addView(t);
-    body.addView(ui.button("Create this bot", this::create, true));
+    body.addView(ui.button(creating ? "Creating…" : "Create this bot", this::create, true));
     body.addView(ui.button("Cancel", () -> { reset(); h.refresh(); }, false));
   }
 
@@ -146,26 +178,36 @@ final class CardScreen {
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
   }
 
-  /** The only place a card becomes a bot: after the owner's tap, through the normal bot save. */
+  /**
+   * The only place a card becomes a bot: after the owner's tap, through the normal bot save. The save and the avatar's
+   * decode and re-encode run off the UI thread; a second tap while it works does nothing.
+   */
   private void create() {
+    if (creating || draft == null) return;
+    creating = true;
     CharacterCard.BotDraft d = draft;
     byte[] image = useAvatar ? png : null;
-    try {
+    MainActivity m = (MainActivity) h.act();
+    h.refresh();
+    m.offMain("Creating the bot…", () -> {
       long id = app.store.saveBot(0, CharacterCard.uniqueName(app.db, d.name), d.description, d.instructions, d.symbol);
-      String note = "";
       if (image != null) {
         try {
-          ((MainActivity) h.act()).saveAvatarBytes(image, id);
-        } catch (Exception e) {
-          note = " The image could not be used as its avatar, so it has the default symbol.";
+          m.saveAvatarBytes(image, id);
+        } catch (Exception | OutOfMemoryError e) {
+          return " The image could not be used as its avatar, so it has the default symbol.";
         }
       }
+      return "";
+    }, note -> {
+      creating = false;
       reset();
       pasted = "";
       h.go("Bots", "", 0);
       ui.info("Bot created", "\u201c" + d.name + "\u201d is in your bots list." + note);
-    } catch (Exception e) {
+    }, e -> {
+      creating = false;
       h.error(e);
-    }
+    });
   }
 }
