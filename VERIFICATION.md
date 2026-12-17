@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Router.route edge cases (tests only) — 2026-12-17
+
+New `tests/jvm/RouterRouteTest.java` (24 checks). `Router.parse` and `Router.heuristic` have `RouterTest`; `Router.route` (the live Chief of Staff routing call) was covered only indirectly by `TeamTest`. Covered: a usable model reply is used and reaches the PC with its token; the roster leaves out muted members; the usage row has purpose `ROUTING`; under PC_PREFERRED and PC_ONLY a cloud profile is never called for routing and the heuristic answers with an honest "routing call not used" line; a provider error is one attempt (no retry) and falls back with a bounded line; replies naming no listed speaker (prose, unknown id, muted id) fall back with their own wording; a DroidCommand bot is never asked to route. No production code changed.
+* Ran: `bash scripts/test-jvm.sh` (whole suite, exit 0, no FAIL lines) including the new `RouterRouteTest` (24 passed, 0 failed). A deliberate break (ROUTING made owner-initiated and confirmed, so cloud would be used) failed four checks, then was reverted.
+* Not run: the Android compile, instrumentation tests, the emulator, a device, pc-runner tests.
+
 ## Tiers report edge cases (tests only) — 2026-12-16
 
 New `tests/jvm/TiersTest.java` (35 checks). `Tiers` was covered only by a short stretch inside `ActionGateTest`. Covered: tier value wording (running/present/absent/not_running/none, case and spaces, booleans, `available` flag beating `status`, numbers, null, unknown words); unusable replies (null, refused, garbage, wrong version) keeping the previous report; a reply with no `tiers` field meaning "unavailable"; staleness (an available claim becomes unknown just past 24 h, an unavailable one stays unavailable, non-root never stale); clock set back over a minute; never-asked report; store/load round trip, corrupt or hostile stored JSON, negative stored time, and the stored source note being clipped. No production code changed.
