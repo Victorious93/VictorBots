@@ -2,6 +2,8 @@
 
 ## Unreleased (schema v10)
 
+### Added (MCP servers on the older HTTP+SSE transport; no schema change)
+- **MCP servers that still use the older HTTP+SSE transport (protocol 2024-11-05) now work.** VictorBots tries the newer Streamable HTTP first; if the server answers that first request with a 4xx (other than 401, 403 or 429), it opens the server's event stream, waits for the address to post to, and uses that, as the MCP specification's compatibility section describes. The post address must stay on the server's own scheme, host and port, so a server cannot send your calls or token elsewhere. The stream is bounded (1 MB per event, 8 MB in all, 30 s per read, no redirects, your pin) and closed when the chat request ends. Code: `McpTools` (`LIVE_SSE`, `EventReader`, `legacyEndpoint`). Tests: `tests/jvm/McpLegacyTest.java`. Not run on a device or against a public server.
 ### Changed (character card import off the UI thread; no schema change)
 - Importing a character card no longer stalls the screen: the card is read, checked and its image preview decoded in the background, and **Create this bot** saves the bot and its avatar in the background too (a second tap does nothing while it works). Code: `CardScreen.read`, `CardScreen.create`. Tests: `tests/jvm/PickerIoTest.java`. Not run on a device.
 ### Changed (picker file work off the UI thread; no schema change)
