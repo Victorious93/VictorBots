@@ -638,3 +638,9 @@ Build: 0.1.0 debug. The refreshed droidcommand-AI registration change leaves thi
 - Automated device execution, background routines, voice, cross-device networking, and autonomous bot delegation are not implemented. Task status is manual, and task handoff only copies text and opens DroidCommand.
 - JSON export is implemented and serializer/key-exclusion checked; the interactive Android document-picker export and avatar-picker flow were not exercised end to end.
 - The APK uses a reproducible public development key. A production release needs a separate private key and a verified corresponding DCA registration.
+
+## BotFolders name edge cases (test only, no behaviour change) — 2026-12-17
+
+* Added `tests/jvm/BotFoldersNamesTest.java` (55 checks): bidi/zero-width/format characters refused as segments and removed from folder and file names, reserved device names with any extension or case (look-alikes such as `console` accepted), leading/trailing dot and space, exact `MAX_FILE` bounds, NFC equivalence, no lone surrogate from the length bound.
+* Ran: this test alone, compiled with `javac -sourcepath` against the pinned `json-20240303.jar`: 55 passed, 0 failed.
+* Not run: `bash scripts/test-jvm.sh` in full (the sqlite-jdbc and slf4j jars could not be downloaded in this environment, HTTP 429 from Maven Central; CI runs the full suite), instrumentation tests, any device.
