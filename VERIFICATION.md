@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## ChatImages storage formats (tests only) — 2026-12-17
+
+New `tests/jvm/ChatImagesFormatsTest.java` (27 checks). `ChatImagesTest` covers the chat flow with JPEG data; this adds the storage boundaries it did not pin. Covered: PNG, GIF, WebP and JPEG bytes are stored with their own extension; the extension follows the bytes, not the declared MIME type (PNG bytes declared as JPEG are `.png`); SVG, bad base64, an empty payload, `null` and a non-image data URI are refused and leave the folder and the row untouched; a file exactly at the size limit is sent and one byte over is not; upper-case extensions, 19-digit names, a trailing newline, nested names, `null` and unknown extensions are not names this class wrote; a store that returns `null` or throws gives no image; `prune` keeps rows' files of every type and a second prune removes nothing.
+* Ran: `bash scripts/test-jvm.sh ChatImagesFormatsTest ChatImagesTest` (27 and 32 passed, 0 failed). A deliberate break (the `.jpg` fallback in `ChatImages.fileName` changed to `.png`) failed 3 checks, then was reverted. The whole-suite run of `scripts/test-jvm.sh` was started but hit this session's time limit before finishing; the suites that finished before it (199, 134 and 65 checks, among others) had 0 failed. CI runs the whole suite.
+* Not run: the Android compile, instrumentation tests, the emulator, a device. No behaviour change.
+
 ## Character card import fully off the UI thread (no schema change) — 2026-12-17
 
 `CardScreen.read(bytes)` now parses the picked card file and decodes the small preview of its image inside `MainActivity.offMain`, so `onFile` only stores the result and the review screen shows the already-decoded preview instead of decoding the PNG on every redraw. **Create this bot** saves the bot and, when chosen, decodes and re-encodes the card image as the avatar in `offMain` too; a second tap while it works does nothing, and the button reads "Creating…". `offMain` is now package-private so the card screen can use it.
