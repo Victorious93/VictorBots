@@ -106,6 +106,32 @@ public final class GatewayTest {
     e.profiles.save(e.cloud, "OpenAI-style", Kind.CLOUD, "https://evil.example.net:8443/v1", "cloud-model", "", null);
     T.eq("port change is a different origin and drops the key", false, e.secrets.has(e.cloud));
 
+    // A UI preview cannot authorize a different route, including a same-origin path change.
+    Gateway.Req reviewed = req(e, Purpose.CHAT, true);
+    reviewed.expectedPlan = e.gateway.plan(e.bot, 0, Purpose.CHAT, true, "");
+    e.calls.clear();
+    e.gateway.run(reviewed);
+    T.eq("unchanged reviewed route dispatches once", 1, e.calls.size());
+    e.calls.clear();
+    e.profiles.save(e.cloud, "OpenAI-style", Kind.CLOUD, "https://evil.example.net:8443/other/v1", "cloud-model", "", null);
+    try {
+      e.gateway.run(reviewed);
+      T.check("changed path rejected", false);
+    } catch (Gateway.Denied d) {
+      T.check("changed path rejected", d.getMessage().contains("send preview"));
+    }
+    T.eq("stale preview makes no call", 0, e.calls.size());
+    reviewed.expectedPlan = e.gateway.plan(e.bot, 0, Purpose.CHAT, true, "");
+    e.db.update("UPDATE bots SET model='different-model' WHERE id=?", e.bot);
+    try {
+      e.gateway.run(reviewed);
+      T.check("changed model rejected", false);
+    } catch (Gateway.Denied d) {
+      T.check("changed model rejected", d.getMessage().contains("send preview"));
+    }
+    T.eq("changed model makes no call", 0, e.calls.size());
+    e.db.update("UPDATE bots SET model='' WHERE id=?", e.bot);
+
     // 6. PC profile is never called without a token.
     e.secrets.remove(e.pc);
     e.db.update("UPDATE bots SET profile=? WHERE id=?", e.pc, e.bot);
