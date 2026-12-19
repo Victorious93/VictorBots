@@ -336,3 +336,9 @@ Items 6, 12 (DroidCommand part) and 13 are changes to **droidcommand-AI**, which
 - Before a job starts, show the selected destination: on this phone, named PC, or named cloud provider. Identify known paid cloud usage and show remaining daily budget where available; label a missing route, price or metering result as unknown. Don't equate self-hosted with zero cost or make any cloud request from the preview.
 - After the run, show the actual destination and provider-reported tokens (and actual charges only when reported). Keep unknown usage distinct from zero. Separate starting a job from allowing paid cloud use; keep existing routing, approvals, limits and in-flight reservations unchanged. No automatic paid fallback, credits or purchases.
 - Acceptance: with synthetic providers, verify the preview doesn't dispatch, local and cloud receipts stay distinct, absent usage is unknown, and a blocked or changed route can't turn into an unapproved paid request.
+
+## Planned: PC session status per bot
+
+Extend **Usage & requests** with a read-only status card from the existing VictorLinux session record for the selected bot. Show the reported host, model, job state and update time. Missing data is unknown; an offline snapshot is stale. Preserve the existing [planned-versus-actual route guard](https://github.com/Victorious93/VictorBots/pull/140). Opening status never sends a prompt or message, changes provider, or starts or retries a job.
+
+Acceptance: synthetic sessions prove that revoked or switched bot associations clear old status, one bot cannot see another bot's record, and opening the card dispatches nothing. VictorLinux owns sessions and VictorSMS owns review and sending.
