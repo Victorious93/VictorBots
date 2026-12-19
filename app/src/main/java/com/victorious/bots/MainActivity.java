@@ -1389,7 +1389,7 @@ public final class MainActivity extends Activity implements Host {
           draft = afterSend(replace != null, wasEdit);
           pending.clear();
           pendingMeta.clear();
-          app.ask(reply, botId, built.plan.turns, Policy.Purpose.CHAT, confirmedCloud, profileOverride, plan.profile.streaming());
+          app.ask(reply, botId, built.plan.turns, Policy.Purpose.CHAT, confirmedCloud, profileOverride, plan.profile.streaming(), plan);
           render();
         } catch (Exception e) {
           error(e);

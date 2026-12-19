@@ -151,6 +151,29 @@ public final class ToolLoopTest {
     catch (ProviderError pe) { T.eq("cancel categorised", ProviderError.Category.CANCELLED, pe.category); }
     T.eq("no tool ran after cancel", 0, host.executed.size());
 
+    // The confirmed route must survive cloning the request into each tool round.
+    base.cancel = null;
+    base.expectedPlan = e.gateway.plan(e.bot, 0, Purpose.CHAT, false, "");
+    cfgs.clear();
+    e.transport = (cfg, turns, stream, sink, cancel) -> {
+      cfgs.add(cfg);
+      e.db.update("UPDATE bots SET model='another-model' WHERE id=?", e.bot);
+      Provider.Reply r = new Provider.Reply();
+      try {
+        r.toolCalls.add(toolCall("route-change", "repo__read_text_file", "{}"));
+      } catch (JSONException exception) {
+        throw new AssertionError(exception);
+      }
+      return r;
+    };
+    try {
+      loop.run(base, ToolLoop.bindings(e.db, e.bot));
+      T.check("route change between tool rounds rejected", false);
+    } catch (Gateway.Denied d) {
+      T.check("route change between tool rounds rejected", d.getMessage().contains("send preview"));
+    }
+    T.eq("tool output never goes to the changed model", 1, cfgs.size());
+
     T.done();
   }
 

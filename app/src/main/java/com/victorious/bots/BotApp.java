@@ -101,7 +101,7 @@ public final class BotApp extends Application {
   }
 
   /** One owner-initiated chat request. The reply message must already exist with status 'pending'. */
-  public void ask(long reply, long botId, List<Rules.Turn> turns, Policy.Purpose purpose, boolean confirmed, long profileOverride, boolean stream) {
+  public void ask(long reply, long botId, List<Rules.Turn> turns, Policy.Purpose purpose, boolean confirmed, long profileOverride, boolean stream, Gateway.Plan expectedPlan) {
     Provider.Cancel cancel = new Provider.Cancel();
     inflight.put(reply, cancel);
     worker.execute(() -> {
@@ -116,6 +116,7 @@ public final class BotApp extends Application {
         q.cancel = cancel;
         q.ownerConfirmed = confirmed;
         q.profileOverride = profileOverride;
+        q.expectedPlan = expectedPlan;
         q.sink = piece -> {
           partial.append(piece);
           long now = System.currentTimeMillis();
@@ -130,7 +131,7 @@ public final class BotApp extends Application {
         // Model-driven tools: owner-initiated chat only, bots whose owner switched model use on.
         List<ToolLoop.Binding> bindings = purpose == Policy.Purpose.CHAT ? ToolLoop.bindings(db, botId) : new ArrayList<ToolLoop.Binding>();
         if (!bindings.isEmpty()) {
-          Policy.Mode mode = gateway.plan(botId, profileOverride, purpose, confirmed, "").mode;
+          Policy.Mode mode = gateway.checkedPlan(q).mode;
           try (McpTools.Routing host = new McpTools.Routing(new WebSearch.Routing(new RunnerHost(botId), webSearch(), mode, confirmed), kv, secrets, McpTools.LIVE, McpTools.LIVE_SSE, mode, confirmed, this::confirmTool, cancel)) {
             host.withTokens(s -> McpAuth.token(kv, secrets, s, McpAuth.LIVE, McpAuth.policy(mode, confirmed), System.currentTimeMillis()));
             tools = new ToolLoop(gateway, host).run(q, bindings);
