@@ -1,5 +1,10 @@
 # Victorious Framework — VictorBots verification
 
+## Confirmed inference route
+
+The chat worker checks the route shown in the send confirmation before dispatch and carries it to subsequent model rounds in a conversation with tools. `GatewayTest` covers an unchanged route, a same-origin path change and a model change. `ToolLoopTest` covers a route change between rounds. Both focused suites passed locally (150 GatewayTest checks and 42 ToolLoopTest checks) using the Eclipse compiler and the pinned test libraries. Android compile and emulator verification are pending. No live provider was contacted.
+
+
 ## ChatImages storage formats (tests only) — 2026-12-17
 
 New `tests/jvm/ChatImagesFormatsTest.java` (27 checks). `ChatImagesTest` covers the chat flow with JPEG data; this adds the storage boundaries it did not pin. Covered: PNG, GIF, WebP and JPEG bytes are stored with their own extension; the extension follows the bytes, not the declared MIME type (PNG bytes declared as JPEG are `.png`); SVG, bad base64, an empty payload, `null` and a non-image data URI are refused and leave the folder and the row untouched; a file exactly at the size limit is sent and one byte over is not; upper-case extensions, 19-digit names, a trailing newline, nested names, `null` and unknown extensions are not names this class wrote; a store that returns `null` or throws gives no image; `prune` keeps rows' files of every type and a second prune removes nothing.
