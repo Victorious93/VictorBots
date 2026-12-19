@@ -246,6 +246,7 @@ public final class ToolLoop {
     q.cancel = b.cancel;
     q.ownerConfirmed = b.ownerConfirmed;
     q.modelOverride = b.modelOverride;
+    q.expectedPlan = b.expectedPlan;
     return q;
   }
 

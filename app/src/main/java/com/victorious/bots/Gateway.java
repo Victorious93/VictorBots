@@ -36,6 +36,8 @@ public final class Gateway {
     /** True only after the owner accepted a dialog naming this destination for this one request. */
     public boolean ownerConfirmed;
     public String modelOverride = "";
+    /** Route shown in the chat send confirmation. Background callers have no preview. */
+    public Plan expectedPlan;
     /** Function tools to offer the model. Honoured only for owner-initiated CHAT on a profile with tool calls switched on. */
     public org.json.JSONArray tools;
   }
@@ -99,12 +101,30 @@ public final class Gateway {
     return p;
   }
 
-  public Result run(Req r) throws ProviderError {
+  private static boolean matchesPreview(Plan expected, Plan actual) {
+    Profile a = expected.profile, b = actual.profile;
+    return a != null && b != null && a.id == b.id && a.kind == b.kind
+        && a.base.equals(b.base) && a.pin.equals(b.pin)
+        && a.toolsEnabled() == b.toolsEnabled()
+        && expected.model.equals(actual.model) && expected.mode == actual.mode
+        && expected.botUid.equals(actual.botUid);
+  }
+
+  Plan checkedPlan(Req r) {
     Plan plan = plan(r.botId, r.profileOverride, r.purpose, r.ownerConfirmed, r.modelOverride);
     if (!plan.decision.allowed) {
       log(r, plan, null, 0, 0, "policy: " + plan.decision.reason, false);
       throw new Denied(plan.decision.reason);
     }
+    if (r.expectedPlan != null && !matchesPreview(r.expectedPlan, plan)) {
+      log(r, plan, null, 0, 0, "route changed after preview", false);
+      throw new Denied("The provider, model or policy changed after the send preview. Review the route and send again.");
+    }
+    return plan;
+  }
+
+  public Result run(Req r) throws ProviderError {
+    Plan plan = checkedPlan(r);
     Profile p = plan.profile;
     if (p.kind == Policy.Kind.DROIDCOMMAND) {
       log(r, plan, null, 0, 0, "needs on-screen consent", false);
