@@ -206,7 +206,8 @@ public final class TeamRetryTest {
     T.check("the team chat no longer lists replaced messages", screen.contains("status!=?") && screen.contains("ChatHistory.REPLACED") && !screen.contains("SELECT * FROM messages WHERE chat=? ORDER BY id"));
     T.check("the chips exist only for the last owner message and never while a round runs", screen.contains("final long roundUser = running ? 0 : ChatHistory.teamRoundUserId(") && screen.contains("if (user && m.optLong(\"id\") == roundUser)"));
     T.check("the chips are only for the owner, never for bot replies", screen.indexOf("if (user && m.optLong(\"id\") == roundUser)") > 0);
-    T.eq("team rounds start from exactly three places in the team screen (send, edit send, run again)", 3, count(screen, "app.startRound("));
+    T.eq("team rounds start from one guarded place in the team screen (outside-content guard)", 1, count(screen, "app.startRound("));
+    T.eq("send, edit send and run again all go through the guarded start", 3, count(screen, "startGuarded(chatId"));
     T.eq("nothing else starts a team round", 0, count(main, "startRound("));
     T.check("BotApp starts rounds only through TeamEngine.post", count(app, "teams.post(") == 1 && !app.contains("Provider.chat"));
     String post = engineSrc.substring(engineSrc.indexOf("public Outcome post(long chatId, String ownerText, ChatHistory.Replacement replacing"));

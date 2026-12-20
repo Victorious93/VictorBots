@@ -23,6 +23,16 @@ More → Providers → *Add a cloud provider*. The **Preset** picker at the top 
 * Streaming, tools, images and reasoning effort are switches *you* turn on. Only what you enable is sent. **Check connection** shows what the server answered; **Live test** sends one tiny message (it shows the destination and warns that a provider may bill it). "Accepted" is not "effective": a server accepting `reasoning_effort` does not prove it did anything.
 * Prices are optional, entered by you, and only produce a labelled **estimate**. For a flat subscription the number is shown as "API-equivalent, NOT a charge".
 
+### Outside-content send guard
+
+Once a conversation has taken in outside content, anything that sends its data out of VictorBots asks you first. Outside content is: attached files or images, files read from a repository connector, text shared in from another app (share sheet or *Ask a bot* text selection), web search results, MCP tool results, PC connector tool results, and instructions imported from a character card (for every chat of that bot). The chat header then shows *Outside content in this chat* with the sources.
+* Chats that never took in outside content are unchanged and are not asked extra.
+* Sends that already ask (cloud/PC send dialog, DroidCommand send, memory suggestions, summaries, opening a link, the MCP per-call prompt) get the warning added to that same dialog instead of a second one. The warning says why it asks, what would be sent and where it goes.
+* Actions that sent without asking (team chat send, edit and resend, run again; Copy; Share to…; saving a message or conversation to the bot folder) ask first when the chat holds outside content.
+* **Deny** is the default and takes focus; dismissing the dialog denies. There is no "always allow".
+* The marks survive app restarts. Deleting the conversation removes them; a shared-in draft that you empty before sending is forgotten. Schema v13 adds `chats.outside` and `bots.outside` for shared-in text and character cards; attached files and tool results are read from existing rows. The stored markers are in the workspace export (no keys).
+* The route guard and the daily cloud budget keep working as before. Inspired by cosmicstack-labs/mercury-agent (MIT); no code copied. *Unit-tested only; not run on a device.*
+
 ### Daily cloud budget (optional)
 
 More → Usage & requests → **Daily cloud budget**. Set a daily token limit, a daily cost limit in USD, or both; leave a field blank to switch that limit off. Nothing is limited until you set one.

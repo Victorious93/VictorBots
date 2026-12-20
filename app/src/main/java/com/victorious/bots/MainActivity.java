@@ -142,6 +142,7 @@ public final class MainActivity extends Activity implements Host {
     pendingMeta.clear();
     draft = ShareIn.mergeDraft(storedDraft(chatId), item.draft);
     storeDraft(chatId, draft);
+    OutsideContent.sharedDraftPlaced(app.kv, chatId); // outside content once it is sent
     focusComposer = true;
     render();
   }
@@ -317,6 +318,7 @@ public final class MainActivity extends Activity implements Host {
   void storeDraft(long chat, String text) {
     if (chat == 0) return;
     prefs.edit().putString(ChatDrafts.PREF, ChatDrafts.put(prefs.getString(ChatDrafts.PREF, ""), chat, text)).commit();
+    OutsideContent.draftChanged(app.kv, chat, text);
   }
 
   void dropStoredDrafts(List<Long> chats) {
@@ -807,6 +809,8 @@ public final class MainActivity extends Activity implements Host {
         : plan.header();
     title.addView(ui.text(headerLine, 11, plan.decision.allowed ? Ui.ACCENT : Ui.WARN));
     title.addView(ui.text(eff.describe(), 10, eff.source == ChatProvider.Source.CHAT ? Ui.ACCENT : Ui.MUTED));
+    String outsideLine = OutsideContent.indicator(outsideTaint());
+    if (!outsideLine.isEmpty()) title.addView(ui.text(outsideLine, 10, Ui.WARN));
     head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
     head.addView(ui.iconButton("⇄", "Choose a provider for this chat", this::chatProviderMenu), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
     head.addView(ui.iconButton("⋮", "Bot and conversation menu", this::botMenu), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
@@ -1094,7 +1098,7 @@ public final class MainActivity extends Activity implements Host {
     }
     String msg = safe + "\n\nIt opens in your browser; VictorBots does not load it.";
     if (mismatch) msg += "\n\nWarning: the text of this link shows a different address than the one it opens.";
-    ui.confirm("Open this link?", msg, "Open", () -> {
+    confirmOutbound("Open this link?", msg, "Open", "the link address (it may carry data in its address)", "your browser", () -> {
       try {
         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addCategory(Intent.CATEGORY_BROWSABLE));
       } catch (ActivityNotFoundException e) {
@@ -1165,7 +1169,7 @@ public final class MainActivity extends Activity implements Host {
       ui.info("Not sent", p.decision.reason + "\n\nYou can still save a memory yourself: long-press any message → Remember this.");
       return;
     }
-    ui.confirm("Suggest memories?", "Your messages from this chat (up to 12) will be sent to " + Diagnostics.destination(p.profile) + " using " + p.model + " to propose short facts. Nothing is saved until you accept each one.", "Send", () -> {
+    confirmOutbound("Suggest memories?", "Your messages from this chat (up to 12) will be sent to " + Diagnostics.destination(p.profile) + " using " + p.model + " to propose short facts. Nothing is saved until you accept each one.", "Send", "your messages from this chat (up to 12)", Diagnostics.destination(p.profile), () -> {
       final long b = botId, c = chatId;
       app.runAsync(() -> {
         try {
@@ -1184,7 +1188,7 @@ public final class MainActivity extends Activity implements Host {
       ui.info("Not sent", p.decision.reason);
       return;
     }
-    ui.confirm("Summarise this chat?", "The first messages of this conversation (up to 30) go to " + Diagnostics.destination(p.profile) + ". The result is stored as a labelled, model-generated summary that is included in later prompts as untrusted background.", "Send", () -> {
+    confirmOutbound("Summarise this chat?", "The first messages of this conversation (up to 30) go to " + Diagnostics.destination(p.profile) + ". The result is stored as a labelled, model-generated summary that is included in later prompts as untrusted background.", "Send", "the first messages of this conversation (up to 30)", Diagnostics.destination(p.profile), () -> {
       final long b = botId, c = chatId;
       app.runAsync(() -> {
         try {
@@ -1228,6 +1232,7 @@ public final class MainActivity extends Activity implements Host {
         chatId = app.store.newChat(botId);
       }
       dropStoredDrafts(gone);
+      OutsideContent.chatsDeleted(app.kv, gone);
       editUserId = 0;
       draft = "";
       render();
@@ -1249,7 +1254,7 @@ public final class MainActivity extends Activity implements Host {
         app.store.task(text.substring(0, Math.min(80, text.length())), text);
         ui.toast("Task draft saved");
       } else if (w == 3) jobsScreen.newJob(botId, chatId, m.optLong("id"), text);
-      else if (w == 5) saveToBotFolder(botId, BotFolders.messageName(System.currentTimeMillis(), java.util.TimeZone.getDefault()), "text/markdown", text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      else if (w == 5) { final String t5 = text; guardOutbound("Save to the bot folder?", "this message", "a file in the bot folder you chose (other apps may be able to read it)", () -> saveToBotFolder(botId, BotFolders.messageName(System.currentTimeMillis(), java.util.TimeZone.getDefault()), "text/markdown", t5.getBytes(java.nio.charset.StandardCharsets.UTF_8))); }
       else if (w == 6) share("VictorBots message", text);
       else {
         List<JSONObject> bots = app.db.rows("SELECT * FROM bots WHERE id!=? ORDER BY id", botId);
@@ -1400,7 +1405,19 @@ public final class MainActivity extends Activity implements Host {
           error(e);
         }
       };
-      if (askConfirm || plan.profile.kind == Policy.Kind.CLOUD) ui.confirm("Send to " + Hosts.host(plan.profile.base) + "?", msg.toString(), "Send", go);
+      OutsideContent.Taint outside = OutsideContent.of(app.db, app.kv, chatId, input);
+      String sendWhat = "this message, recent chat, bot instructions, approved memory and attachments";
+      if (outside.active()) {
+        List<ToolLoop.Binding> tb = ToolLoop.bindings(app.db, botId);
+        if (!tb.isEmpty() && plan.profile.toolsEnabled()) msg.append("\nThis confirmation also covers the tool calls of this one reply.\n");
+        msg.append("\n").append(OutsideContent.warning(outside, sendWhat, Diagnostics.destination(plan.profile)));
+      }
+      Runnable guarded = () -> {
+        OutsideContent.sent(app.db, app.kv, chatId, input);
+        go.run();
+      };
+      if (outside.active()) ui.confirmEscalated("Send to " + Hosts.host(plan.profile.base) + "?", msg.toString(), "Send", guarded);
+      else if (askConfirm || plan.profile.kind == Policy.Kind.CLOUD) ui.confirm("Send to " + Hosts.host(plan.profile.base) + "?", msg.toString(), "Send", go);
       else go.run();
     } catch (Exception e) {
       error(e);
@@ -1425,6 +1442,7 @@ public final class MainActivity extends Activity implements Host {
 
   private void saveAttachment(long msg, Attachments.Result r) {
     long id = app.db.insert("INSERT INTO attachments(message,name,mime,size,sha256,kind,body,truncated) VALUES(?,?,?,?,?,?,?,?)", msg, r.name, r.mime == null ? "" : r.mime, r.size, r.sha256, r.kind, r.kind.equals("text") ? r.text : "", r.truncated ? 1 : 0);
+    OutsideContent.markChat(app.db, chatId, OutsideContent.connectorName(r.name) ? OutsideContent.CONNECTOR_FILE : OutsideContent.FILES);
     if (r.kind.equals("image") && !r.dataUri.isEmpty()) {
       String uri = r.dataUri;
       app.runAsync(() -> {
@@ -1445,9 +1463,12 @@ public final class MainActivity extends Activity implements Host {
     List<Rules.Turn> turns = Rules.context(app.store.history(chatId, replace == null ? null : replace.ids), bot.optString("instructions") + Memory.block(app.memory.retrieve(botId, bot.optString("project"), text, app.memory.budgetTokens(), 3.0)), text);
     Intent request = DcaBridge.request(turns, asked);
     String modelLine = asked.isEmpty() ? "DroidCommand decides which model and where text goes." : "This bot asks DroidCommand for the model “" + dcaCache().labelOrId(asked) + "”; DroidCommand decides where text goes and may refuse.";
-    ui.confirm("Send to DroidCommand AI?", "This sends the bot instructions, approved memory and recent chat (character-budgeted, up to 60,000 characters; DroidCommand reports no token counts) to DroidCommand. DroidCommand then asks you to Allow. " + modelLine + " VictorBots cannot verify that destination.\n\nPolicy: " + plan.mode.label, "Send", () -> {
+    OutsideContent.Taint outsideDca = OutsideContent.of(app.db, app.kv, chatId, input);
+    String dcaMsg = "This sends the bot instructions, approved memory and recent chat (character-budgeted, up to 60,000 characters; DroidCommand reports no token counts) to DroidCommand. DroidCommand then asks you to Allow. " + modelLine + " VictorBots cannot verify that destination.\n\nPolicy: " + plan.mode.label;
+    Runnable dcaSend = () -> {
       try {
         if (app.store.pending(chatId)) return;
+        OutsideContent.sent(app.db, app.kv, chatId, input);
         boolean wasEdit = replace != null && editUserId != 0;
         if (replace != null) {
           ChatHistory.apply(app.db, chatId, replace);
@@ -1469,7 +1490,33 @@ public final class MainActivity extends Activity implements Host {
       } catch (Exception e) {
         error(e);
       }
-    });
+    };
+    if (outsideDca.active()) ui.confirmEscalated("Send to DroidCommand AI?", dcaMsg + "\n\n" + OutsideContent.warning(outsideDca, "this message, recent chat, bot instructions and approved memory", "DroidCommand AI on this phone (which decides where text goes)"), "Send", dcaSend);
+    else ui.confirm("Send to DroidCommand AI?", dcaMsg, "Send", dcaSend);
+  }
+
+
+  // ---- Outside-content send confirmation guard (OutsideContent) ----
+
+  /** Outside content of the open conversation, counting a shared-in draft still in the composer. */
+  OutsideContent.Taint outsideTaint() {
+    if (chatId == 0) return new OutsideContent.Taint();
+    String shown = composer != null ? composer.getText().toString() : draft;
+    return OutsideContent.of(app.db, app.kv, chatId, shown);
+  }
+
+  /** Existing confirmation, escalated with the outside-content warning (Deny default) when the chat is tainted. */
+  void confirmOutbound(String title, String msg, String yes, String what, String where, Runnable go) {
+    OutsideContent.Taint t = outsideTaint();
+    if (t.active()) ui.confirmEscalated(title, msg + "\n\n" + OutsideContent.warning(t, what, where), yes, go);
+    else ui.confirm(title, msg, yes, go);
+  }
+
+  /** Action that used to send without asking: unchanged for clean chats, asks first (Deny default) when tainted. */
+  void guardOutbound(String title, String what, String where, Runnable go) {
+    OutsideContent.Taint t = outsideTaint();
+    if (t.active()) ui.confirmDeny(title, OutsideContent.askText(t, what, where), "Allow once", go, null);
+    else go.run();
   }
 
   private void copy(String s) {
@@ -1477,8 +1524,10 @@ public final class MainActivity extends Activity implements Host {
   }
 
   void copyText(String s, String what) {
-    ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("VictorBots", s));
-    ui.toast(what + " copied to clipboard");
+    guardOutbound("Copy to the clipboard?", "this " + what.toLowerCase(Locale.ROOT) + " (other apps and keyboards may read the clipboard)", "the phone's clipboard", () -> {
+      ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("VictorBots", s));
+      ui.toast(what + " copied to clipboard");
+    });
   }
 
   // ---------------------------------------------------------------- results
@@ -1611,7 +1660,7 @@ public final class MainActivity extends Activity implements Host {
 
   private void exportChat() {
     String title = app.db.one("SELECT title t FROM chats WHERE id=?", chatId).optString("t");
-    saveToBotFolder(botId, BotFolders.chatExportName(title, System.currentTimeMillis(), java.util.TimeZone.getDefault()), "text/markdown", chatMarkdown().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    guardOutbound("Save this conversation to the bot folder?", "this conversation as Markdown", "a file in the bot folder you chose (other apps may be able to read it)", () -> saveToBotFolder(botId, BotFolders.chatExportName(title, System.currentTimeMillis(), java.util.TimeZone.getDefault()), "text/markdown", chatMarkdown().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   }
 
   private void shareChat() {
@@ -1619,11 +1668,13 @@ public final class MainActivity extends Activity implements Host {
   }
 
   void share(String subject, String text) {
-    try {
-      startActivity(BotFolderAccess.shareText(subject, text));
-    } catch (android.content.ActivityNotFoundException e) {
-      ui.info("Nothing to share to", "No app on this phone accepts shared text.");
-    }
+    guardOutbound("Share this text?", "this text", "the app you pick in the Android share sheet", () -> {
+      try {
+        startActivity(BotFolderAccess.shareText(subject, text));
+      } catch (android.content.ActivityNotFoundException e) {
+        ui.info("Nothing to share to", "No app on this phone accepts shared text.");
+      }
+    });
   }
 
   void chooseBotFolder() {
@@ -1694,13 +1745,16 @@ public final class MainActivity extends Activity implements Host {
     McpTools.Server s = McpTools.server(app.kv, server);
     String where = s == null ? server : server + " (" + s.host() + ")";
     String msg = "The bot wants to run “" + tool + "” on the MCP server " + where + ".\n\nArguments, exactly as they will be sent:\n" + Ui.clip(args, 3000) + "\n\nWhat the tool returns goes to the bot's model provider. Nothing runs unless you tap Run once.";
+    OutsideContent.Taint outsideTool = outsideTaint();
+    if (outsideTool.active()) msg += "\n\n" + OutsideContent.warning(outsideTool, "the arguments above", "the MCP server " + where);
     AlertDialog d = new AlertDialog.Builder(this).setTitle("Run this tool?").setMessage(msg)
-        .setNegativeButton("Don't run", (x, w) -> once.accept(false))
+        .setNegativeButton(outsideTool.active() ? "Deny" : "Don't run", (x, w) -> once.accept(false))
         .setPositiveButton("Run once", (x, w) -> once.accept(true))
         .setOnCancelListener(x -> once.accept(false))
         .setOnDismissListener(x -> once.accept(false))
         .create();
     d.show();
+    if (outsideTool.active() && d.getButton(AlertDialog.BUTTON_NEGATIVE) != null) d.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
   }
 
   /** Files picked but still being read on a background thread; sending waits until this is 0. */
