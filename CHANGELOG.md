@@ -2,6 +2,14 @@
 
 ## Unreleased (schema v13)
 
+### Added (PC session status by bot, read-only; no schema change)
+- **PC session status by bot.** More → Usage & requests → **PC session status by bot (read-only)** shows the selected bot's latest saved PC job: host, model, job state and update time. Implements the roadmap item "PC session status per bot" (#141).
+  * Model is always *unknown*: PC job records do not store one.
+  * States reported by the PC runner are stored snapshots and are labelled stale; states the PC runner did not report say so. Missing data reads *unknown*, never idle or active.
+  * Old status is cleared and shown as *unknown* when no PC profile is configured, the PC profile for jobs was switched, or the job's PC profile is gone. Only jobs belonging to the selected bot are read.
+  * Read-only: opening the card sends nothing, changes no provider and starts or retries no job. No schema change; the outside-content guard, route guard and daily cloud budget are unchanged.
+  * Code: SessionStatus, ProvidersScreen. Tests: tests/jvm/SessionStatusTest.java. *Unit-tested only; not run on a device or against a live PC.*
+
 ### Added (outside-content send confirmation guard; schema v13)
 - **Outside-content send guard.** Once a conversation has taken in outside content, anything that sends its data out of VictorBots asks you first. Outside content is: attached files or images, files read from a repository connector, text shared in from another app (share sheet or *Ask a bot* text selection), web search results, MCP tool results, PC connector tool results, and instructions imported from a character card (for every chat of that bot). The chat header then shows *Outside content in this chat* with the sources.
   * Chats that never took in outside content are unchanged and are not asked extra.
