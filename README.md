@@ -88,6 +88,7 @@ The APK is signed with the bundled **public development key**, so install it onl
 - **Redaction.** Logs and job output are redacted for common secret patterns before they are shown or stored.
 - **Backups without secrets.** The workspace export (backup v2) leaves out API keys and tokens, avatar images, job logs, the usage ledger and your policy. Android auto-backup is off (`allowBackup="false"`).
 - **Few permissions.** The manifest asks only for internet access, receiving the boot-completed broadcast, and notifications (requested only when you opt in to routine notifications). VictorBots holds no microphone permission; dictation uses the phone's own speech recognizer.
+- **Outside content asks before sending out.** Once a chat has taken in attached files, shared-in text, web/MCP/PC tool results or character-card instructions, sends out of VictorBots (model requests, team rounds, copy, share, bot-folder saves, links) ask you first, with Deny as the default. Clean chats are unchanged. See the changelog.
 - **Untrusted text stays text.** Model replies, attachments and bot-to-bot messages cannot change policy, grant anything or mark work as done.
 
 Report a security problem privately; see [SECURITY.md](SECURITY.md).

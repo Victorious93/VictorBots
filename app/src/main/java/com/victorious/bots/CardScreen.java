@@ -191,6 +191,7 @@ final class CardScreen {
     h.refresh();
     m.offMain("Creating the bot…", () -> {
       long id = app.store.saveBot(0, CharacterCard.uniqueName(app.db, d.name), d.description, d.instructions, d.symbol);
+      OutsideContent.markBot(app.db, id, OutsideContent.CARD); // imported instructions are outside content for this bot's chats
       if (image != null) {
         try {
           m.saveAvatarBytes(image, id);

@@ -1,6 +1,17 @@
 # VictorBots changelog — Victorious Framework
 
-## Unreleased (schema v12)
+## Unreleased (schema v13)
+
+### Added (outside-content send confirmation guard; schema v13)
+- **Outside-content send guard.** Once a conversation has taken in outside content, anything that sends its data out of VictorBots asks you first. Outside content is: attached files or images, files read from a repository connector, text shared in from another app (share sheet or *Ask a bot* text selection), web search results, MCP tool results, PC connector tool results, and instructions imported from a character card (for every chat of that bot). The chat header then shows *Outside content in this chat* with the sources.
+  * Chats that never took in outside content are unchanged and are not asked extra.
+  * Sends that already ask (cloud/PC send dialog, DroidCommand send, memory suggestions, summaries, opening a link, the MCP per-call prompt) get the warning added to that same dialog instead of a second one. The warning says why it asks, what would be sent and where it goes.
+  * Actions that sent without asking (team chat send, edit and resend, run again; Copy; Share to…; saving a message or conversation to the bot folder) ask first when the chat holds outside content.
+  * **Deny** is the default and takes focus; dismissing the dialog denies. There is no "always allow".
+  * The marks survive app restarts. Deleting the conversation removes them; a shared-in draft that you empty before sending is forgotten. Schema v13 adds `chats.outside` and `bots.outside` for shared-in text and character cards; attached files and tool results are read from existing rows. The stored markers are in the workspace export (no keys).
+  * The route guard and the daily cloud budget keep working as before. Inspired by cosmicstack-labs/mercury-agent (MIT); no code copied. *Unit-tested only; not run on a device.*
+- Code: `OutsideContent`, `Migrations.v13`, `MainActivity`, `TeamScreen`, `CardScreen`, `Backup`, `Ui`. Tests: `tests/jvm/OutsideContentGuardTest.java`.
+
 
 ### Added (optional daily cloud budget; schema v12)
 - **Daily cloud budget.** More → Usage & requests → **Daily cloud budget** adds an optional daily token limit and/or daily USD cost limit for direct cloud requests, on top of the daily per-bot cloud usage readout (#112). Both limits are off while blank. The card shows today's tokens and estimated cost against each limit.

@@ -10,7 +10,7 @@ import java.util.List;
  * foreign_key_check afterwards.
  */
 public final class Migrations {
-  public static final int VERSION = 12;
+  public static final int VERSION = 13;
 
   /** The schema shipped in VictorBots 0.1.0 (database version 1), unchanged. */
   public static List<String> v1() {
@@ -293,6 +293,19 @@ public final class Migrations {
     return s;
   }
 
+  /**
+   * Outside-content send guard: records outside content that leaves no other stored trace. chats.outside holds
+   * "shared" once text shared in from another app was sent in that conversation; bots.outside holds "card" for a
+   * bot created from an imported character card. Attached files and tool results are derived from existing rows, so
+   * they need no backfill. Empty means none recorded. Additive.
+   */
+  public static List<String> v13() {
+    List<String> s = new ArrayList<>();
+    s.add("ALTER TABLE chats ADD COLUMN outside TEXT NOT NULL DEFAULT ''");
+    s.add("ALTER TABLE bots ADD COLUMN outside TEXT NOT NULL DEFAULT ''");
+    return s;
+  }
+
   public static void run(Db db, List<String> sql) {
     for (String s : sql) db.exec(s);
   }
@@ -311,6 +324,7 @@ public final class Migrations {
     if (from < 10) run(db, v10());
     if (from < 11) run(db, v11());
     if (from < 12) run(db, v12());
+    if (from < 13) run(db, v13());
   }
 
   private Migrations() {}
