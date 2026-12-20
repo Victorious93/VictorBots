@@ -112,6 +112,16 @@ Jobs tab. Create a draft (PC runner tool, DroidCommand capability, or manual not
 
 **Web search.** More → Web search. Pick an engine first: **Use Tavily (free, no account)** sends searches to api.tavily.com in its keyless mode, which is free and rate-limited; **Add my free Tavily key…** raises the limit to Tavily's free plan (1,000 searches a month, no card; create the key at tavily.com). **Use my SearXNG…** sends them to your own SearXNG instead (turn on the JSON format in its `settings.yml`, `search.formats: [html, json]`; add the certificate pin for a self-signed certificate). Then switch on the bots that may search. A bot searches only in chats you start and only on a provider profile with tool calls on; the send dialog names the engine, and each search is listed under the reply. Only the words the bot searches for leave the phone. Your policy applies to every search: under "PC only" only a SearXNG on your home network is used, under "PC first" a cloud engine needs your confirmation for that message. **Try a search…** checks the engine without a bot. *Not yet tried on a device or against the real engines.*
 
+### PC session status by bot (read-only)
+
+More → Usage & requests → **PC session status by bot (read-only)**. Pick a bot. The card shows that bot's latest saved PC job: host (from the job's PC profile), model, job state and update time.
+
+* PC job records do not store a model, so **Model** is always *unknown*. It is never guessed.
+* A state the PC runner reported is a snapshot from the last time this phone heard from the PC. It is labelled **stale**, because opening the card never asks the PC. States that the PC runner did not report (for example a draft) say so.
+* If no PC profile is configured any more, the PC profile for jobs was switched, or the job's own PC profile is gone, the old status is cleared and every field reads *unknown*.
+* A bot with no saved PC job reads *unknown*. One bot never sees another bot's record.
+* Opening the card or picking a bot sends nothing, changes no provider and starts or retries no job. The bot you pick is remembered only while the screen is open.
+
 ### Voice (More → Voice)
 
 Off until you turn it on, each part separately, after a screen that explains the privacy trade-off. **Dictation** shows a 🎤 button beside the paperclip; it opens your phone's own speech recognizer, and the words it returns appear in the message box for you to correct. VictorBots has no microphone permission and never records you. Nothing is sent until you press Send, and then your usual policy and confirmations apply. **Read aloud** adds a button to each finished reply and speaks it when you tap it. If the button reports no recognizer or no voice, install or enable one in Android settings. Team chats have the same two buttons.

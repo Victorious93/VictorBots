@@ -337,7 +337,9 @@ Items 6, 12 (DroidCommand part) and 13 are changes to **droidcommand-AI**, which
 - After the run, show the actual destination and provider-reported tokens (and actual charges only when reported). Keep unknown usage distinct from zero. Separate starting a job from allowing paid cloud use; keep existing routing, approvals, limits and in-flight reservations unchanged. No automatic paid fallback, credits or purchases.
 - Acceptance: with synthetic providers, verify the preview doesn't dispatch, local and cloud receipts stay distinct, absent usage is unknown, and a blocked or changed route can't turn into an unapproved paid request.
 
-## Planned: PC session status per bot
+## PC session status per bot (built)
+
+**Built** as More → Usage & requests → *PC session status by bot (read-only)*. The status comes from this phone's saved PC job records for the selected bot. Model is always *unknown* because those records store no model.
 
 Extend **Usage & requests** with a read-only status card from the existing VictorLinux session record for the selected bot. Show the reported host, model, job state and update time. Missing data is unknown; an offline snapshot is stale. Preserve the existing [planned-versus-actual route guard](https://github.com/Victorious93/VictorBots/pull/140). Opening status never sends a prompt or message, changes provider, or starts or retries a job.
 

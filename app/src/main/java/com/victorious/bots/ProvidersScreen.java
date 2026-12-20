@@ -431,6 +431,51 @@ final class ProvidersScreen {
     }, false));
   }
 
+  /** Bot picked on the read-only PC session status card. In memory only; never saved. */
+  private static long sessionBot;
+
+  /**
+   * Read-only PC session status per bot (roadmap, PR #141). Reads saved local records through
+   * {@link SessionStatus}; picking a bot or opening this card sends nothing and starts no job.
+   */
+  private void sessionStatusCard(LinearLayout body) {
+    LinearLayout card = ui.card(body);
+    card.addView(ui.text("PC session status by bot (read-only)", 13, Ui.ACCENT));
+    card.addView(ui.text("From this phone's saved PC job records for the selected bot. Opening or changing this card never sends a prompt or message, changes a provider, or starts or retries a job.", 12, Ui.MUTED));
+    List<JSONObject> bots = SessionStatus.bots(app.db);
+    if (bots.isEmpty()) {
+      card.addView(ui.text("No bots yet. Status: unknown.", 12, Ui.MUTED));
+      return;
+    }
+    String[] names = new String[bots.size()];
+    int sel = 0;
+    for (int i = 0; i < names.length; i++) {
+      long id = bots.get(i).optLong("id");
+      names[i] = SessionStatus.clean(bots.get(i).optString("name"), 60) + " (#" + id + ")";
+      if (id == sessionBot) sel = i;
+    }
+    sessionBot = bots.get(sel).optLong("id");
+    Spinner pick = new Spinner(h.act());
+    pick.setAdapter(new ArrayAdapter<>(h.act(), android.R.layout.simple_spinner_dropdown_item, names));
+    pick.setSelection(sel);
+    pick.setContentDescription("Bot for PC session status");
+    final long shown = sessionBot;
+    pick.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+      @Override public void onItemSelected(AdapterView<?> parent, View v, int pos, long id) {
+        long b = bots.get(pos).optLong("id");
+        if (b != shown) { sessionBot = b; h.refresh(); }
+      }
+      @Override public void onNothingSelected(AdapterView<?> parent) { }
+    });
+    card.addView(pick);
+    SessionStatus.Card st = SessionStatus.forBot(app.db, app.profiles, sessionBot);
+    card.addView(ui.text(st.botExists ? "Bot: " + st.botName : "Bot: unknown", 12, Ui.FG));
+    if (!st.association.isEmpty()) card.addView(ui.text(st.association, 12, Ui.MUTED));
+    if (st.hasRecord && !st.jobTitle.isEmpty()) card.addView(ui.text("Latest PC job: " + st.jobTitle, 12, Ui.FG));
+    for (String line : st.lines()) card.addView(ui.text(line, 12, st.hasRecord ? Ui.FG : Ui.MUTED));
+    if (!st.note.isEmpty()) card.addView(ui.text(st.note, 12, st.cleared ? Ui.WARN : Ui.MUTED));
+  }
+
   void renderUsage(LinearLayout body) {
     body.addView(ui.text("USAGE", 11, Ui.ACCENT));
     body.addView(ui.heading("Every request, with where it went.", 28));
@@ -443,6 +488,7 @@ final class ProvidersScreen {
     if (cloud.isEmpty()) daily.addView(ui.text("No attributed cloud usage recorded today.", 12, Ui.MUTED));
     for (String bot : cloud) daily.addView(ui.text(bot, 12, Ui.FG));
     budgetCard(body);
+    sessionStatusCard(body);
     for (UsageStats.Row r : UsageStats.recent(app.db, 60)) {
       LinearLayout c = ui.card(body);
       c.addView(ui.text(r.when + " · " + r.kind, 10, Ui.ACCENT));
