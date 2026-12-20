@@ -46,6 +46,7 @@ public final class BotApp extends Application {
     secrets = new SecretStore(this);
     profiles = new Profiles(db, kv, secrets);
     gateway = new Gateway(db, profiles, secrets, Gateway.LIVE);
+    gateway.settings = kv;
     memory = new Memory(db, kv);
     jobs = new Jobs(db);
     diagnostics = new Diagnostics(db, profiles, secrets, gateway);

@@ -73,6 +73,12 @@ public final class Gateway {
   private final Secrets secrets;
   private final Transport transport;
 
+  /**
+   * Owner settings holding the optional daily cloud budget limits ({@link CloudBudget}). Null means no budget,
+   * which is how every caller behaved before the budget existed.
+   */
+  public KV settings;
+
   public Gateway(Db db, Profiles profiles, Secrets secrets, Transport transport) {
     this.db = db;
     this.profiles = profiles;
@@ -145,6 +151,14 @@ public final class Gateway {
       log(r, plan, null, 0, 0, "PC profile has no token", false);
       throw new Denied("PC profile “" + p.name + "” has no access token. VictorBots will not call a PC endpoint anonymously.");
     }
+    // Daily cloud budget: checked after the policy, route, model and credential checks, before any bytes are sent.
+    if (p.kind == Policy.Kind.CLOUD && settings != null) {
+      CloudBudget.Status budget = CloudBudget.status(db, settings, System.currentTimeMillis());
+      if (budget.blocked()) {
+        log(r, plan, null, 0, 0, "daily cloud budget reached", false);
+        throw new Denied(CloudBudget.blockedNotice(budget));
+      }
+    }
     Provider.Cfg cfg = p.cfg(key);
     cfg.model = plan.model;
     cfg.settings = ModelSettings.forBot(db, r.botId);
@@ -169,9 +183,14 @@ public final class Gateway {
 
   private void log(Req r, Plan plan, Provider.Reply rep, int chars, long ms, String error, boolean ok) {
     Profile p = plan.profile;
+    Long estIn = null, estOut = null;
+    if (ok && p != null && p.kind == Policy.Kind.CLOUD && r.turns != null) {
+      estIn = CloudBudget.estimateInput(p, r.turns);
+      estOut = rep == null ? null : CloudBudget.estimateOutput(p, rep.text);
+    }
     String host = p == null || p.base.isEmpty() ? (p == null ? "-" : "droidcommand") : Hosts.host(p.base);
     db.insert(
-        "INSERT INTO usage(ts,bot,profile,purpose,host,kind,requested_model,reported_model,in_tokens,out_tokens,latency_ms,ttft_ms,ok,error,bot_uid) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO usage(ts,bot,profile,purpose,host,kind,requested_model,reported_model,in_tokens,out_tokens,latency_ms,ttft_ms,ok,error,bot_uid,est_in,est_out) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         System.currentTimeMillis(),
         r.botId == 0 ? null : r.botId,
         p == null ? null : p.id,
@@ -186,7 +205,9 @@ public final class Gateway {
         rep == null || rep.firstTokenMs < 0 ? null : (Object) rep.firstTokenMs,
         ok ? 1 : 0,
         error,
-        ok && p != null && p.kind == Policy.Kind.CLOUD && !plan.botUid.isEmpty() ? plan.botUid : null);
+        ok && p != null && p.kind == Policy.Kind.CLOUD && !plan.botUid.isEmpty() ? plan.botUid : null,
+        estIn,
+        estOut);
   }
 
   /** Records a content-free probe (reachability / model list) in the same ledger. */
