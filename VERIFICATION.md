@@ -655,3 +655,9 @@ Build: 0.1.0 debug. The refreshed droidcommand-AI registration change leaves thi
 * Added `tests/jvm/BotFoldersNamesTest.java` (55 checks): bidi/zero-width/format characters refused as segments and removed from folder and file names, reserved device names with any extension or case (look-alikes such as `console` accepted), leading/trailing dot and space, exact `MAX_FILE` bounds, NFC equivalence, no lone surrogate from the length bound.
 * Ran: this test alone, compiled with `javac -sourcepath` against the pinned `json-20240303.jar`: 55 passed, 0 failed.
 * Not run: `bash scripts/test-jvm.sh` in full (the sqlite-jdbc and slf4j jars could not be downloaded in this environment, HTTP 429 from Maven Central; CI runs the full suite), instrumentation tests, any device.
+
+## Optional daily cloud budget (schema v12) — 2026-12-19
+
+* Added `tests/jvm/CloudBudgetTest.java` (117 checks): settings parsing, validation and persistence; token totals from the usage ledger with the #112 UTC day boundary; 80% warning and 100% block for tokens and for cost; UTC midnight reset; reported versus estimated versus unknown usage; unpriced profiles; DroidCommand and PC exemption; refusal recorded in the ledger without a network call; v11 → v12 migration keeping usage rows and attribution.
+* Ran locally: `bash scripts/test-jvm.sh` and `bash scripts/build-sdk.sh` (debug APK built and signed with the development debug key).
+* Not run: instrumentation tests, emulator, any physical device, any live provider. No paired DroidCommand reply was tested.

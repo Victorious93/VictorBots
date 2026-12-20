@@ -10,7 +10,7 @@ import java.util.List;
  * foreign_key_check afterwards.
  */
 public final class Migrations {
-  public static final int VERSION = 11;
+  public static final int VERSION = 12;
 
   /** The schema shipped in VictorBots 0.1.0 (database version 1), unchanged. */
   public static List<String> v1() {
@@ -281,6 +281,18 @@ public final class Migrations {
     return s;
   }
 
+  /**
+   * Daily cloud budget: estimates stored beside each direct cloud request, used only when the provider did not
+   * report that token count. Reported counts stay in in_tokens/out_tokens exactly as before, so the #112 readout
+   * is unchanged. Older rows keep NULL estimates and show as unknown when nothing was reported. Additive.
+   */
+  public static List<String> v12() {
+    List<String> s = new ArrayList<>();
+    s.add("ALTER TABLE usage ADD COLUMN est_in INTEGER");
+    s.add("ALTER TABLE usage ADD COLUMN est_out INTEGER");
+    return s;
+  }
+
   public static void run(Db db, List<String> sql) {
     for (String s : sql) db.exec(s);
   }
@@ -298,6 +310,7 @@ public final class Migrations {
     if (from < 9) run(db, v9());
     if (from < 10) run(db, v10());
     if (from < 11) run(db, v11());
+    if (from < 12) run(db, v12());
   }
 
   private Migrations() {}
