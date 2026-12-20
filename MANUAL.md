@@ -22,6 +22,19 @@ More → Providers → *Add a cloud provider*. The **Preset** picker at the top 
 * "Context window" is what *you* set from your provider's documentation; VictorBots does not guess it. Until you set it, it assumes 4096 tokens and says so.
 * Streaming, tools, images and reasoning effort are switches *you* turn on. Only what you enable is sent. **Check connection** shows what the server answered; **Live test** sends one tiny message (it shows the destination and warns that a provider may bill it). "Accepted" is not "effective": a server accepting `reasoning_effort` does not prove it did anything.
 * Prices are optional, entered by you, and only produce a labelled **estimate**. For a flat subscription the number is shown as "API-equivalent, NOT a charge".
+
+### Daily cloud budget (optional)
+
+More → Usage & requests → **Daily cloud budget**. Set a daily token limit, a daily cost limit in USD, or both; leave a field blank to switch that limit off. Nothing is limited until you set one.
+
+* The card shows today's direct cloud tokens and estimated cost against each limit, and says how many requests were provider-reported, estimated, unknown or (for cost) sent to a profile without prices.
+* From 80% of a limit, the cloud send dialog shows a warning. At 100%, the cloud request is not sent, and the notice says where to raise or clear the limit. There is no hidden bypass.
+* Cost uses the USD prices per 1M input and output tokens you entered on each cloud profile. Requests to a profile without both prices cannot be costed and are listed as unpriced.
+* If a provider does not report token usage, VictorBots counts an estimate (prompt size and the reply text) and labels the total "partly estimated".
+* Days follow UTC, like the daily usage list above the budget, and reset at 00:00 UTC.
+* DroidCommand and PC requests are never counted or blocked by this budget.
+* A request that is already running can finish past a limit; the next cloud request is then blocked. This is a limit kept by this app on this phone, not a provider billing cap.
+
 * Provider behaviour was checked against Ollama's current documentation. OpenAI's documentation host could not be reached from the build environment, so OpenAI-specific parameters are not asserted; only the minimal request (`model`, `messages`, `stream`, and `stream_options.include_usage` when streaming) is sent by default.
 
 ## 3. Connecting your PC securely
@@ -106,6 +119,7 @@ Off until you turn it on, each part separately, after a screen that explains the
 | DroidCommand refuses | It must include `COMPANION_EXEC`, be paired and match the pinned certificate (More → DroidCommand link). |
 | DroidCommand chat is refused or never answers | More → **Connect DroidCommand (guided setup)** checks, in order: installed, signing certificate against the pin, pairing in DroidCommand (Settings → Password pairing, then the password and **Allow** on DroidCommand's own screen), and one fixed test ask. Each failed step says how to fix it. Also on the Bots screen (first run), the DroidCommand provider card and the chat's ⇄ picker. |
 | Estimated tokens | The server did not report usage; figures are labelled estimates. |
+| "Daily cloud budget reached, so this cloud request was not sent." | Today's direct cloud usage reached a daily limit you set. Raise or clear the limit in More → Usage & requests → Daily cloud budget, use a DroidCommand or PC bot, or wait for 00:00 UTC. |
 
 ## 10. Communication bots and writing styles (developer preview — one check screen, nothing else yet)
 
