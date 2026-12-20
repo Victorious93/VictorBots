@@ -182,8 +182,8 @@ final class ProvidersScreen {
         if (!re.matches("[a-z]{0,12}")) throw new IllegalArgumentException("Reasoning effort is a short lowercase word.");
         if (!re.isEmpty()) nc.put("reasoning_effort", re);
         nc.put("billing", billing[bs.getSelectedItemPosition()]);
-        if (!pin1.getText().toString().trim().isEmpty()) nc.put("price_in_per_m", Double.parseDouble(pin1.getText().toString().trim()));
-        if (!pout.getText().toString().trim().isEmpty()) nc.put("price_out_per_m", Double.parseDouble(pout.getText().toString().trim()));
+        if (!pin1.getText().toString().trim().isEmpty()) nc.put("price_in_per_m", price(pin1.getText().toString()));
+        if (!pout.getText().toString().trim().isEmpty()) nc.put("price_out_per_m", price(pout.getText().toString()));
       } catch (NumberFormatException e) {
         throw new IllegalArgumentException("A number field has a value that is not a number.");
       }
@@ -394,6 +394,43 @@ final class ProvidersScreen {
     });
   }
 
+  /** A price per 1M tokens in USD: a finite number, zero or more. */
+  static double price(String raw) {
+    double v;
+    try {
+      v = Double.parseDouble(raw.trim());
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException("A price per 1M tokens must be a number in USD, or blank.");
+    }
+    if (Double.isNaN(v) || Double.isInfinite(v) || v < 0 || v > 1_000_000)
+      throw new IllegalArgumentException("A price per 1M tokens must be between 0 and 1,000,000 USD, or blank.");
+    return v;
+  }
+
+  /** Daily cloud budget (optional): today's totals against the limits, and the limit fields. */
+  private void budgetCard(LinearLayout body) {
+    LinearLayout card = ui.card(body);
+    card.addView(ui.text("Daily cloud budget (optional)", 13, Ui.ACCENT));
+    CloudBudget.Status st = CloudBudget.status(app.db, app.kv, System.currentTimeMillis());
+    for (String line : CloudBudget.summary(st)) card.addView(ui.text(line, 12, Ui.FG));
+    if (st.blocked()) card.addView(ui.text(CloudBudget.blockedNotice(st), 12, Ui.WARN));
+    else if (st.level() == CloudBudget.Level.WARN) card.addView(ui.text(CloudBudget.warning(st), 12, Ui.WARN));
+    card.addView(ui.text("Limits are off until you set one. They apply to direct cloud requests only; DroidCommand and PC requests are never counted or blocked. Cost uses the USD prices per 1M input and output tokens entered on each cloud profile. Days follow UTC, like the list above, and reset at 00:00 UTC.", 12, Ui.MUTED));
+    EditText tokens = ui.field(card, "Daily token limit (blank = off)", CloudBudget.tokenField(app.kv), false);
+    tokens.setInputType(InputType.TYPE_CLASS_NUMBER);
+    EditText cost = ui.field(card, "Daily cost limit in USD (blank = off)", CloudBudget.costField(app.kv), false);
+    cost.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+    card.addView(ui.button("Save daily budget", () -> {
+      try {
+        CloudBudget.save(app.kv, tokens.getText().toString(), cost.getText().toString());
+        ui.toast(CloudBudget.load(app.kv).any() ? "Daily cloud budget saved." : "Daily cloud budget is off.");
+      } catch (IllegalArgumentException e) {
+        ui.toast(e.getMessage());
+      }
+      h.refresh();
+    }, false));
+  }
+
   void renderUsage(LinearLayout body) {
     body.addView(ui.text("USAGE", 11, Ui.ACCENT));
     body.addView(ui.heading("Every request, with where it went.", 28));
@@ -405,6 +442,7 @@ final class ProvidersScreen {
     List<String> cloud = UsageStats.cloudToday(app.db, System.currentTimeMillis());
     if (cloud.isEmpty()) daily.addView(ui.text("No attributed cloud usage recorded today.", 12, Ui.MUTED));
     for (String bot : cloud) daily.addView(ui.text(bot, 12, Ui.FG));
+    budgetCard(body);
     for (UsageStats.Row r : UsageStats.recent(app.db, 60)) {
       LinearLayout c = ui.card(body);
       c.addView(ui.text(r.when + " · " + r.kind, 10, Ui.ACCENT));

@@ -1,6 +1,15 @@
 # VictorBots changelog — Victorious Framework
 
-## Unreleased (schema v10)
+## Unreleased (schema v12)
+
+### Added (optional daily cloud budget; schema v12)
+- **Daily cloud budget.** More → Usage & requests → **Daily cloud budget** adds an optional daily token limit and/or daily USD cost limit for direct cloud requests, on top of the daily per-bot cloud usage readout (#112). Both limits are off while blank. The card shows today's tokens and estimated cost against each limit.
+- From 80% of a limit, the cloud send dialog shows a warning. At 100%, `Gateway` refuses the direct cloud request before any bytes are sent, and the notice says how to raise or clear the limit. Team turns, routines, memory, summaries and connection tests go through the same check. There is no silent bypass. DroidCommand and PC requests are never counted or blocked.
+- Cost uses the USD prices per 1M input and output tokens entered on each cloud profile. Saving a price now refuses negative, non-finite or huge values. Requests to profiles without both prices are listed as unpriced.
+- When a provider does not report usage, the budget counts an estimate stored with the request (schema v12 adds `usage.est_in` and `usage.est_out`; reported counts are unchanged) and labels totals "partly estimated". Older rows without usage stay unknown.
+- Days follow UTC, the same boundary as the #112 readout, and reset at 00:00 UTC. Limits are stored in app settings, not in the workspace export.
+- The per-turn daily budget idea is inspired by cosmicstack-labs/mercury-agent (MIT). No code was copied.
+- Code: `CloudBudget`, `Gateway`, `Migrations.v12`, `ProvidersScreen`, `MainActivity`. Tests: `tests/jvm/CloudBudgetTest.java`. Not run on a device or against a live provider.
 
 ### Added (OAuth sign-in for MCP servers on the phone; no schema change)
 - **MCP servers that need an OAuth sign-in now work.** More → MCP servers on this phone → **Sign in (OAuth)…** follows the MCP authorization spec (2025-06-18): the server's 401 names its sign-in details (or the well-known address is used), VictorBots reads the sign-in server's details, registers itself as a public client, and opens the sign-in page in your browser with PKCE S256, a one-time state and the `resource` parameter. The browser comes back to `com.victorious.bots:/oauth/mcp` on the existing main screen (no new exported component). Tokens are stored encrypted, bound to the server's address and pin, refreshed a minute before they expire, and deleted on **Sign out**, removal or a refused refresh. Servers without PKCE S256 or self-registration are refused with a plain reason; every host contacted passes your policy; no redirects; answers bounded. Code: `McpAuth`. Tests: `tests/jvm/McpAuthTest.java`. Not run on a device or against a real sign-in server.

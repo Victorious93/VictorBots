@@ -1373,7 +1373,12 @@ public final class MainActivity extends Activity implements Host {
         }
         else msg.append("\nTool use is off for this provider profile, so the bot cannot call ").append(tn).append(". Turn on tool calls in the profile to allow it.\n");
       }
-      if (plan.profile.kind == Policy.Kind.CLOUD) msg.append("\nYour provider may charge for usage.");
+      if (plan.profile.kind == Policy.Kind.CLOUD) {
+        msg.append("\nYour provider may charge for usage.");
+        CloudBudget.Status budget = CloudBudget.status(app.db, app.kv, System.currentTimeMillis());
+        if (budget.blocked()) throw new IllegalStateException(CloudBudget.blockedNotice(budget));
+        if (budget.level() == CloudBudget.Level.WARN) msg.append("\n\n").append(CloudBudget.warning(budget));
+      }
       Runnable go = () -> {
         try {
           if (app.db.count("SELECT COUNT(*) n FROM messages WHERE chat=? AND status='pending'", chatId) > 0) return;
