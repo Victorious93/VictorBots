@@ -311,7 +311,7 @@ public final class CloudBudgetTest {
     db.insert("INSERT INTO usage(ts,bot,purpose,host,kind,in_tokens,out_tokens,ok,bot_uid) VALUES(?,?,?,?,?,?,?,?,?)", now, bot, "CHAT", "h", "CLOUD", 7, 3, 1, "old-uid");
     db.insert("INSERT INTO usage(ts,bot,purpose,host,kind,ok,bot_uid) VALUES(?,?,?,?,?,?,?)", now, bot, "CHAT", "h", "CLOUD", 1, "old-uid");
     db.tx(() -> { Migrations.upgrade(db, 11); return null; });
-    T.eq("schema version is 12", 12, Migrations.VERSION);
+    T.eq("schema version is 13", 13, Migrations.VERSION);
     T.eq("v11->v12 keeps usage rows", 2L, db.count("SELECT COUNT(*) n FROM usage"));
     T.eq("v11->v12 keeps reported tokens", 7L, db.one("SELECT in_tokens FROM usage ORDER BY id LIMIT 1").optLong("in_tokens"));
     T.eq("v11->v12 keeps bot attribution", "old-uid", db.one("SELECT bot_uid FROM usage ORDER BY id LIMIT 1").optString("bot_uid"));

@@ -199,7 +199,7 @@ public final class ChatSearchTest {
     boolean additive = true;
     for (String sql : Migrations.v9()) if (sql.contains("DROP") || sql.contains("ALTER") || sql.contains("DELETE FROM messages ") || sql.startsWith("UPDATE")) additive = false;
     T.check("v9 is additive (no drop, alter or message change)", additive);
-    T.eq("schema version", 12, Migrations.VERSION);
+    T.eq("schema version", 13, Migrations.VERSION);
 
     // ---- source scans
     String screen = read(SRC + "SearchScreen.java"), logic = read(SRC + "ChatSearch.java"), main = read(SRC + "MainActivity.java"), team2 = read(SRC + "TeamScreen.java");

@@ -69,7 +69,7 @@ public final class AuditLogTest {
     T.eq("and recovers", 1, b.list().size());
 
     // No schema change was needed.
-    T.eq("schema is v12 (daily cloud budget estimates; the audit log needs no table)", 12, Migrations.VERSION);
+    T.eq("schema is v13 (outside-content guard columns; the audit log needs no table)", 13, Migrations.VERSION);
     T.done();
   }
 }
