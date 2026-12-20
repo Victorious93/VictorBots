@@ -53,6 +53,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 | Backup and restore | Backup v2 with preview and conflict handling. Excludes API keys and tokens, avatar images, job logs and artifacts, the usage ledger, and policy. |
 | Bot folders | More → Bot folders: one folder chosen with the system picker; each bot writes new files only into its own subfolder. |
 | Share to… | Standard Android share sheet, text only. |
+| Outside-content send guard | After a chat takes in outside content (attachments, connector files, shared-in text, web/MCP/PC tool results, character-card instructions), outgoing actions ask first, naming the source, what is sent and where it goes, with Deny as the default. Clean chats unchanged. Schema v13. |
 | Voice | Optional dictation through the phone's speech recognizer and per-reply read-aloud, both off by default. No microphone permission. |
 
 ## Communication agents (preview)

@@ -168,7 +168,7 @@ public final class ModelSettingsTest {
     T.eq("v9 bot gains empty sampling (provider default)", "", r9.optString("sampling"));
     T.eq("v10 upgrade and fresh install give bots the same columns", e.db.rows("PRAGMA table_info(bots)").size(), v9.rows("PRAGMA table_info(bots)").size());
     T.check("v10 is a single additive step", Migrations.v10().size() == 1 && Migrations.v10().get(0).equals("ALTER TABLE bots ADD COLUMN sampling TEXT NOT NULL DEFAULT ''"));
-    T.eq("schema version", 12, Migrations.VERSION);
+    T.eq("schema version", 13, Migrations.VERSION);
 
     // ---- editor draft
     EditorDraft d = new EditorDraft(5, "n", "d", "a", "i", "p", 0, "m", "", "", "", new String[] {"0.7", "", "99999999", "x", null});

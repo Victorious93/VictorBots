@@ -59,6 +59,7 @@ public final class Backup {
       JSONObject o = new JSONObject().put("uid", b.optString("uid")).put("name", b.optString("name")).put("description", b.optString("description")).put("instructions", b.optString("instructions")).put("avatar", b.optString("avatar"))
           .put("role_hint", b.optString("role_hint")).put("project", b.optString("project")).put("policy", b.optString("policy")).put("reasoning", b.optString("reasoning")).put("model", b.optString("model"));
       if (!b.optString("dca_model").isEmpty()) o.put("dca_model", b.optString("dca_model"));
+      if (!b.optString("outside").isEmpty()) o.put("outside", b.optString("outside")); // outside-content guard marker (not a secret)
       ModelSettings ms = ModelSettings.fromJson(b.optString("sampling"));
       if (!ms.isDefault()) o.put("sampling", ms.toObject());
       if (b.has("profile") && profileName.containsKey(b.optLong("profile"))) o.put("profile_name", profileName.get(b.optLong("profile")));
@@ -69,6 +70,7 @@ public final class Backup {
     for (JSONObject c : db.rows("SELECT * FROM chats ORDER BY id")) {
       chatUid.put(c.optLong("id"), c.optString("uid"));
       JSONObject o = new JSONObject().put("uid", c.optString("uid")).put("title", c.optString("title")).put("created", c.optLong("created")).put("kind", c.optString("kind")).put("config", c.optString("config", "{}")).put("summary", c.optString("summary"));
+      if (!c.optString("outside").isEmpty()) o.put("outside", c.optString("outside")); // outside-content guard marker
       if (c.has("bot")) o.put("bot_uid", botUid.get(c.optLong("bot")));
       JSONArray mem = new JSONArray();
       for (JSONObject m : db.rows("SELECT bot,muted FROM chat_members WHERE chat=?", c.optLong("id"))) mem.put(new JSONObject().put("bot_uid", botUid.get(m.optLong("bot"))).put("muted", m.optInt("muted")));
@@ -285,7 +287,7 @@ public final class Backup {
       if (uid.isEmpty() || !uidOk(uid)) uid = Ids.uid();
       if (write) {
         Long pid = pname.isEmpty() ? null : profileByName.get(pname);
-        long id = db.insert("INSERT INTO bots(name,description,instructions,avatar,uid,profile,model,policy,project,reasoning,role_hint,dca_model,sampling) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", name, desc, instr, av.isEmpty() ? "✦" : av, uid, pid, pid == null ? "" : model, policy, project, reasoning, hint, dcaModel, sampling);
+        long id = db.insert("INSERT INTO bots(name,description,instructions,avatar,uid,profile,model,policy,project,reasoning,role_hint,dca_model,sampling,outside) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", name, desc, instr, av.isEmpty() ? "✦" : av, uid, pid, pid == null ? "" : model, policy, project, reasoning, hint, dcaModel, sampling, OutsideContent.join(OutsideContent.parse(str(o, "outside", 200, false, new ArrayList<String>(), w))));
         botByUid.put(str(o, "uid", 40, false, new ArrayList<String>(), w).isEmpty() ? name + "\u0000" + instr : str(o, "uid", 40, false, new ArrayList<String>(), w), id);
       }
     }
@@ -307,7 +309,7 @@ public final class Backup {
         String nuid = uid.isEmpty() ? Ids.uid() : uid;
         Long bot = botUid.isEmpty() ? null : botByUid.get(botUid);
         if (kind.equals("dm") || kind.isEmpty()) { if (bot == null || bot < 0) { p.warnings.add("A chat refers to a bot that is not in the file; skipped."); p.c("chats")[0]--; continue; } }
-        long id = db.insert("INSERT INTO chats(bot,title,created,kind,config,summary,uid) VALUES(?,?,?,?,?,?,?)", kind.equals("team") ? null : bot, title, o.optLong("created", now), kind.isEmpty() ? "dm" : kind, kind.equals("team") ? Teams.Config.parse(config).json().toString() : "{}", summary, nuid);
+        long id = db.insert("INSERT INTO chats(bot,title,created,kind,config,summary,uid,outside) VALUES(?,?,?,?,?,?,?,?)", kind.equals("team") ? null : bot, title, o.optLong("created", now), kind.isEmpty() ? "dm" : kind, kind.equals("team") ? Teams.Config.parse(config).json().toString() : "{}", summary, nuid, OutsideContent.join(OutsideContent.parse(str(o, "outside", 200, false, new ArrayList<String>(), w))));
         chatByUid.put(uid.isEmpty() ? "idx" + i : uid, id);
         if (kind.equals("team")) {
           JSONArray mem = o.optJSONArray("members");

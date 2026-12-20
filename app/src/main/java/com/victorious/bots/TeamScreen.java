@@ -148,6 +148,8 @@ final class TeamScreen {
     t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
     t.addView(ui.heading(chat.optString("title"), 18));
     t.addView(ui.text(cfg.mode.label + " · max " + cfg.maxTurns + " turns · " + cfg.tokenBudget + " tokens · " + cfg.timeBudgetMs / 1000 + " s", 11, Ui.ACCENT));
+    String outsideLine = OutsideContent.indicator(OutsideContent.of(app.db, app.kv, chatId));
+    if (!outsideLine.isEmpty()) t.addView(ui.text(outsideLine, 10, Ui.WARN));
     head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
     head.addView(ui.iconButton("⋮", "Team conversation menu", () -> menu(chat, cfg, members)), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
     page.addView(head);
@@ -260,13 +262,11 @@ final class TeamScreen {
           return;
         }
         draft = act().storedDraft(chatId); // the edit was sent: bring back the unsent text from before the edit
-        app.startRound(chatId, r.text, r);
+        startGuarded(chatId, r.text, r);
         h.refresh();
         return;
       }
-      draft = "";
-      act().storeDraft(chatId, ""); // sent: forget this team's stored draft
-      app.startRound(chatId, text);
+      startGuarded(chatId, text, null);
       h.refresh();
     }, true);
     send.setEnabled(!running);
@@ -289,8 +289,32 @@ final class TeamScreen {
       h.refresh();
       return;
     }
-    app.startRound(chatId, r.text, r);
-    h.refresh();
+    startGuarded(chatId, r.text, r);
+  }
+
+  /**
+   * Starts a team round. Team sends have no send confirmation, so when this team chat holds outside content the
+   * owner is asked first (Deny is the default) before anything goes to the team bots' providers.
+   */
+  private void startGuarded(long chatId, String text, ChatHistory.Replacement r) {
+    OutsideContent.Taint t = OutsideContent.of(app.db, app.kv, chatId);
+    Runnable go = () -> {
+      if (r == null) {
+        draft = "";
+        act().storeDraft(chatId, ""); // sent: forget this team's stored draft
+      }
+      app.startRound(chatId, text, r);
+      h.refresh();
+    };
+    if (!t.active()) {
+      go.run();
+      return;
+    }
+    ui.confirmDeny("Send to the team?", OutsideContent.askText(t, "this message and the recent team chat", "each answering team bot's provider (cloud, PC or DroidCommand as configured)"), "Send", go,
+        () -> {
+          if (r == null) draft = text; // denied: keep the typed text in the box
+          h.refresh();
+        });
   }
 
   private void startEdit(long chatId, JSONObject userMsg) {
@@ -357,6 +381,7 @@ final class TeamScreen {
             app.db.update("DELETE FROM chats WHERE id=?", id);
             ((MainActivity) h.act()).closeChats(); // leaving stores the composer text first...
             act().dropStoredDrafts(java.util.Collections.singletonList(id)); // ...so the deleted chat's draft is dropped after
+            OutsideContent.chatsDeleted(app.kv, java.util.Collections.singletonList(id));
           });
       }
     });

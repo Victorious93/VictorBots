@@ -210,6 +210,29 @@ public final class Ui {
     new AlertDialog.Builder(c).setTitle(title).setMessage(msg).setNegativeButton("Cancel", null).setPositiveButton(yes, (d, w) -> onYes.run()).show();
   }
 
+  /**
+   * Outside-content guard dialog. The negative button is "Deny" and takes focus, so a stray keyboard or D-pad
+   * press denies; dismissing or back also denies. There is no "always allow".
+   */
+  public void confirmDeny(String title, String msg, String yes, Runnable onYes, Runnable onDeny) {
+    AlertDialog d = new AlertDialog.Builder(c).setTitle(title).setMessage(msg)
+        .setNegativeButton("Deny", (x, w) -> { if (onDeny != null) onDeny.run(); })
+        .setPositiveButton(yes, (x, w) -> onYes.run())
+        .setOnCancelListener(x -> { if (onDeny != null) onDeny.run(); })
+        .create();
+    d.show();
+    android.widget.Button deny = d.getButton(AlertDialog.BUTTON_NEGATIVE);
+    if (deny != null) deny.requestFocus();
+  }
+
+  /**
+   * An existing confirmation with the outside-content warning added: same confirm button, but the negative button
+   * becomes "Deny" and takes focus. Used instead of stacking a second dialog.
+   */
+  public void confirmEscalated(String title, String msg, String yes, Runnable onYes) {
+    confirmDeny(title, msg, yes, onYes, null);
+  }
+
   public void choose(String title, String[] items, java.util.function.IntConsumer onPick) {
     new AlertDialog.Builder(c).setTitle(title).setItems(items, (d, w) -> onPick.accept(w)).show();
   }
