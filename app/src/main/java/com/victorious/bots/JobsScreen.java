@@ -1,6 +1,12 @@
 package com.victorious.bots;
 
+import android.app.ActivityManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.PowerManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.widget.*;
@@ -99,6 +105,9 @@ final class JobsScreen {
       try {
         caps = RunnerClient.forProfile(pc, app.secrets).capabilities();
         capsProfile = pc.id;
+        ResourceScheduler.saveDeviceSnapshot(
+            app.kv,
+            ResourceScheduler.parseRunnerResources("pc:" + pc.id, pc.name, caps, true, System.currentTimeMillis()));
         h.act().runOnUiThread(() -> pcForm(pc, botId, chatId, msgId, seed));
       } catch (Exception e) {
         h.act().runOnUiThread(() -> ui.info("PC runner not reachable", (e instanceof ProviderError ? ((ProviderError) e).category.label + ": " : "") + e.getMessage() + "\n\nA PC that only serves a model (no runner) cannot run jobs. See MANUAL.md → PC runner."));
@@ -237,7 +246,10 @@ final class JobsScreen {
       rp.addView(ui.text("RECEIPT (read-only)", 10, Ui.ACCENT));
       for (String line : JobRoutePreview.receiptForJob(app.db, app.profiles, j).lines()) rp.addView(ui.text(line, 12, Ui.FG));
     }
-    if (j.state == Jobs.State.PROPOSED) c.addView(ui.text("A bot proposed this. It is inert until you approve it, and then Run still needs your tap.", 12, Ui.WARN));
+    if (!j.backend.equals("MANUAL") && (j.state == Jobs.State.DRAFT || j.state == Jobs.State.PROPOSED || j.state == Jobs.State.UNKNOWN)) {
+      renderSchedulingCard(body, j);
+    }
+        if (j.state == Jobs.State.PROPOSED) c.addView(ui.text("A bot proposed this. It is inert until you approve it, and then Run still needs your tap.", 12, Ui.WARN));
     if (!j.error.isEmpty()) c.addView(ui.text("Note: " + j.error, 12, Ui.WARN));
     if (j.state == Jobs.State.UNKNOWN) c.addView(ui.text("The app could not confirm whether this ran. It will not send it again by itself. Use Check status; if the backend has no record you may start a new, separate job.", 12, Ui.WARN));
     if (j.state == Jobs.State.COMPLETED && j.backend.equals("DCA")) {
@@ -303,7 +315,7 @@ final class JobsScreen {
         h.refresh();
       }), false));
     if (j.state.terminal() || j.state == Jobs.State.DRAFT)
-      c.addView(ui.button("Delete this record", () -> ui.confirm("Delete job record?", "Removes the record and its stored log from this phone only. The backend keeps its own history.", "Delete", () -> { app.db.update("DELETE FROM jobs WHERE id=?", j.id); h.go("Jobs", "", 0); }), false));
+      c.addView(ui.button("Delete this record", () -> ui.confirm("Delete job record?", "Removes the record and its stored log from this phone only. The backend keeps its own history.", "Delete", () -> { ResourceScheduler.clearJobRequirements(app.kv, j.id); app.db.update("DELETE FROM jobs WHERE id=?", j.id); h.go("Jobs", "", 0); }), false));
     // log
     List<String[]> ev = app.jobs.events(j.id, 200);
     LinearLayout lg = ui.card(body);
@@ -325,7 +337,19 @@ final class JobsScreen {
       String ws;
       try { ws = new JSONObject(j.args).optString("_workspace"); } catch (JSONException e) { ws = ""; }
       final String workspace = ws;
-      ui.confirm("Run on your PC?", "Sends “" + j.tool + "” in workspace “" + ws + "” to " + (pc == null ? "?" : Hosts.host(pc.base)) + ". The runner may ask for its own approval first. It is sent once; if the connection drops mid-send the job becomes “outcome unknown” and is never repeated automatically.", "Run", () -> {
+      ResourceScheduler.JobRequirements req = ResourceScheduler.loadJobRequirements(app.kv, j.id);
+      ResourceScheduler.DeviceCapacity pcCap = pc == null ? null : ResourceScheduler.loadDeviceSnapshot(app.kv, "pc:" + pc.id);
+      if (req.hasDeclaredNeeds() || pcCap != null) {
+        long nowMs = System.currentTimeMillis();
+        ResourceScheduler.Decision pre = ResourceScheduler.recheckBeforeStart(j, req, pcCap, nowMs);
+        if (!pre.canDispatch()) {
+          ResourceScheduler.saveLastDecision(app.kv, j.id, pre, nowMs);
+          ui.info(pre.isWaiting() ? "Waiting to dispatch" : "Blocked by scheduler", pre.summary);
+          h.refresh();
+          return;
+        }
+      }
+            ui.confirm("Run on your PC?", "Sends “" + j.tool + "” in workspace “" + ws + "” to " + (pc == null ? "?" : Hosts.host(pc.base)) + ". The runner may ask for its own approval first. It is sent once; if the connection drops mid-send the job becomes “outcome unknown” and is never repeated automatically.", "Run", () -> {
         try {
           JSONObject a = new JSONObject(j.args);
           a.remove("_workspace");
@@ -335,7 +359,23 @@ final class JobsScreen {
         app.submitJob(j.id, workspace);
         h.refresh();
       });
-    } else if (j.backend.equals("DCA")) runDca(j);
+    } else if (j.backend.equals("DCA")) {
+      ResourceScheduler.JobRequirements req = ResourceScheduler.loadJobRequirements(app.kv, j.id);
+      long nowMs = System.currentTimeMillis();
+      ResourceScheduler.DeviceCapacity phone = localPhoneCapacity(nowMs);
+      boolean lowOrHot = (phone.thermal != null && phone.thermal.isCoolingDown())
+          || (phone.batteryPct != null && !Boolean.TRUE.equals(phone.charging) && phone.batteryPct < req.minBatteryPct);
+      if (req.hasDeclaredNeeds() || lowOrHot) {
+        ResourceScheduler.Decision pre = ResourceScheduler.recheckBeforeStart(j, req, phone, nowMs);
+        if (!pre.canDispatch()) {
+          ResourceScheduler.saveLastDecision(app.kv, j.id, pre, nowMs);
+          ui.info(pre.isWaiting() ? "Waiting to dispatch" : "Blocked by scheduler", pre.summary);
+          h.refresh();
+          return;
+        }
+      }
+      runDca(j);
+    }
     else ui.info("Nothing to run", "Manual drafts have no backend.");
   }
 
@@ -554,5 +594,154 @@ final class JobsScreen {
     if (shareable != null) box.addView(ui.button("Share text…", () -> ((MainActivity) h.act()).share(ArtifactShare.subject(name), shareable), false));
     if (bot != 0) box.addView(ui.button("Save to the bot folder", () -> ((MainActivity) h.act()).saveToBotFolder(bot, name, mimeFor(a), data), false));
     ui.form(name, box, "Close", () -> true, null);
+  }
+
+  // ------------------------------------------------------------------ resource-aware scheduling
+  private void renderSchedulingCard(LinearLayout body, Jobs.Job j) {
+    long nowMs = System.currentTimeMillis();
+    ResourceScheduler.JobRequirements req = ResourceScheduler.loadJobRequirements(app.kv, j.id);
+    List<ResourceScheduler.DeviceCapacity> devices = new ArrayList<>();
+    String targetId = "";
+    if (j.backend.equals("PC")) {
+      Profile pc = app.profiles.get(j.profile);
+      if (pc != null) {
+        targetId = "pc:" + pc.id;
+        ResourceScheduler.DeviceCapacity snap = ResourceScheduler.loadDeviceSnapshot(app.kv, targetId);
+        if (snap == null) {
+          snap = new ResourceScheduler.DeviceCapacity();
+          snap.deviceId = targetId;
+          snap.label = pc.name;
+          snap.paired = true;
+          snap.ownerAuthorized = true;
+        }
+        devices.add(snap);
+      }
+    } else if (j.backend.equals("DCA")) {
+      targetId = "phone:self";
+      devices.add(localPhoneCapacity(nowMs));
+    }
+
+    ResourceScheduler.Decision d = ResourceScheduler.evaluate(j, req, devices, nowMs);
+    LinearLayout sc = ui.card(body);
+    sc.addView(ui.text("RESOURCE SCHEDULING (read-only)", 10, d.canDispatch() ? Ui.ACCENT : Ui.WARN));
+    sc.addView(ui.text(d.summary, 12, d.canDispatch() ? Ui.FG : Ui.WARN));
+
+    StringBuilder details = new StringBuilder();
+    if (!req.model.isEmpty()) details.append("Model: ").append(req.model).append("\n");
+    if (req.memoryMb > 0) details.append("Memory needed: ").append(req.memoryMb).append(" MiB\n");
+    if (req.deadlineAtMs > 0) details.append("Deadline: ").append(ResourceScheduler.formatTime(req.deadlineAtMs)).append("\n");
+    if (!req.selectedDeviceId.isEmpty()) details.append("Owner-selected device: ").append(req.selectedDeviceId).append("\n");
+    if (req.requireCharging) details.append("Charging: required\n");
+    if (req.minBatteryPct != ResourceScheduler.DEFAULT_MIN_BATTERY_PCT) details.append("Min battery: ").append(req.minBatteryPct).append("%\n");
+    if (details.length() > 0) sc.addView(ui.text(details.toString().trim(), 12, Ui.MUTED));
+
+    sc.addView(ui.text("Eligibility is rechecked immediately before starting. Missing or stale measurements cannot authorize a new destination, and scheduling never grants shell access or permission to send a message.", 11, Ui.MUTED));
+
+    if (j.backend.equals("PC") && j.profile > 0) {
+      final Profile pc = app.profiles.get(j.profile);
+      if (pc != null && pc.runner() != null) {
+        sc.addView(ui.button("Refresh PC capacity (read-only)", () -> refreshPcCapacity(pc), false));
+      }
+    }
+    if (j.state == Jobs.State.DRAFT || j.state == Jobs.State.PROPOSED) {
+      final String defaultDev = targetId;
+      sc.addView(ui.button("Edit schedule requirements…", () -> editScheduleRequirements(j, req, defaultDev), false));
+    }
+  }
+
+  private void refreshPcCapacity(Profile pc) {
+    app.runAsync(() -> {
+      try {
+        JSONObject c = RunnerClient.forProfile(pc, app.secrets).capabilities();
+        ResourceScheduler.DeviceCapacity snap =
+            ResourceScheduler.parseRunnerResources("pc:" + pc.id, pc.name, c, true, System.currentTimeMillis());
+        ResourceScheduler.saveDeviceSnapshot(app.kv, snap);
+      } catch (Exception e) {
+        h.act().runOnUiThread(() -> ui.info("Could not refresh PC capacity", Redact.snippet(String.valueOf(e.getMessage()), 200)));
+      }
+    });
+  }
+
+  private void editScheduleRequirements(Jobs.Job j, ResourceScheduler.JobRequirements cur, String defaultDeviceId) {
+    LinearLayout f = ui.column();
+    f.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    EditText model = ui.field(f, "Required model (optional)", cur.model, false);
+    EditText mem = ui.field(f, "Required memory MiB (optional, e.g. 4096)", cur.memoryMb > 0 ? String.valueOf(cur.memoryMb) : "", false);
+    long remMin = cur.deadlineAtMs > System.currentTimeMillis() ? Math.max(1L, (cur.deadlineAtMs - System.currentTimeMillis()) / 60_000L) : 0L;
+    EditText deadlineMin = ui.field(f, "Deadline in minutes from now (blank = none)", remMin > 0 ? String.valueOf(remMin) : "", false);
+    EditText minBat = ui.field(f, "Minimum battery % (1..100, default 20)", String.valueOf(cur.minBatteryPct), false);
+    EditText dev = ui.field(f, "Owner-selected device id (blank = any authorized; e.g. " + defaultDeviceId + ")", cur.selectedDeviceId, false);
+    Switch chg = ui.toggle(f, "Require charging on battery devices", cur.requireCharging);
+    ui.form("Resource schedule requirements", f, "Save", () -> {
+      try {
+        ResourceScheduler.JobRequirements next = new ResourceScheduler.JobRequirements();
+        next.model = model.getText().toString().trim();
+        String mRaw = mem.getText().toString().trim();
+        next.memoryMb = mRaw.isEmpty() ? 0L : Math.max(0L, Long.parseLong(mRaw));
+        String dRaw = deadlineMin.getText().toString().trim();
+        next.deadlineAtMs = dRaw.isEmpty() ? 0L : System.currentTimeMillis() + Math.max(1L, Long.parseLong(dRaw)) * 60_000L;
+        String bRaw = minBat.getText().toString().trim();
+        next.minBatteryPct = bRaw.isEmpty() ? ResourceScheduler.DEFAULT_MIN_BATTERY_PCT : Math.max(1, Math.min(100, Integer.parseInt(bRaw)));
+        next.selectedDeviceId = dev.getText().toString().trim();
+        next.requireCharging = chg.isChecked();
+        next.ownerApproved = cur.ownerApproved;
+        next.approvalExpiresAtMs = cur.approvalExpiresAtMs;
+        ResourceScheduler.saveJobRequirements(app.kv, j.id, next);
+        h.refresh();
+        return true;
+      } catch (NumberFormatException e) {
+        ui.info("Invalid number", "Enter whole numbers for memory MiB, deadline minutes, and battery %.");
+        return false;
+      }
+    }, null);
+  }
+
+  private ResourceScheduler.DeviceCapacity localPhoneCapacity(long nowMs) {
+    ResourceScheduler.DeviceCapacity d = new ResourceScheduler.DeviceCapacity();
+    d.deviceId = "phone:self";
+    d.label = "This phone";
+    d.paired = true;
+    d.ownerAuthorized = true;
+    d.measuredAtMs = nowMs;
+    try {
+      ActivityManager am = (ActivityManager) h.act().getSystemService(Context.ACTIVITY_SERVICE);
+      if (am != null) {
+        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+        am.getMemoryInfo(mi);
+        d.availableMemoryMb = mi.availMem / (1024L * 1024L);
+        d.totalMemoryMb = mi.totalMem / (1024L * 1024L);
+      }
+    } catch (RuntimeException ignored) {
+    }
+    try {
+      Intent bat = h.act().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+      if (bat != null) {
+        int level = bat.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int scale = bat.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+        if (level >= 0 && scale > 0) d.batteryPct = (level * 100) / scale;
+        int status = bat.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        d.charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+      }
+    } catch (RuntimeException ignored) {
+    }
+    if (Build.VERSION.SDK_INT >= 29) {
+      try {
+        PowerManager pm = (PowerManager) h.act().getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+          switch (pm.getCurrentThermalStatus()) {
+            case PowerManager.THERMAL_STATUS_NONE: d.thermal = ResourceScheduler.ThermalState.NOMINAL; break;
+            case PowerManager.THERMAL_STATUS_LIGHT: d.thermal = ResourceScheduler.ThermalState.LIGHT; break;
+            case PowerManager.THERMAL_STATUS_MODERATE: d.thermal = ResourceScheduler.ThermalState.MODERATE; break;
+            case PowerManager.THERMAL_STATUS_SEVERE: d.thermal = ResourceScheduler.ThermalState.SEVERE; break;
+            case PowerManager.THERMAL_STATUS_CRITICAL:
+            case PowerManager.THERMAL_STATUS_EMERGENCY:
+            case PowerManager.THERMAL_STATUS_SHUTDOWN: d.thermal = ResourceScheduler.ThermalState.CRITICAL; break;
+            default: d.thermal = ResourceScheduler.ThermalState.UNKNOWN; break;
+          }
+        }
+      } catch (RuntimeException ignored) {
+      }
+    }
+    return d;
   }
 }

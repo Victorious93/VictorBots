@@ -156,6 +156,7 @@ Off until you turn it on, each part separately, after a screen that explains the
 | "Authentication rejected" | Wrong token. Tokens are shown once; generate a new config token with `victorbots_runner.py --hash-token`. |
 | "Model unavailable" | Pick from **Discover models** or type the exact id. |
 | "Nothing was sent" with a policy sentence | Policy refused it. Change the policy or the bot's profile on purpose. |
+| Job says "Waiting to dispatch" or "Blocked by scheduler" | The job's resource scheduling check saw low battery, cooling down, missing/stale telemetry, insufficient memory, a missing model, an expired deadline/approval, or an owner-selected device that is unavailable. Open the job's **Resource scheduling** card to see why it is waiting and when it will be reconsidered, or tap **Refresh PC capacity (read-only)**. |
 | Job *outcome unknown* | The connection broke after sending. Use **Check status**; if the runner has no record you may start a new job. |
 | DroidCommand refuses | It must include `COMPANION_EXEC`, be paired and match the pinned certificate (More → DroidCommand link). |
 | Victorious Browser job says "switched off" | Turn on **Victorious Browser** under More → Capability tiers (off by default; `discover` never turns it on). For click/type/submit, approve in Victorious Browser first, then tap **I approved in Victorious Browser — retry with confirmId**. |

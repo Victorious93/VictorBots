@@ -347,7 +347,11 @@ Extend **Usage & requests** with a read-only status card from the existing Victo
 
 Acceptance: synthetic sessions prove that revoked or switched bot associations clear old status, one bot cannot see another bot's record, and opening the card dispatches nothing. VictorLinux owns sessions and VictorSMS owns review and sending.
 
-## Planned — resource-aware job scheduling
+## Resource-aware job scheduling (built)
+
+**Built [Certain]** (JVM-tested, Python-tested and SDK-built only; never run on a physical device). `ResourceScheduler` + `JobMonitor.submitScheduled` + `JobsScreen` scheduling card + optional read-only `pc-runner` `/capabilities` `resources` snapshot. No DB schema change (stays v13). Code: `ResourceScheduler`, `JobMonitor`, `JobsScreen`, `pc-runner/victorbots_runner.py`; tests: `ResourceSchedulerTest`, `pc-runner/test_runner.py`.
+
+Original plan:
 
 Before dispatch, compare a job's declared model and memory needs with a paired device's recent capacity, thermal status, battery and charging state. Show why a job is waiting and when it will be reconsidered. Respect deadlines, owner-selected devices and existing approvals. Missing or stale measurements cannot authorize a new destination.
 
