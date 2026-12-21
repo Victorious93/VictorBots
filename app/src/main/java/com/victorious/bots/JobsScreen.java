@@ -168,6 +168,17 @@ final class JobsScreen {
     c.addView(ui.text(j.state.label.toUpperCase(Locale.ROOT), 12, j.state == Jobs.State.COMPLETED ? Ui.ACCENT : Ui.WARN));
     c.addView(ui.text(j.statusLine(), 13, Ui.FG));
     c.addView(ui.text("Runs on: " + (j.backend.equals("PC") ? "your PC runner (continues if the phone goes offline; the app shows the last reported state until it reconnects)" : j.backend.equals("DCA") ? "this phone, in DroidCommand, after you tap Allow there" : "nowhere: manual draft") + "\nTool: " + j.tool + "\nCorrelation id: " + j.requestId + "\nCreated: " + new Date(j.created), 12, Ui.MUTED));
+    // Visible job routing preview and receipt (#139). Read-only: showing these sends nothing and starts no job.
+    if (!j.state.terminal() && j.state != Jobs.State.UNKNOWN) {
+      LinearLayout rp = ui.card(body);
+      rp.addView(ui.text("ROUTE PREVIEW (read-only)", 10, Ui.ACCENT));
+      for (String line : JobRoutePreview.previewJob(app.db, app.profiles, j).lines()) rp.addView(ui.text(line, 12, Ui.FG));
+      rp.addView(ui.text("Showing this preview sends nothing and starts no job. Starting a job is separate from allowing paid cloud use; jobs never fall back to a paid cloud provider.", 12, Ui.MUTED));
+    } else {
+      LinearLayout rp = ui.card(body);
+      rp.addView(ui.text("RECEIPT (read-only)", 10, Ui.ACCENT));
+      for (String line : JobRoutePreview.receiptForJob(app.db, app.profiles, j).lines()) rp.addView(ui.text(line, 12, Ui.FG));
+    }
     if (j.state == Jobs.State.PROPOSED) c.addView(ui.text("A bot proposed this. It is inert until you approve it, and then Run still needs your tap.", 12, Ui.WARN));
     if (!j.error.isEmpty()) c.addView(ui.text("Note: " + j.error, 12, Ui.WARN));
     if (j.state == Jobs.State.UNKNOWN) c.addView(ui.text("The app could not confirm whether this ran. It will not send it again by itself. Use Check status; if the backend has no record you may start a new, separate job.", 12, Ui.WARN));

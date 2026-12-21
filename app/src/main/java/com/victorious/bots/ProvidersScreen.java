@@ -476,6 +476,52 @@ final class ProvidersScreen {
     if (!st.note.isEmpty()) card.addView(ui.text(st.note, 12, st.cleared ? Ui.WARN : Ui.MUTED));
   }
 
+  /** Bot picked on the read-only job routing preview card. In memory only; never saved. */
+  private static long routeBot;
+
+  /**
+   * Job destination and usage preview (roadmap "Planned: show job destination and usage", PR #139). Read-only:
+   * picking a bot or opening this card sends nothing, changes no provider and starts no job.
+   */
+  private void routePreviewCard(LinearLayout body) {
+    LinearLayout card = ui.card(body);
+    card.addView(ui.text("Job destination and usage preview (read-only)", 13, Ui.ACCENT));
+    card.addView(ui.text("Where the selected bot's next chat request would go, whether that is known paid cloud usage, and the remaining daily cloud budget. Below it, the receipt for the bot's latest finished reply. Opening or changing this card sends nothing.", 12, Ui.MUTED));
+    List<JSONObject> bots = JobRoutePreview.bots(app.db);
+    if (bots.isEmpty()) {
+      card.addView(ui.text("No bots yet. Destination: unknown.", 12, Ui.MUTED));
+      return;
+    }
+    String[] names = new String[bots.size()];
+    int sel = 0;
+    for (int i = 0; i < names.length; i++) {
+      long id = bots.get(i).optLong("id");
+      names[i] = JobRoutePreview.clean(bots.get(i).optString("name"), 60) + " (#" + id + ")";
+      if (id == routeBot) sel = i;
+    }
+    routeBot = bots.get(sel).optLong("id");
+    Spinner pick = new Spinner(h.act());
+    pick.setAdapter(new ArrayAdapter<>(h.act(), android.R.layout.simple_spinner_dropdown_item, names));
+    pick.setSelection(sel);
+    pick.setContentDescription("Bot for job destination preview");
+    final long shown = routeBot;
+    pick.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+      @Override public void onItemSelected(AdapterView<?> parent, View v, int pos, long id) {
+        long b = bots.get(pos).optLong("id");
+        if (b != shown) { routeBot = b; h.refresh(); }
+      }
+      @Override public void onNothingSelected(AdapterView<?> parent) { }
+    });
+    card.addView(pick);
+    JobRoutePreview.Preview pv = JobRoutePreview.preview(app.db, app.gateway, app.kv, routeBot, 0, null);
+    card.addView(ui.text("Next request", 12, Ui.ACCENT2));
+    for (String line : pv.lines()) card.addView(ui.text(line, 12, Ui.FG));
+    JSONObject meta = JobRoutePreview.latestReplyMeta(app.db, routeBot);
+    card.addView(ui.text("Latest finished reply", 12, Ui.ACCENT2));
+    if (meta == null) card.addView(ui.text("No finished reply yet. Receipt: unknown.", 12, Ui.MUTED));
+    else for (String line : JobRoutePreview.receiptForReply(app.db, meta).lines()) card.addView(ui.text(line, 12, Ui.FG));
+  }
+
   void renderUsage(LinearLayout body) {
     body.addView(ui.text("USAGE", 11, Ui.ACCENT));
     body.addView(ui.heading("Every request, with where it went.", 28));
@@ -489,6 +535,7 @@ final class ProvidersScreen {
     for (String bot : cloud) daily.addView(ui.text(bot, 12, Ui.FG));
     budgetCard(body);
     sessionStatusCard(body);
+    routePreviewCard(body);
     for (UsageStats.Row r : UsageStats.recent(app.db, 60)) {
       LinearLayout c = ui.card(body);
       c.addView(ui.text(r.when + " · " + r.kind, 10, Ui.ACCENT));

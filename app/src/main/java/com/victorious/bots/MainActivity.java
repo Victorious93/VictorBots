@@ -902,6 +902,10 @@ public final class MainActivity extends Activity implements Host {
     for (int i = items.size() - 1; i >= 0; i--) {
       JSONObject meta;
       try { meta = new JSONObject(items.get(i).optString("meta", "{}")); } catch (JSONException e) { continue; }
+      if (items.get(i).optString("status").equals("done") && meta.optInt("dca", 0) == 1) {
+        f.append(String.join("\n", JobRoutePreview.receiptForReply(app.db, meta).lines()));
+        break;
+      }
       if (items.get(i).optString("status").equals("done") && meta.has("model_requested")) {
         f.append("Last reply: ").append(meta.optString("model_requested"));
         if (!meta.optString("model_reported").isEmpty() && !meta.optString("model_reported").equals(meta.optString("model_requested"))) f.append(" (server reported ").append(meta.optString("model_reported")).append(")");
@@ -918,6 +922,7 @@ public final class MainActivity extends Activity implements Host {
         }
         if (!meta.optString("tool_notice").isEmpty()) f.append("\n").append(meta.optString("tool_notice"));
         if (plan.profile != null) f.append("\n").append(UsageStats.costLabel(plan.profile, meta.has("in_tokens") ? meta.optLong("in_tokens") : null, meta.has("out_tokens") ? meta.optLong("out_tokens") : null));
+        f.append("\n").append(String.join("\n", JobRoutePreview.receiptForReply(app.db, meta).lines()));
         break;
       }
     }
@@ -1378,6 +1383,9 @@ public final class MainActivity extends Activity implements Host {
         }
         else msg.append("\nTool use is off for this provider profile, so the bot cannot call ").append(tn).append(". Turn on tool calls in the profile to allow it.\n");
       }
+      // Visible job routing preview (#139): read-only; adds destination, paid-cloud and budget lines to this dialog.
+      JobRoutePreview.Preview routePreview = JobRoutePreview.preview(app.db, app.gateway, app.kv, botId, profileOverride, null);
+      msg.append("\nRoute preview (nothing is sent by showing this):\n").append(String.join("\n", routePreview.lines())).append("\n");
       if (plan.profile.kind == Policy.Kind.CLOUD) {
         msg.append("\nYour provider may charge for usage.");
         CloudBudget.Status budget = CloudBudget.status(app.db, app.kv, System.currentTimeMillis());
@@ -1464,7 +1472,8 @@ public final class MainActivity extends Activity implements Host {
     Intent request = DcaBridge.request(turns, asked);
     String modelLine = asked.isEmpty() ? "DroidCommand decides which model and where text goes." : "This bot asks DroidCommand for the model “" + dcaCache().labelOrId(asked) + "”; DroidCommand decides where text goes and may refuse.";
     OutsideContent.Taint outsideDca = OutsideContent.of(app.db, app.kv, chatId, input);
-    String dcaMsg = "This sends the bot instructions, approved memory and recent chat (character-budgeted, up to 60,000 characters; DroidCommand reports no token counts) to DroidCommand. DroidCommand then asks you to Allow. " + modelLine + " VictorBots cannot verify that destination.\n\nPolicy: " + plan.mode.label;
+    String dcaRoute = "\n\nRoute preview (nothing is sent by showing this):\n" + String.join("\n", JobRoutePreview.preview(app.db, app.gateway, app.kv, botId, ChatProvider.route(app.db, chatId, botId), null).lines());
+    String dcaMsg = "This sends the bot instructions, approved memory and recent chat (character-budgeted, up to 60,000 characters; DroidCommand reports no token counts) to DroidCommand. DroidCommand then asks you to Allow. " + modelLine + " VictorBots cannot verify that destination.\n\nPolicy: " + plan.mode.label + dcaRoute;
     Runnable dcaSend = () -> {
       try {
         if (app.store.pending(chatId)) return;
