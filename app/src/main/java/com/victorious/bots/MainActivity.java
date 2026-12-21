@@ -602,6 +602,14 @@ public final class MainActivity extends Activity implements Host {
     if (draft != null) ps = draft.policyIndex();
     policy.setSelection(ps);
     form.addView(policy);
+    if (id != 0) {
+      form.addView(ui.text("APP & TASK ACCESS", 11, Ui.ACCENT));
+      form.addView(ui.text("Choose which apps this bot may use and which tasks inside each app. Every app and task is off until you turn it on. Opening this closes the editor without saving, so save first if you changed anything above.", 12, Ui.MUTED));
+      form.addView(ui.button("App & task access", () -> {
+        if (editorDialog != null) editorDialog.dismiss();
+        go("More", "botaccess", id);
+      }, false));
+    }
     EditText reasoning = ui.field(form, "Reasoning effort to send (blank = not sent; only if your provider supports it)", draft != null ? draft.reasoning : b.optString("reasoning"), false);
     // Model settings: HTTPS OpenAI-compatible providers only. Blank = provider default (the field is not sent).
     form.addView(ui.text("MODEL SETTINGS (HTTPS PROVIDERS)", 11, Ui.ACCENT));
@@ -1228,6 +1236,7 @@ public final class MainActivity extends Activity implements Host {
         for (JSONObject c : app.db.rows("SELECT id FROM chats WHERE bot=?", botId)) gone.add(c.optLong("id"));
         String image = app.store.bot(botId).optString("image");
         app.db.update("DELETE FROM bots WHERE id=?", botId);
+        BotAppAccess.botDeleted(app.kv, botId); // a later bot reusing this id must not inherit app/task access
         if (!image.isEmpty() && !image.contains("/")) new File(getFilesDir(), image).delete();
         botId = chatId = 0;
       } else {

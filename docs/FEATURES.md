@@ -88,3 +88,12 @@ These are real, unmodified screenshots taken by the non-blocking [Emulator smoke
   <img src="screenshots/ci-83ada6d-19-settings-providers.png" alt="Providers and policy screen" width="200" />
   <img src="screenshots/ci-83ada6d-20-memory.png" alt="Memory screen for the Chief of Staff bot" width="200" />
 </p>
+
+## Per-bot app & task access
+
+- Each bot: an app switch per app plus a switch per task, all OFF by default, stored in settings (`BotAppAccess`, KV; schema stays v13).
+- Effective permission = global tier switch AND bot's app switch AND bot's task switch; DroidCommand Allow and `requires_confirm` still apply. Per-bot switches never widen access.
+- Enforced in `ActionGate.preview/execute(..., botId)` for jobs tied to a bot (`JobsScreen` passes the job's bot). Jobs not tied to a bot use only the global switches. `device.apps.list` is not per-bot gated.
+- Screens: bot editor → **App & task access**; More → Capability tiers → **App & task access for one bot** (bot picker).
+- Apps: Victorious Browser (8 tasks, read/navigate vs interactive) always; other apps grouped by prefix from capabilities DroidCommand listed in `discover` (e.g. future `victorsms.*`), display only.
+- Never enabled by discover, backup import, character cards, packs or starter bots. Deleted bots' switches are cleared. Not exported in backups.

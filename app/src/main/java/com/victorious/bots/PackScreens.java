@@ -197,7 +197,7 @@ final class PackScreens {
         "Uninstall",
         () -> {
           try {
-            PackInstall.uninstall(app.db, id, false, avatarFiles);
+            PackInstall.uninstall(app.db, id, false, avatarFiles, app.kv);
             ui.info("Pack uninstalled", "The pack is no longer installed.");
             h.refresh();
           } catch (Exception e) {
