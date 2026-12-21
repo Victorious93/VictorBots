@@ -106,7 +106,7 @@ public final class PackLineageTest {
     T.eq("suggested version bumps minor", "1.1.0", meta.version);
     T.eq("suggested license", "MIT", meta.license);
     T.throwsIae("author required", () -> PackLineage.export(e.db, Arrays.asList(bot), meta));
-    PackLineage.Meta m2 = new PackLineage.Meta("qa-auditor-plus", "QA Auditor Plus", "QA with accessibility checks.", "1.0.0", "Don Victor", "MIT");
+    PackLineage.Meta m2 = new PackLineage.Meta("qa-auditor-plus", "QA Auditor Plus", "QA with accessibility checks.", "1.0.0", "Victorious", "MIT");
     String json = PackLineage.export(e.db, Arrays.asList(bot, built), m2);
     Packs.Errors err = Packs.errors();
     Packs.Pack p = Packs.parseManifest(json, err);

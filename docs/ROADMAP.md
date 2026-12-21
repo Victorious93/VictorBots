@@ -1,6 +1,6 @@
 # VictorBots roadmap
 
-**Everything below is PLANNED. None of it is built**, except where a section says "Already in the app" and cites the file. This document is a proposal for Don to accept, change or reject; it is not a promise and not a release schedule.
+**Everything below is PLANNED. None of it is built**, except where a section says "Already in the app" and cites the file. This document is a proposal for Victorious to accept, change or reject; it is not a promise and not a release schedule.
 
 Basis: `main` at `0aa52ba` (VictorBots 0.2.0 debug build, neon theme, VictorLinux preset, README screenshots), plus a read-only look at Victorious93/droidcommand-AI `main`, Victorious93/VictorFiles and Victorious93/ShizukuV on 2026-11-17. Nothing here was run on a device.
 
@@ -39,7 +39,7 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 **Not built:** markdown on the owner's messages, notices, failures or streaming text (plain on purpose); device verification. A static screen-reader label audit is done (`Ui.iconButton`, `A11yTest`); a real TalkBack review (focus and reading order, touch targets) is not.
 
 **Acceptance:** parser tests (escaping, unclosed fences, mixed closers, hostile markup, bounded work); `Markdown.renderable` and long-press-vs-tap rules; `GatewayTest` green; source scan that team chats and direct chats share the renderable rule and that `MarkdownView` does not use stock `LinkMovementMethod.getInstance`.
-**Needs Don?** No.
+**Needs Victorious?** No.
 **Never run on a device [Certain]** for the follow-up work (PR #9 had an emulator pass against a stub server; this follow-up was not run on an emulator or a phone).
 
 ## 2. Voice — BUILT (not released, never run on a device; Android parts not compiled locally)
@@ -55,7 +55,7 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 * Not planned: wake word, always-listening, sending raw audio to any provider.
 
 **Acceptance:** with voice off, no code path touches speech APIs; with it on, a dictated sentence appears in the composer and nothing is sent until you tap Send.
-**Needs Don?** Only to confirm "system recognizer, disclosed" is acceptable. **[Guessing]** that is acceptable.
+**Needs Victorious?** Only to confirm "system recognizer, disclosed" is acceptable. **[Guessing]** that is acceptable.
 
 ## 3. Scheduled background bots — BUILT in the routines-templates PR (not released, never run on a device)
 
@@ -69,7 +69,7 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 
 **Acceptance:** `RoutineAttachTest` stays green; a template creates a routine that is *off* until you switch it on; a phone routine under PC-only policy with the PC unreachable records a refusal and sends nothing (`RoutineTemplatesTest`).
 **Never run on a device [Certain]:** enabling a routine, the permission dialog, posting or tapping a notification, JobScheduler timing and the summary screen's look are unverified.
-**Needs Don?** No.
+**Needs Victorious?** No.
 
 ## 4. DroidCommand phone actions with an explicit OK each time — PLANNED
 
@@ -84,7 +84,7 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 3. Only the existing IPC (`COMPANION_EXEC`) is used. No new exported component in VictorBots.
 
 **Acceptance:** a job never reaches COMPLETED without an `executed` receipt (`DcaExecTest` extended); expiry while waiting records *cancelled* and nothing runs; the pin check failing blocks the send.
-**Needs Don?** Yes, for which capabilities DroidCommand should expose first (see PR order).
+**Needs Victorious?** Yes, for which capabilities DroidCommand should expose first (see PR order).
 
 ## 5. Home widget plus quick-ask — BUILT (not released, never run on a device)
 
@@ -98,11 +98,11 @@ These come from `AGENTS.md`, `ARCHITECTURE.md` and `README.md`. Each planned ite
 
 **Acceptance:** tapping the widget or the tile never causes a network request by itself (source-scanned: `AskWidget` and `QuickAskTile` have no `Gateway`, `Provider.`, `java.net`, runner or DroidCommand reference); quick-ask under PC-only with no allowed destination shows the refusal (`QuickAskTest` and the existing `ChatProviderTest`); the widget renders no chat text; the tile is exported only with `BIND_QUICK_SETTINGS_TILE`.
 **Never run on a device [Certain]:** pinning the widget, tapping it, the launcher shortcut, adding or tapping the Quick Settings tile, the keyboard appearing and the widget's or tile's look on a real launcher or shade are unverified.
-**Needs Don?** No.
+**Needs Victorious?** No.
 
-## 6. Bot pack store (Don's own packs) — BUILT (not released, never run on a device)
+## 6. Bot pack store (Victorious's own packs) — BUILT (not released, never run on a device)
 
-**Built [Certain] in the pack format + install/store PRs (not released, never run on a device).** The formal v1 specification, JSON Schema and an example pack are in `docs/PACK_FORMAT.md`, `docs/pack.schema.json`, `docs/index.schema.json` and `docs/examples/pack-example/`. Open questions for Don remain at the end of `docs/PACK_FORMAT.md`. More → Bot packs loads the official store (`Victorious93/victorbots-packs`, now a public MIT repo) or installs from a public GitHub repository, pinned to a commit, after a confirm screen. Additive schema v6. The sketch below is the earlier proposal; where it disagrees, the formal document and the shipped code win.
+**Built [Certain] in the pack format + install/store PRs (not released, never run on a device).** The formal v1 specification, JSON Schema and an example pack are in `docs/PACK_FORMAT.md`, `docs/pack.schema.json`, `docs/index.schema.json` and `docs/examples/pack-example/`. Open questions for Victorious remain at the end of `docs/PACK_FORMAT.md`. More → Bot packs loads the official store (`Victorious93/victorbots-packs`, now a public MIT repo) or installs from a public GitHub repository, pinned to a commit, after a confirm screen. Additive schema v6. The sketch below is the earlier proposal; where it disagrees, the formal document and the shipped code win.
 
 ### What exists today [Certain]
 
@@ -132,14 +132,14 @@ One file per pack, `packs/<id>/pack.json`, UTF-8, at most 64 KB:
   "avatar": { "file": "avatar.png", "sha256": "<hex>" },
   "version": "1.0.0",
   "author": "Victorious93",
-  "license": "<SPDX id chosen by Don>",
+  "license": "<SPDX id chosen by Victorious>",
   "parent": { "id": "…", "version": "…", "sha256": "…" },
   "sha256": "<hex>"
 }
 ```
 
 * `avatar` and `parent` are optional (`null` or absent). The avatar is a PNG of at most 256 KB, decoded and size-checked; anything else is refused.
-* `sha256` is the digest of the pack's canonical JSON (sorted keys, no whitespace, `sha256` field omitted). The repository's `index.json` also lists the digest of the exact file bytes. **Both** must match before anything is shown as installable. **[Certain]** this proves integrity, not authorship; authorship rests on HTTPS to the repository and on Don's review of every merge. Signing packs is a possible later step. **[Guessing]** it is not needed for a first-party-only store.
+* `sha256` is the digest of the pack's canonical JSON (sorted keys, no whitespace, `sha256` field omitted). The repository's `index.json` also lists the digest of the exact file bytes. **Both** must match before anything is shown as installable. **[Certain]** this proves integrity, not authorship; authorship rests on HTTPS to the repository and on Victorious's review of every merge. Signing packs is a possible later step. **[Guessing]** it is not needed for a first-party-only store.
 * A pack **cannot** set a provider, a model, a policy, tools, connectors, memory, jobs or routines. Installed bots inherit the workspace default provider and your policy. Unknown fields are rejected, not ignored.
 
 ### Install: HTTPS with a review screen
@@ -160,7 +160,7 @@ One file per pack, `packs/<id>/pack.json`, UTF-8, at most 64 KB:
 * **Publish back as a PR** exports the pack JSON and opens GitHub's web editor for `Victorious93/victorbots-packs` in the browser, so GitHub offers a fork and a pull request. **VictorBots stores no GitHub token.** **[Likely]** GitHub's web flow forks automatically for people without write access. A direct API publish with a stored token is deliberately not proposed.
 
 **Acceptance:** validator tests (oversized, unknown fields, bad digest, bad avatar, hostile Unicode, duplicate id); migration test from a real v2 database with data preserved; install of a tampered pack is refused; no pack field can change policy or profile (negative tests); `Gateway` untouched.
-**Needs Don?** Yes: create the repository, choose the pack licence, approve the schema.
+**Needs Victorious?** Yes: create the repository, choose the pack licence, approve the schema.
 
 ### Proposed starter set (original, first-party) — **written** in `Victorious93/victorbots-packs` PR #1, with a CI validator
 
@@ -177,7 +177,7 @@ Each is a *text-only* helper. None claims it can act on a device or a PC. None t
 | `fleet-android-crash-triage` | Reading a pasted crash log and listing hypotheses versus evidence. |
 | `fleet-pack-author` | Helping write a new pack in this format. |
 
-**[Guessing]** the instruction texts themselves do not exist yet; they would be written new, reviewed by Don, and kept under whatever licence Don picks.
+**[Guessing]** the instruction texts themselves do not exist yet; they would be written new, reviewed by Victorious, and kept under whatever licence Victorious picks.
 
 ## 7. Fleet apps: per-bot folders and safe intents — BUILT in the per-bot folders PR (not released, never run on a device)
 
@@ -201,7 +201,7 @@ Each is a *text-only* helper. None claims it can act on a device or a PC. None t
 4. **[Certain]** the minimum is Android 9 (API 28), where tree access works through the Storage Access Framework; no `MANAGE_EXTERNAL_STORAGE`, no broad storage permission.
 
 **Acceptance:** with no folder chosen nothing is written; revoking the grant in Android settings is detected and the UI says so; a bot name with path separators cannot escape its folder (tests on the name-to-folder function); backup export never includes the tree URI.
-**Needs Don?** No.
+**Needs Victorious?** No.
 
 ## 8. Per-bot chat models — part a built, part b BUILT against droidcommand-AI PR #397 (merged; not device-tested)
 
@@ -236,7 +236,7 @@ The sections below are the original analysis and proposal, kept for history.
 That change belongs in `Victorious93/droidcommand-AI`, must follow its instructions and security docs, and must keep the four excluded apps excluded. VictorBots makes no change until it exists and is tested there.
 
 **Acceptance (VictorBots side):** old DroidCommand (no `models` support) → picker hidden, chat unchanged; new DroidCommand → picker lists returned models, the chosen id is sent, `model_used` is shown, mismatch is displayed not hidden; the signer pin check still runs first.
-**Needs Don?** Yes (approve the contract; see the questions).
+**Needs Victorious?** Yes (approve the contract; see the questions).
 
 ## 9. Capability tiers (non-root, Shizuku, root) — display, ActionGate and audit BUILT; privileged proposals PLANNED
 
@@ -248,7 +248,7 @@ That change belongs in `Victorious93/droidcommand-AI`, must follow its instructi
 
 ### Recommendation
 
-**VictorBots does not execute anything privileged. DroidCommand does.** VictorBots shows the tiers, proposes actions, and routes them through the existing `COMPANION_EXEC` IPC. This keeps `AGENTS.md`, the "no third-party libraries" claim and the one-place-for-execution design intact. Direct use of the Shizuku API inside VictorBots is possible but is a policy change for Don (question 1).
+**VictorBots does not execute anything privileged. DroidCommand does.** VictorBots shows the tiers, proposes actions, and routes them through the existing `COMPANION_EXEC` IPC. This keeps `AGENTS.md`, the "no third-party libraries" claim and the one-place-for-execution design intact. Direct use of the Shizuku API inside VictorBots is possible but is a policy change for Victorious (question 1).
 
 ### The tiers
 
@@ -277,7 +277,7 @@ All tiers are opt-in, detected at runtime and degrade gracefully: if a tier disa
 * Grant or revoke a runtime permission for a named package.
 * Each is a **named capability with an argument allow-list** in DroidCommand's catalogue. The model never supplies a raw command line.
 
-**Tier 2, root (DroidCommand executes):** the same named capabilities plus things Shizuku cannot do, only after an explicit grant and per-action approval. No arbitrary `su -c` from model text. **[Guessing]** a short initial list; Don should pick it.
+**Tier 2, root (DroidCommand executes):** the same named capabilities plus things Shizuku cannot do, only after an explicit grant and per-action approval. No arbitrary `su -c` from model text. **[Guessing]** a short initial list; Victorious should pick it.
 
 ### Per-action OK, audit and the policy gateway
 
@@ -285,7 +285,7 @@ All tiers are opt-in, detected at runtime and degrade gracefully: if a tier disa
 2. **OK screen 1, in VictorBots:** exact operation, capability id, every argument, target package/path, tier required, "this can change your phone", and an expiry. Nothing is sent until you confirm.
 3. **OK screen 2, in DroidCommand:** its existing Allow screen. Two independent approvals for every privileged action; no standing grants; nothing scheduled or automatic.
 4. **Audit:** VictorBots writes an entry (capability, args hash, tier, decision, receipt outcome) to a local, bounded, redacted audit log. DroidCommand writes its own `AuditLog` entry. A receipt other than `executed` is never shown as success.
-5. **"Through the policy gateway":** `Gateway` handles model text, so privileged actions would pass through a new sibling choke point, `ActionGate`, driven by the same owner settings in `Policy` (tier switches, per-action allow). **[Likely]** that is what is intended. A source-scan test, like `GatewayTest`, would fail if anything other than `ActionGate` calls the `COMPANION_EXEC` sender. **[Guessing]** Don may want a different shape; this is open for review.
+5. **"Through the policy gateway":** `Gateway` handles model text, so privileged actions would pass through a new sibling choke point, `ActionGate`, driven by the same owner settings in `Policy` (tier switches, per-action allow). **[Likely]** that is what is intended. A source-scan test, like `GatewayTest`, would fail if anything other than `ActionGate` calls the `COMPANION_EXEC` sender. **[Guessing]** Victorious may want a different shape; this is open for review.
 
 ### What DroidCommand owns versus VictorBots
 
@@ -299,33 +299,33 @@ All tiers are opt-in, detected at runtime and degrade gracefully: if a tier disa
 | Treating a reply as proof | No | Never; only an `executed` receipt completes a job |
 
 **Acceptance:** `ActionGate` source-scan test; with Shizuku and root both absent every privileged proposal shows "unavailable" and sends nothing; a tier switch off by default; a receipt `denied`/`expired` never reads as success; the pin check runs before every send.
-**Needs Don?** Yes, first and foremost for question 1.
+**Needs Victorious?** Yes, first and foremost for question 1.
 
 ## 10. Recommended PR order (small, shippable, each with an acceptance test)
 
-Each is its own PR. Items marked **[Don]** need his decision before work starts.
+Each is its own PR. Items marked **[Victorious]** need his decision before work starts.
 
-| # | PR | Acceptance test | Don? |
+| # | PR | Acceptance test | Victorious? |
 |---|---|---|---|
 | 1 | Chat polish (PR #9) and follow-ups (team Markdown, mixed closers, link long-press) — **built (not released)** | Parser tests; `GatewayTest` green; retry creates exactly one request | No |
 | 2 | Per-chat provider switch and inheritance wording (item 8a) | Policy tests unchanged; switch never edits the bot | No |
 | 3 | Pack format, validator, additive schema v6 — **built (not released)** (`docs/PACK_FORMAT.md`); Clone/Edit/Build-on and publish-as-PR **built (not released)** with additive schema v7 (`bots.lineage`) | Validator tests; v5→v6 migration with data kept; no pack field can change policy | Open questions in `docs/PACK_FORMAT.md` |
 | 4 | Create `Victorious93/victorbots-packs` — **repo created (public, MIT)** with the QA Auditor example pack; CI validator and further starter packs still later | Packs contain no executable content; official index is fetched over HTTPS | Repo created |
 | 5 | Pack install over HTTPS with the review screen and official store UI — **built (not released)**; publish-as-PR browser hand-off still later | Tampered pack refused; nothing installs without the Install tap; no token stored | No |
-| 6 | (droidcommand-AI) COMPANION_ASSIST `models` task and optional `model` / `model_used` — **PR #397 merged 3 December 2026, not device-tested** | That repo's JVM tests incl. old-client compatibility; excluded apps still refused | **[Don]** contract |
+| 6 | (droidcommand-AI) COMPANION_ASSIST `models` task and optional `model` / `model_used` — **PR #397 merged 3 December 2026, not device-tested** | That repo's JVM tests incl. old-client compatibility; excluded apps still refused | **[Victorious]** contract |
 | 7 | VictorBots DroidCommand model picker with default fallback — **built (not released) against PR #397, not device-tested** (additive schema v8, `bots.dca_model`) | Old DroidCommand → "DroidCommand chose the model", nothing breaks; `model_used` shown; `DcaModelsTest` | No |
 | 8 | Per-bot SAF folders, folder-safe names, "Share to…" — **built (not released)** | Name-escape tests; revoked grant detected; backup excludes URIs | No |
 | 9 | Widget, quick-ask and Quick Settings tile — **built (not released)** | Widget/tile never send; quick-ask obeys policy and confirmation | No |
 | 10 | Voice: system dictation and read-aloud, off by default — **built (not released)** | No speech API touched while off (`VoiceTest` source scans) | Disclosure accepted |
 | 11 | Routine templates and completion notifications — **built (not released)** | `RoutineAttachTest` green; templates start switched off | No |
 | 12 | Tier display and `ActionGate` with no privileged execution — **VictorBots side built (not released)**; (droidcommand-AI) `discover` reports tiers — **not built** | Source-scan test; absent tiers → "unavailable", nothing sent | Decided: question 1 = A |
-| 13 | (droidcommand-AI) first privileged named capabilities; VictorBots proposal flow with two OK screens and audit entries | Receipt mapping; denied/expired never success; audit entries written | **[Don]** capability list |
+| 13 | (droidcommand-AI) first privileged named capabilities; VictorBots proposal flow with two OK screens and audit entries | Receipt mapping; denied/expired never success; audit entries written | **[Victorious]** capability list |
 
 Items 6, 12 (DroidCommand part) and 13 are changes to **droidcommand-AI**, which has its own repository, instructions and security docs; VictorBots' side waits for them.
 
-## 11. Top 3 open questions for Don
+## 11. Top 3 open questions for Victorious
 
-1. **Who runs privileged actions (Shizuku/ShizukuV/root)?** **DECIDED by Don on Dec 2, 2026: option A, DroidCommand only.** VictorBots has no Shizuku or root code and adds no library; it proposes, shows the tiers and keeps the audit trail. Built in VictorBots (step 12): the tier screen, `ActionGate` and the audit log. Options as offered: (A, recommended) DroidCommand only; VictorBots proposes, displays tiers and keeps the audit trail, with no Shizuku or `su` code in VictorBots. (B) VictorBots integrates the Shizuku API itself (needs `AGENTS.md` and the "no third-party libraries" claim changed, adds an MIT dependency to credit). (C) No privileged tiers for now.
+1. **Who runs privileged actions (Shizuku/ShizukuV/root)?** **DECIDED by Victorious on Dec 2, 2026: option A, DroidCommand only.** VictorBots has no Shizuku or root code and adds no library; it proposes, shows the tiers and keeps the audit trail. Built in VictorBots (step 12): the tier screen, `ActionGate` and the audit log. Options as offered: (A, recommended) DroidCommand only; VictorBots proposes, displays tiers and keeps the audit trail, with no Shizuku or `su` code in VictorBots. (B) VictorBots integrates the Shizuku API itself (needs `AGENTS.md` and the "no third-party libraries" claim changed, adds an MIT dependency to credit). (C) No privileged tiers for now.
 2. **How should DroidCommand bots pick a model?** (A, recommended) Add the additive `models` task and optional `model` / `model_used` to `COMPANION_ASSIST` in droidcommand-AI, with VictorBots falling back to DroidCommand's default. (B) Leave it as is; VictorBots only says "DroidCommand chooses the model". (C) Carry model choice through `COMPANION_EXEC` instead.
 3. **Where do bot packs live, and under what licence?** (A, recommended) A new public `Victorious93/victorbots-packs` repo, pinned-tag HTTPS install, pull-request publishing through the browser, and an MIT licence for the packs (your call on the licence). (B) Bundle the starter packs inside the APK only, no network install yet. (C) Defer packs and do chat polish, folders and widget first.
 

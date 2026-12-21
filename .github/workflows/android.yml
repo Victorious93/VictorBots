@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # DroidCommand debug signer pin (must not change without Don's approval).
+  # DroidCommand debug signer pin (must not change without Victorious's approval).
   DCA_SIGNER_PIN: 880051A6D95D38DD8D81E1931E1705480387D593C30943539968E6EF11A0C84D
   # Public development key signer for VictorBots debug builds (README / VERIFICATION.md).
   VB_DEBUG_SIGNER_SHA256: 23cefc35fa9b8ce1f5d3cce7b189aa340ff65051834cc8996eada08d6a0f5b82
