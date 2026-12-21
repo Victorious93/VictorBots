@@ -329,9 +329,11 @@ Items 6, 12 (DroidCommand part) and 13 are changes to **droidcommand-AI**, which
 2. **How should DroidCommand bots pick a model?** (A, recommended) Add the additive `models` task and optional `model` / `model_used` to `COMPANION_ASSIST` in droidcommand-AI, with VictorBots falling back to DroidCommand's default. (B) Leave it as is; VictorBots only says "DroidCommand chooses the model". (C) Carry model choice through `COMPANION_EXEC` instead.
 3. **Where do bot packs live, and under what licence?** (A, recommended) A new public `Victorious93/victorbots-packs` repo, pinned-tag HTTPS install, pull-request publishing through the browser, and an MIT licence for the packs (your call on the licence). (B) Bundle the starter packs inside the APK only, no network install yet. (C) Defer packs and do chat polish, folders and widget first.
 
-## Planned: show job destination and usage
+## Show job destination and usage (built)
 
-[Design reference: Clever AI Hub makes usage visible](https://cleverai.app/faqs). Extend the existing [daily per-bot cloud-token readout](https://github.com/Victorious93/VictorBots/pull/112), not a coin wallet or a new billing system. **Planned.**
+**Built** as route previews in the chat send dialog and on unfinished jobs, the **Job destination and usage preview (read-only)** card under More → Usage & requests, and receipts in the chat footer, on that card and on finished jobs. No schema change. *Unit-tested only; not run on a device or against a live provider.*
+
+[Design reference: Clever AI Hub makes usage visible](https://cleverai.app/faqs). Extend the existing [daily per-bot cloud-token readout](https://github.com/Victorious93/VictorBots/pull/112), not a coin wallet or a new billing system.
 
 - Before a job starts, show the selected destination: on this phone, named PC, or named cloud provider. Identify known paid cloud usage and show remaining daily budget where available; label a missing route, price or metering result as unknown. Don't equate self-hosted with zero cost or make any cloud request from the preview.
 - After the run, show the actual destination and provider-reported tokens (and actual charges only when reported). Keep unknown usage distinct from zero. Separate starting a job from allowing paid cloud use; keep existing routing, approvals, limits and in-flight reservations unchanged. No automatic paid fallback, credits or purchases.

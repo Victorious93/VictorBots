@@ -2,6 +2,15 @@
 
 ## Unreleased (schema v13)
 
+### Added (job destination and usage preview; no schema change)
+- **Job destination and usage preview.** Before a request or job starts, VictorBots shows where it would go: on this phone (DroidCommand), a named PC, or a named cloud provider. It also shows whether that is known paid cloud usage, the price basis, and the remaining daily cloud budget when a limit is set (#142). Implements the roadmap item "Planned: show job destination and usage" (#139).
+  * Where: the chat send dialog (PC, cloud and DroidCommand), Jobs → a job that has not finished (**Route preview**), and More → Usage & requests → **Job destination and usage preview (read-only)**, where you pick a bot.
+  * After a run, a receipt shows the actual destination recorded with the reply and the provider-reported tokens. The chat footer shows it for the last reply, the Usage card shows it for the bot's latest finished reply, and a finished job shows a **Receipt**. Local receipts (DroidCommand, PC) and cloud receipts are labelled differently. Absent usage is *unknown*, never zero; a reported 0 stays 0. Providers do not report charges to VictorBots, so the actual charge is always *unknown*; an owner-rate estimate is shown separately and labelled.
+  * A missing route, price or metering result reads *unknown*. Self-hosted is never shown as zero cost.
+  * Read-only: showing a preview sends nothing, changes no provider and starts no job. Starting a request or job is separate from allowing paid cloud use. A route blocked by policy or the daily budget, or changed since it was shown, can never count as an allowed paid cloud request. The planned-versus-actual route guard (#140), daily cloud budget (#142), outside-content guard (#143) and PC session status (#144) are unchanged.
+  * New replies record the profile kind (profile_kind) in their saved metadata, so a receipt keeps its destination even if the profile is later edited. Older replies fall back to the profile, or read *unknown* if it is gone. No schema change.
+  * Code: JobRoutePreview, MainActivity, JobsScreen, ProvidersScreen, BotApp. Tests: tests/jvm/JobRoutePreviewTest.java. *Unit-tested only; not run on a device or against a live provider.*
+
 ### Added (PC session status by bot, read-only; no schema change)
 - **PC session status by bot.** More → Usage & requests → **PC session status by bot (read-only)** shows the selected bot's latest saved PC job: host, model, job state and update time. Implements the roadmap item "PC session status per bot" (#141).
   * Model is always *unknown*: PC job records do not store one.
