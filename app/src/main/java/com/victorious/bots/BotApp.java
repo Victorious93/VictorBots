@@ -42,7 +42,7 @@ public final class BotApp extends Application {
     SharedPreferences prefs = getSharedPreferences("settings", 0);
     kv = new PrefsKV(prefs);
     audit = new AuditLog(kv, System::currentTimeMillis);
-    gate = new ActionGate(kv, audit, System::currentTimeMillis);
+    gate = new ActionGate(kv, audit, System::currentTimeMillis).withDb(db);
     secrets = new SecretStore(this);
     profiles = new Profiles(db, kv, secrets);
     gateway = new Gateway(db, profiles, secrets, Gateway.LIVE);
