@@ -2,6 +2,13 @@
 
 ## Unreleased (schema v13)
 
+### Added (per-bot app & task access; no schema change)
+- **Per-bot app and task switches, deny by default.** New `BotAppAccess` stores, in settings (KV, schema stays v13), an app-level switch and per-task switches for each bot. A bot may use a task only when its app switch and that task switch are both ON.
+  * **Strict narrowing in `ActionGate`:** jobs tied to a bot (`botId > 0`) must also pass the bot's switches, after the global tier decision. Per-bot switches can never allow what the global switch refuses, never enable privileged actions, and never bypass DroidCommand's Allow or Victorious Browser's `requires_confirm` (the `confirmId` retry is checked again). Refusals name the bot, the app and the task and say where to turn it on.
+  * **Screens:** bot editor → **App & task access**, and More → Capability tiers → **App & task access for one bot**. One card per app with **Allow this bot to use <App>** and per-task switches (disabled while the app is off); Victorious Browser's tasks are grouped as read/navigate and interactive. The screen says when the global Victorious Browser switch is off.
+  * **Future apps:** capabilities DroidCommand lists in `discover` are grouped by prefix (for example `victorsms.*`) and shown with individual task switches, all OFF. This version still does not send capabilities it does not recognise.
+  * **Never auto-enabled:** discover, backup import, character cards, packs and starter bots never turn these switches on. Deleting a bot, or uninstalling a pack that deletes it, clears its switches. Backups do not export them.
+  * Code: `BotAppAccess`, `ActionGate`, `BotApp`, `JobsScreen`, `MoreScreens`, `MainActivity`, `PackInstall`, `PackScreens`. Tests: `tests/jvm/BotAppAccessTest.java`.
 ### Added (Markdown / redacted chat export; no schema change)
 - **Export a conversation as Markdown, redacted by default.** ⋮ → **Export as Markdown (redacted)…** in a direct chat, and the same item in a team chat's ⋮ menu, replaces the earlier *Export this conversation to the bot folder* and *Share this conversation…* items. Delivery choices: **Copy Markdown**, **Share Markdown as text** (standard share sheet, `text/plain`), and for bot chats **Save .md to the bot folder** (`BotFolderAccess`, new files only). Team chats have no bot folder, so they offer copy and share.
   * The `.md` header gives the bot symbol and name (or team members), chat title, export time, message count and a redaction label. Each finished message is shown under **User**, **Bot (name)** or **System** with its time, plus a short route / provider / model / token receipt when the reply stored one. Replaced, pending and failed messages are left out.

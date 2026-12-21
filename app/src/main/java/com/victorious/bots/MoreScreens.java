@@ -59,6 +59,7 @@ final class MoreScreens {
       case "cards": back(body); cards.render(body); return;
       case "search": back(body); search.render(body, id); return;
       case "tiers": back(body); tiers(body); return;
+      case "botaccess": back(body); botAccess(body, id); return;
       case "folders": back(body); folders(body); return;
       case "voice": back(body); voice(body); return;
       case "packs": back(body); packs.render(body); return;
@@ -1015,6 +1016,10 @@ final class MoreScreens {
     ask.addView(ui.text(rep.checkedAt == 0 ? "Not asked yet. Shizuku and root show as unavailable until DroidCommand reports them." : "Last asked " + new Date(rep.checkedAt) + ". " + rep.source, 12, Ui.MUTED));
     ask.addView(ui.text("Asking is read-only: it sends no action. A DroidCommand build without tier reporting leaves both optional tiers unavailable.", 11, Ui.MUTED));
     ask.addView(ui.button("Ask DroidCommand which tiers it reports", () -> askTiers(), false));
+    LinearLayout perBot = ui.card(body);
+    perBot.addView(ui.text("PER-BOT APP & TASK ACCESS", 10, Ui.ACCENT));
+    perBot.addView(ui.text("Each bot also has its own switches for which apps it may use and which tasks inside each app. They are all off by default and can only narrow what the switches above allow.", 12, Ui.MUTED));
+    perBot.addView(ui.button("App & task access for one bot", () -> h.go("More", "botaccess", 0), false));
     body.addView(ui.text("AUDIT LOG", 11, Ui.ACCENT));
     body.addView(ui.text("Every decision about sending an action to DroidCommand, newest first. It keeps the last " + AuditLog.MAX_ENTRIES + " entries on this phone, stores a short hash instead of arguments, and is not part of backups. Only a receipt marked executed counts as success.", 12, Ui.MUTED));
     List<AuditLog.Entry> entries = app.audit.list();
@@ -1024,6 +1029,63 @@ final class MoreScreens {
       LinearLayout c = ui.card(body);
       c.addView(ui.text(e.label(), 13, e.isSuccess() ? Ui.ACCENT : Ui.WARN));
       c.addView(ui.text(e.capability + " · tier " + e.tier + (e.argsHash.isEmpty() ? "" : " · args #" + e.argsHash) + "\n" + new Date(e.time) + (e.note.isEmpty() ? "" : "\n" + e.note), 11, Ui.MUTED));
+    }
+  }
+
+  // ------------------------------------------------------------------ per-bot app & task access
+  private void botAccess(LinearLayout body, long botId) {
+    body.addView(ui.text("APP & TASK ACCESS", 11, Ui.ACCENT));
+    List<JSONObject> bots = app.db.rows("SELECT id,name FROM bots ORDER BY name COLLATE NOCASE, id");
+    JSONObject bot = botId > 0 ? app.db.one("SELECT id,name FROM bots WHERE id=?", botId) : null;
+    if (bot == null) {
+      body.addView(ui.heading("Choose a bot.", 28));
+      body.addView(ui.text("Pick a bot to choose which apps it may use and which tasks inside each app. Every app and every task is off for every bot until you turn it on.", 13, Ui.MUTED));
+      if (bots.isEmpty()) body.addView(ui.text("No bots yet.", 13, Ui.MUTED));
+      for (JSONObject b : bots) {
+        long id = b.optLong("id");
+        body.addView(ui.button(b.optString("name"), () -> h.go("More", "botaccess", id), false));
+      }
+      return;
+    }
+    String botName = bot.optString("name");
+    body.addView(ui.heading(botName, 28));
+    if (bots.size() > 1) body.addView(ui.button("Choose another bot", () -> h.go("More", "botaccess", 0), false));
+    LinearLayout why = ui.card(body);
+    why.addView(ui.text("Every app and every task is OFF by default for every bot. These switches only narrow access: the global switch under More → Capability tiers must also be on, DroidCommand still asks you to Allow every request, and click, type and submit still pause for Approve/Reject inside Victorious Browser. Discovering capabilities, importing a backup, character card or pack, and starter bots never turn anything on here.", 13, Ui.MUTED));
+    final long id = botId;
+    for (BotAppAccess.App a : BotAppAccess.appsFor(app.kv)) {
+      LinearLayout c = ui.card(body);
+      c.addView(ui.text("APP · " + a.label.toUpperCase(Locale.ROOT), 10, Ui.ACCENT));
+      c.addView(ui.heading(a.label, 20));
+      if (BotAppAccess.BROWSER.equals(a.id)) {
+        if (!Policy.tierSwitchOn(app.kv, Policy.Tier.BROWSER))
+          c.addView(ui.text("The global Victorious Browser switch under More → Capability tiers is OFF. Both that switch and this bot's switches must be ON before this bot can use Victorious Browser.", 12, Ui.WARN));
+      } else {
+        c.addView(ui.text("Listed from what DroidCommand reported. This version of VictorBots sends only Victorious Browser actions and DroidCommand's read-only app list, so these tasks stay unsent even when switched on here.", 12, Ui.WARN));
+      }
+      boolean appOn = BotAppAccess.isAppAllowed(app.kv, id, a.id);
+      Switch appSw = ui.toggle(c, "Allow this bot to use " + a.label + " (off by default)", appOn);
+      appSw.setOnCheckedChangeListener((b, on) -> {
+        BotAppAccess.setAppAllowed(app.kv, id, a.id, on);
+        h.refresh();
+      });
+      if (!appOn) c.addView(ui.text(a.label + " is off for " + botName + ", so all of its tasks are blocked for this bot. Turn the app on to change its tasks.", 12, Ui.MUTED));
+      boolean mutationsHeader = false, readHeader = false;
+      for (String cap : a.capabilities) {
+        if (BotAppAccess.BROWSER.equals(a.id)) {
+          if (!BrowserExec.isMutation(cap) && !readHeader) {
+            c.addView(ui.text("READ & NAVIGATE", 10, Ui.ACCENT));
+            readHeader = true;
+          } else if (BrowserExec.isMutation(cap) && !mutationsHeader) {
+            c.addView(ui.text("INTERACTIVE (needs Approve in Victorious Browser)", 10, Ui.ACCENT2));
+            mutationsHeader = true;
+          }
+        }
+        Switch ts = ui.toggle(c, BotAppAccess.taskLabel(cap), BotAppAccess.taskSwitchOn(app.kv, id, cap));
+        ts.setEnabled(appOn);
+        ts.setOnCheckedChangeListener((b, on) -> BotAppAccess.setTaskAllowed(app.kv, id, cap, on));
+      }
+      if (a.capabilities.isEmpty()) c.addView(ui.text("No tasks listed for this app.", 12, Ui.MUTED));
     }
   }
 

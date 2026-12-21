@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Per-bot app & task access (no schema change) — 2026-12-21
+
+Added `BotAppAccess`: per-bot app switches and per-task switches, all OFF by default, stored in settings (KV; schema stays v13). `ActionGate.preview/execute(..., botId)` checks them after the global tier decision for jobs tied to a bot (`JobsScreen` passes the job's bot, including the `confirmId` retry). Screens: bot editor → **App & task access** and More → Capability tiers → **App & task access for one bot**. Capabilities DroidCommand lists in `discover` are grouped by prefix (for example future `victorsms.*`) and shown OFF. Bot deletion and pack uninstall clear the deleted bot's switches.
+
+* **JVM-tested (`[Certain]`):** targeted local run `bash scripts/test-jvm.sh BotAppAccessTest ActionGateTest BrowserExecTest TiersTest OutsideContentGuardTest ArtifactShareTest ThemeTest`: `BotAppAccessTest` 197, `ActionGateTest` 65, `BrowserExecTest` 135, `TiersTest` 35, `ArtifactShareTest` 638, `ThemeTest` 174, `ChatExportTest` 56 passed, `OutsideContentGuardTest` checks passed, 0 failed (re-run after rebasing onto #147, 67f45fb). The full JVM suite runs in GitHub Actions ("JVM tests + SDK build (required)").
+* **Built (`[Certain]`):** `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` compiled all Java sources, including `BotAppAccess`, and signed `VictorBots-0.2.0-debug.apk`.
+* **Not run here (`[Certain]`):** Not verified on a physical Android phone or against live installed `droidcommand-AI` / `Victorious Browser` apps.
+
 ## Victorious Browser COMPANION_EXEC wiring (Step 3; no schema change) — 2026-12-20
 
 Added `BrowserExec` and wired the 8 frozen `browser.*` operations (`browser.tab.list`, `browser.page.read`, `browser.page.navigate`, `browser.page.scroll`, `browser.page.back`, `browser.page.click`, `browser.page.type`, `browser.page.submit`) through `ActionGate` -> `DcaExecSender` (`ai.droidcommand.app.companionexec.CompanionExecActivity`), `Policy.Tier.BROWSER` (default OFF; never auto-enabled by `discover`), `Tiers`, `DcaExecCodec`, `Jobs`, `JobsScreen`, `MoreScreens`, and `OutsideContent.BROWSER` (#143).
