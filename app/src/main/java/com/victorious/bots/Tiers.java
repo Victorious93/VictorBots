@@ -4,11 +4,11 @@ import java.util.*;
 import org.json.*;
 
 /**
- * What DroidCommand says about the privileged tiers on this phone. VictorBots only records what
- * DroidCommand reports in its {@code discover} reply; it never probes Shizuku or root itself. If the
- * reply carries no tier information (every DroidCommand build today), Shizuku and root are shown as
- * "unavailable". A report never enables anything: {@link ActionGate} decides, and it refuses
- * privileged actions in this version.
+ * What DroidCommand says about the privileged tiers and Victorious Browser capabilities on this
+ * phone. VictorBots only records what DroidCommand reports in its {@code discover} reply; it never
+ * probes Shizuku or root itself. If the reply carries no tier information, Shizuku and root are
+ * shown as "unavailable". A report never enables anything: {@link ActionGate} decides from owner
+ * switches in {@link Policy}, and it refuses privileged actions in this version.
  */
 public final class Tiers {
   public enum Status {
@@ -29,14 +29,21 @@ public final class Tiers {
 
   public static final class Report {
     public final Status shizuku, root;
+    /** Known {@code browser.*} capabilities listed by DroidCommand in its last discover reply. */
+    public final List<String> browserCapabilities;
     /** 0 when DroidCommand has never been asked. */
     public final long checkedAt;
     /** Short owner-facing note on where the status came from. */
     public final String source;
 
     Report(Status s, Status r, long t, String src) {
+      this(s, r, Collections.emptyList(), t, src);
+    }
+
+    Report(Status s, Status r, List<String> browserCaps, long t, String src) {
       shizuku = s;
       root = r;
+      browserCapabilities = Collections.unmodifiableList(new ArrayList<>(browserCaps));
       checkedAt = t;
       source = src;
     }
@@ -44,7 +51,9 @@ public final class Tiers {
     /** Status for a tier at a given time. Non-root is always available (it needs nothing). */
     public Status of(Policy.Tier t, long now) {
       if (t == Policy.Tier.NON_ROOT) return Status.AVAILABLE;
-      Status s = t == Policy.Tier.SHIZUKU ? shizuku : root;
+      Status s;
+      if (t == Policy.Tier.BROWSER) s = browserCapabilities.isEmpty() ? Status.UNAVAILABLE : Status.AVAILABLE;
+      else s = t == Policy.Tier.SHIZUKU ? shizuku : root;
       if (checkedAt > 0 && (now - checkedAt > FRESH_MS || now < checkedAt - 60_000) && s != Status.UNAVAILABLE) return Status.UNKNOWN;
       return s;
     }
@@ -52,17 +61,21 @@ public final class Tiers {
 
   /** Nothing reported yet: optional tiers are unavailable and nothing has been sent. */
   public static Report none() {
-    return new Report(Status.UNAVAILABLE, Status.UNAVAILABLE, 0, "DroidCommand has not been asked, so no tier is reported.");
+    return new Report(Status.UNAVAILABLE, Status.UNAVAILABLE, Collections.emptyList(), 0, "DroidCommand has not been asked, so no tier is reported.");
   }
 
   /**
    * Builds a report from a parsed discover reply. Returns null when the reply is not a usable answer
    * (the previous report is then kept). No {@code tiers} field means "unavailable", not "unknown".
+   * A discover reply never enables any owner switch in {@link Policy}.
    */
   public static Report fromReply(DcaExecCodec.Reply r, long now) {
     if (r == null || !r.ok) return null;
-    if (!r.hasTiers) return new Report(Status.UNAVAILABLE, Status.UNAVAILABLE, now, "This DroidCommand does not report tiers yet.");
-    return new Report(status(r.tiers.get("shizuku")), status(r.tiers.get("root")), now, "Reported by DroidCommand.");
+    List<String> browserCaps = new ArrayList<>();
+    for (String cap : r.capabilities) if (BrowserExec.isKnown(cap) && !browserCaps.contains(cap)) browserCaps.add(cap);
+    if (!r.hasTiers) return new Report(Status.UNAVAILABLE, Status.UNAVAILABLE, browserCaps, now,
+        browserCaps.isEmpty() ? "This DroidCommand does not report tiers yet." : "Reported " + browserCaps.size() + " Victorious Browser capabilities; no privileged tiers reported.");
+    return new Report(status(r.tiers.get("shizuku")), status(r.tiers.get("root")), browserCaps, now, "Reported by DroidCommand.");
   }
 
   static Status status(String s) {
@@ -89,7 +102,9 @@ public final class Tiers {
 
   public static void store(KV kv, Report r) {
     try {
-      kv.put(KEY, new JSONObject().put("t", r.checkedAt).put("shizuku", r.shizuku.name()).put("root", r.root.name()).put("src", Redact.snippet(r.source, 120)).toString());
+      JSONObject o = new JSONObject().put("t", r.checkedAt).put("shizuku", r.shizuku.name()).put("root", r.root.name()).put("src", Redact.snippet(r.source, 120));
+      if (!r.browserCapabilities.isEmpty()) o.put("browser_caps", new JSONArray(r.browserCapabilities));
+      kv.put(KEY, o.toString());
     } catch (JSONException e) {
       // cannot happen for these value types
     }
@@ -100,7 +115,14 @@ public final class Tiers {
     if (raw == null || raw.isEmpty()) return none();
     try {
       JSONObject o = new JSONObject(raw);
-      return new Report(parse(o.optString("shizuku")), parse(o.optString("root")), Math.max(0, o.optLong("t")), o.optString("src", ""));
+      List<String> browserCaps = new ArrayList<>();
+      JSONArray bc = o.optJSONArray("browser_caps");
+      if (bc != null)
+        for (int i = 0; i < bc.length() && browserCaps.size() < 16; i++) {
+          String cap = bc.optString(i);
+          if (BrowserExec.isKnown(cap) && !browserCaps.contains(cap)) browserCaps.add(cap);
+        }
+      return new Report(parse(o.optString("shizuku")), parse(o.optString("root")), browserCaps, Math.max(0, o.optLong("t")), o.optString("src", ""));
     } catch (JSONException e) {
       return none();
     }

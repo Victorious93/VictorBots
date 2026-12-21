@@ -30,12 +30,13 @@ public final class OutsideContent {
   public static final String WEB = "web";
   public static final String MCP = "mcp";
   public static final String PC_TOOLS = "pc";
+  public static final String BROWSER = "browser";
   public static final String CARD = "card";
 
   /** Settings key: JSON array of chat ids whose unsent draft holds text shared in from another app. */
   public static final String SHARED_PREF = "outside_shared_drafts";
 
-  private static final List<String> ORDER = Arrays.asList(FILES, CONNECTOR_FILE, SHARED, WEB, MCP, PC_TOOLS, CARD);
+  private static final List<String> ORDER = Arrays.asList(FILES, CONNECTOR_FILE, SHARED, WEB, MCP, PC_TOOLS, BROWSER, CARD);
 
   /** The outside content of one conversation. */
   public static final class Taint {
@@ -59,6 +60,7 @@ public final class OutsideContent {
       case WEB: return "web search results";
       case MCP: return "MCP tool results";
       case PC_TOOLS: return "PC connector tool results";
+      case BROWSER: return "Victorious Browser page content";
       case CARD: return "instructions imported from a character card";
       default: return "outside content";
     }
@@ -117,6 +119,7 @@ public final class OutsideContent {
     String name = trace.optString("tool");
     if (name.startsWith(WebSearch.CONNECTOR + "__")) return WEB;
     if (name.startsWith(McpTools.PREFIX)) return MCP;
+    if (BrowserExec.isKnown(name) || name.startsWith("browser.")) return BROWSER;
     return PC_TOOLS;
   }
 
@@ -150,7 +153,15 @@ public final class OutsideContent {
       } catch (Exception ignored) {
       }
     }
-    if (kv != null && sharedDraftPending(kv, chatId) && (draftNow == null || !draftNow.trim().isEmpty())) t.sources.add(SHARED);
+    for (JSONObject j : db.rows("SELECT tool,result FROM jobs WHERE chat=? AND backend='DCA' AND state='COMPLETED'", chatId)) {
+      String tool = j.optString("tool");
+      String res = j.optString("result");
+      if (BrowserExec.isUntrustedCapability(tool)
+          || res.contains("\"untrusted_content\":true")
+          || res.contains(BrowserExec.UNTRUSTED_PREFIX))
+        t.sources.add(BROWSER);
+    }
+        if (kv != null && sharedDraftPending(kv, chatId) && (draftNow == null || !draftNow.trim().isEmpty())) t.sources.add(SHARED);
     // Shared text recorded on the chat stays; a pending draft only adds.
     Set<String> ordered = new LinkedHashSet<>();
     for (String s : ORDER) if (t.sources.contains(s)) ordered.add(s);
