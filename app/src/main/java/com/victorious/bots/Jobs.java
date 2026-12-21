@@ -214,7 +214,7 @@ public final class Jobs {
           long now = System.currentTimeMillis();
           db.update("UPDATE jobs SET state=?,state_source='backend',updated=?,started=COALESCE(started,?),finished=?,error=?,result=? WHERE id=?",
               to.name(), now, r.started == 0 ? null : (Object) r.started, to.terminal() ? (Object) (r.finished == 0 ? now : r.finished) : null,
-              Redact.snippet(r.error, 300), r.resultJson.length() > 20000 ? "{}" : r.resultJson, id);
+              Redact.snippet(r.error, 300), r.resultJson.length() > 32000 ? "{}" : r.resultJson, id);
           changed = true;
         }
       }
@@ -243,6 +243,28 @@ public final class Jobs {
   /** Owner cancelled locally and the backend confirmed (or the job was never sent). */
   public void cancelLocalDraft(long id) {
     db.update("UPDATE jobs SET state='CANCELLED',state_source='local',finished=?,updated=? WHERE id=? AND state IN ('DRAFT','PROPOSED')", System.currentTimeMillis(), System.currentTimeMillis(), id);
+  }
+
+  /** Records an outside-content source on a conversation linked to a completed job. */
+  void markChatOutside(long chatId, String source) {
+    if (chatId != 0) OutsideContent.markChat(db, chatId, source);
+  }
+
+  /**
+   * Transitions an {@link State#AWAITING_APPROVAL} DCA job back to {@link State#SUBMITTING} with a
+   * fresh {@code request_id} and updated args carrying the real {@code confirmId}.
+   */
+  void prepareConfirmRetry(long id, String newRequestId, JSONObject nextArgs) {
+    if (db.update("UPDATE jobs SET state='SUBMITTING',request_id=?,args=?,remote_id='',error='',updated=? WHERE id=? AND state='AWAITING_APPROVAL' AND backend='DCA'",
+        newRequestId, nextArgs.toString(), System.currentTimeMillis(), id) == 0)
+      throw new IllegalStateException("Job is no longer awaiting browser confirmation.");
+  }
+
+  /** Owner cancelled a DCA job that was waiting for browser confirmation. */
+  public void cancelAwaitingApproval(long id, String why) {
+    long now = System.currentTimeMillis();
+    db.update("UPDATE jobs SET state='CANCELLED',state_source='local',error=?,finished=?,updated=? WHERE id=? AND state='AWAITING_APPROVAL' AND backend='DCA'",
+        Redact.snippet(why, 300), now, now, id);
   }
 
   /** Jobs the monitor must keep following. */

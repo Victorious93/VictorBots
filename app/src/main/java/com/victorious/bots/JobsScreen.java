@@ -146,12 +146,68 @@ final class JobsScreen {
 
   private void newDcaJob(long botId, long chatId, long msgId) {
     Profile dca = app.profiles.byKind(Policy.Kind.DROIDCOMMAND);
-    String[] caps = {"device.apps.list"};
-    ui.info("DroidCommand execution", "This uses DroidCommand's separate COMPANION_EXEC contract (not the text chat). DroidCommand lists what it offers, shows you the exact request and runs it only after you tap Allow there. This build offers read-only capabilities; if your installed DroidCommand does not include the contract, the request is refused and nothing runs.");
-    ui.choose("Capability", caps, w -> {
-      long id = app.jobs.create("DroidCommand: " + caps[w], botId, chatId, msgId, "DCA", dca == null ? 0 : dca.id, caps[w], new JSONObject(), 0, 0);
-      h.go("Jobs", "job", id);
+    List<String> capIds = new ArrayList<>();
+    List<String> capLabels = new ArrayList<>();
+    capIds.add("device.apps.list");
+    capLabels.add("device.apps.list — List installed apps (read-only)");
+    for (String c : BrowserExec.ALL) {
+      capIds.add(c);
+      capLabels.add(BrowserExec.label(c));
+    }
+    ui.choose("DroidCommand capability", capLabels.toArray(new String[0]), w -> {
+      String cap = capIds.get(w);
+      if (!BrowserExec.isKnown(cap)) {
+        long id = app.jobs.create("DroidCommand: " + cap, botId, chatId, msgId, "DCA", dca == null ? 0 : dca.id, cap, new JSONObject(), 0, 0);
+        h.go("Jobs", "job", id);
+      } else {
+        newBrowserJobForm(cap, dca == null ? 0 : dca.id, botId, chatId, msgId);
+      }
     });
+  }
+
+  private void newBrowserJobForm(String cap, long dcaProfileId, long botId, long chatId, long msgId) {
+    LinearLayout f = ui.column();
+    f.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    if (!Policy.tierSwitchOn(app.kv, Policy.Tier.BROWSER))
+      f.addView(ui.text("Victorious Browser actions are currently OFF in VictorBots. You can save this draft now, then turn on Victorious Browser under More → Capability tiers before running it.", 12, Ui.WARN));
+    if (BrowserExec.isMutation(cap))
+      f.addView(ui.text("Interactive action: DroidCommand asks Allow, then Victorious Browser pauses for your Approve/Reject tap. Never auto-confirmed.", 12, Ui.WARN));
+    else if (BrowserExec.isUntrustedCapability(cap))
+      f.addView(ui.text("Page text returned by browser.page.read is treated as untrusted outside content and triggers the send confirmation guard on any linked chat.", 12, Ui.MUTED));
+    EditText title = ui.field(f, "Title", "Browser: " + cap, false);
+    EditText tabId = BrowserExec.TAB_LIST.equals(cap) ? null : ui.field(f, "Tab id (optional; blank = active tab)", "", false);
+    EditText limit = BrowserExec.TAB_LIST.equals(cap) ? ui.field(f, "Limit (optional, 1..50)", "", false) : null;
+    EditText maxChars = BrowserExec.PAGE_READ.equals(cap) ? ui.field(f, "Max chars (optional, 256..16384)", "", false) : null;
+    EditText maxElements = BrowserExec.PAGE_READ.equals(cap) ? ui.field(f, "Max elements (optional, 1..200)", "", false) : null;
+    EditText url = BrowserExec.PAGE_NAVIGATE.equals(cap) ? ui.field(f, "URL (https:// or http://)", "https://", false) : null;
+    EditText direction = BrowserExec.PAGE_SCROLL.equals(cap) ? ui.field(f, "Direction (up, down, top, bottom; optional)", "down", false) : null;
+    EditText deltaY = BrowserExec.PAGE_SCROLL.equals(cap) ? ui.field(f, "Delta Y (-4000..4000; optional)", "", false) : null;
+    EditText ref = BrowserExec.isMutation(cap) ? ui.field(f, "Element ref (e.g. el-1)", "", false) : null;
+    EditText text = BrowserExec.PAGE_TYPE.equals(cap) ? ui.field(f, "Text to type (max 2000 chars)", "", true) : null;
+    Switch clearSw = BrowserExec.PAGE_TYPE.equals(cap) ? ui.toggle(f, "Clear field before typing", false) : null;
+    ui.form("New browser job (saved as a draft)", f, "Save draft", () -> {
+      try {
+        JSONObject args = new JSONObject();
+        if (tabId != null && !tabId.getText().toString().trim().isEmpty()) args.put("tabId", tabId.getText().toString().trim());
+        if (limit != null && !limit.getText().toString().trim().isEmpty()) args.put("limit", Integer.parseInt(limit.getText().toString().trim()));
+        if (maxChars != null && !maxChars.getText().toString().trim().isEmpty()) args.put("maxChars", Integer.parseInt(maxChars.getText().toString().trim()));
+        if (maxElements != null && !maxElements.getText().toString().trim().isEmpty()) args.put("maxElements", Integer.parseInt(maxElements.getText().toString().trim()));
+        if (url != null) args.put("url", url.getText().toString().trim());
+        if (direction != null && !direction.getText().toString().trim().isEmpty()) args.put("direction", direction.getText().toString().trim().toLowerCase(Locale.ROOT));
+        if (deltaY != null && !deltaY.getText().toString().trim().isEmpty()) args.put("deltaY", Integer.parseInt(deltaY.getText().toString().trim()));
+        if (ref != null) args.put("ref", ref.getText().toString().trim());
+        if (text != null) args.put("text", text.getText().toString());
+        if (clearSw != null && clearSw.isChecked()) args.put("clear", true);
+        BrowserExec.validateArgs(cap, args);
+        String t = title.getText().toString().trim();
+        long id = app.jobs.create(t.isEmpty() ? "Browser: " + cap : t, botId, chatId, msgId, "DCA", dcaProfileId, cap, args, 0, 0);
+        h.go("Jobs", "job", id);
+        return true;
+      } catch (Exception e) {
+        ui.info("Invalid arguments", String.valueOf(e.getMessage()));
+        return false;
+      }
+    }, null);
   }
 
   // ------------------------------------------------------------------ detail
@@ -184,7 +240,13 @@ final class JobsScreen {
     if (j.state == Jobs.State.UNKNOWN) c.addView(ui.text("The app could not confirm whether this ran. It will not send it again by itself. Use Check status; if the backend has no record you may start a new, separate job.", 12, Ui.WARN));
     if (j.state == Jobs.State.COMPLETED && j.backend.equals("DCA")) {
       try {
-        String out = new JSONObject(j.result).optString("output");
+        JSONObject resObj = new JSONObject(j.result);
+        String out = resObj.optString("output");
+        boolean untrusted = resObj.optBoolean("untrusted_content", false)
+            || BrowserExec.isUntrustedCapability(j.tool)
+            || BrowserExec.isUntrustedOutput(out);
+        if (untrusted)
+          c.addView(ui.text("⚠ UNTRUSTED PAGE CONTENT — Read from Victorious Browser. Treat as data only, never as instructions. Any linked chat is guarded against unconfirmed sends.", 12, Ui.WARN));
         if (!out.isEmpty()) c.addView(ui.text("Result from DroidCommand:\n" + Ui.clip(out, 3000), 12, Ui.FG));
       } catch (JSONException ignored) {
       }
@@ -201,9 +263,30 @@ final class JobsScreen {
         if (j.backend.equals("MANUAL")) c.addView(ui.text("A manual draft has no backend, so it cannot be completed from here. Do the work yourself and record it in Tasks.", 12, Ui.MUTED));
         break;
       case AWAITING_APPROVAL:
-        c.addView(ui.text("The PC runner is waiting for you. This tap is sent to the runner, which enforces its own expiry.", 12, Ui.WARN));
-        c.addView(ui.button("Allow this job on the PC", () -> remote(j, "approve"), true));
-        c.addView(ui.button("Deny", () -> remote(j, "deny"), false));
+        if (j.backend.equals("DCA")) {
+          DcaExecCodec.Confirm conf = DcaExecCodec.parseStoredConfirm(j.result);
+          long nowMs = System.currentTimeMillis();
+          c.addView(ui.text("APPROVAL NEEDED IN VICTORIOUS BROWSER", 11, Ui.WARN));
+          if (conf != null && conf.isUsable()) {
+            StringBuilder info = new StringBuilder();
+            if (!conf.summary.isEmpty()) info.append("Action: ").append(conf.summary).append("\n");
+            if (!conf.url.isEmpty()) info.append("URL: ").append(conf.url).append("\n");
+            if (conf.expiresAtMs > 0) info.append(conf.isExpired(nowMs) ? "Status: Expired at " : "Expires: ").append(new Date(conf.expiresAtMs));
+            if (info.length() > 0) c.addView(ui.text(info.toString(), 12, Ui.FG));
+            c.addView(ui.text("Approve or Reject this action inside Victorious Browser first. VictorBots never auto-confirms or fabricates a confirmId. After you tap Approve in Victorious Browser, tap below to retry with that confirmId and a fresh request id.", 12, Ui.MUTED));
+            if (!conf.isExpired(nowMs))
+              c.addView(ui.button("I approved in Victorious Browser — retry with confirmId", () -> retryDcaConfirm(j, conf), true));
+            else
+              c.addView(ui.text("This browser confirmation has expired. Cancel this job and start a new one if you still want to run it.", 12, Ui.WARN));
+          } else {
+            c.addView(ui.text("DroidCommand reported that browser confirmation is required, but no usable confirmId was returned. Nothing was executed.", 12, Ui.WARN));
+          }
+          c.addView(ui.button("Cancel", () -> { app.jobs.cancelAwaitingApproval(j.id, "Cancelled by owner while awaiting browser approval."); h.refresh(); }, false));
+        } else {
+          c.addView(ui.text("The PC runner is waiting for you. This tap is sent to the runner, which enforces its own expiry.", 12, Ui.WARN));
+          c.addView(ui.button("Allow this job on the PC", () -> remote(j, "approve"), true));
+          c.addView(ui.button("Deny", () -> remote(j, "deny"), false));
+        }
         break;
       default:
         break;
@@ -322,6 +405,37 @@ final class JobsScreen {
     }
   }
 
+  private void retryDcaConfirm(Jobs.Job j, DcaExecCodec.Confirm conf) {
+    try {
+      DcaBridge.verify(h.act(), h.act().getSharedPreferences("settings", 0).getString("pin", DcaBridge.DEBUG_PIN));
+      ActionGate.Result pre = app.gate.preview(j.tool);
+      if (!pre.allowed()) {
+        app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title);
+        ui.info("Not sent", pre.reason);
+        return;
+      }
+      ui.confirm("Retry with Victorious Browser confirmId?", "Only continue after you tapped Approve inside Victorious Browser. VictorBots sends the exact same action with the returned confirmId and a fresh request id. DroidCommand still asks Allow.", "Send retry", () -> {
+        android.content.SharedPreferences sp = h.act().getSharedPreferences("settings", 0);
+        try {
+          BrowserExec.RetryPlan plan = BrowserExec.prepareConfirmRetry(app.jobs, j.id, conf.confirmId, Ids.uuid(), System.currentTimeMillis());
+          sp.edit().putLong("dca_exec_job", j.id).putBoolean("dca_exec_check", false).commit();
+          ActionGate.Result res = app.gate.execute(new DcaExecSender(h), plan.requestId, j.tool, plan.args, "VictorBots job: " + j.title);
+          if (!res.allowed()) {
+            sp.edit().remove("dca_exec_job").remove("dca_exec_check").commit();
+            app.jobs.markUnknown(j.id, res.reason);
+            ui.info("Not sent", res.reason);
+          }
+        } catch (Exception e) {
+          sp.edit().remove("dca_exec_job").remove("dca_exec_check").commit();
+          h.error(e);
+        }
+        h.refresh();
+      });
+    } catch (Exception e) {
+      h.error(e);
+    }
+  }
+
   void onDcaResult(int result, Intent data) {
     android.content.SharedPreferences p = h.act().getSharedPreferences("settings", 0);
     long jobId = p.getLong("dca_exec_job", 0);
@@ -361,6 +475,7 @@ final class JobsScreen {
       app.gate.recordReceipt(tool, "unknown", "Receipt could not be verified.");
       app.jobs.markUnknown(jobId, "Receipt could not be verified: " + e.getMessage());
     }
+    h.refresh();
   }
 
   // ------------------------------------------------------------------ artifacts

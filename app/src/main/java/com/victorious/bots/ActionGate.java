@@ -8,10 +8,12 @@ import org.json.JSONObject;
  * Nothing else may build an exec request or hand one to the transport ({@code ActionGateTest}
  * source-scans for that). Every decision is audited.
  *
- * <p>Non-privileged capabilities (the allow-list below) are sent exactly as before. Anything else is
- * treated as privileged or unknown and is NEVER sent by this version: with the tier switch off it is
- * refused, and with the switch on it is "unavailable". Privileged execution is DroidCommand's job
- * (its own Allow screen); VictorBots has no Shizuku API, no su and no root code.
+ * <p>Non-privileged capabilities (the allow-list below) are sent exactly as before. Known Victorious
+ * Browser capabilities ({@link BrowserExec}) are gated by the owner's {@link Policy.Tier#BROWSER}
+ * switch (OFF by default; never enabled by a discover report) and validated before sending. Anything
+ * else is treated as privileged or unknown and is NEVER sent by this version: with the tier switch
+ * off it is refused, and with the switch on it is "unavailable". Privileged execution is
+ * DroidCommand's job (its own Allow screen); VictorBots has no Shizuku API, no su and no root code.
  */
 public final class ActionGate {
   /** Delivers one request JSON to DroidCommand. Implemented once, in {@code DcaExecSender}. */
@@ -60,6 +62,7 @@ public final class ActionGate {
   public static Policy.Tier tierFor(String capability) {
     if (capability == null) return null;
     if (NON_PRIVILEGED.contains(capability)) return Policy.Tier.NON_ROOT;
+    if (BrowserExec.isKnown(capability)) return Policy.Tier.BROWSER;
     if (capability.startsWith("shizuku.")) return Policy.Tier.SHIZUKU;
     if (capability.startsWith("root.")) return Policy.Tier.ROOT;
     return null;
@@ -69,6 +72,11 @@ public final class ActionGate {
   public Result preview(String capability) {
     Policy.Tier t = tierFor(capability);
     if (t == Policy.Tier.NON_ROOT) return new Result(Verdict.SENT, t, "");
+    if (t == Policy.Tier.BROWSER) {
+      if (!Policy.tierSwitchOn(kv, Policy.Tier.BROWSER))
+        return new Result(Verdict.REFUSED, t, "Victorious Browser actions are switched off in VictorBots. Turn on the Victorious Browser switch under More → Capability tiers first. Nothing was sent.");
+      return new Result(Verdict.SENT, t, "");
+    }
     if (t == null || !Policy.tierSwitchOn(kv, t))
       return new Result(Verdict.REFUSED, t, t == null
           ? "VictorBots does not recognise this capability as non-privileged, so it is not sent."
@@ -79,7 +87,7 @@ public final class ActionGate {
     return new Result(Verdict.UNAVAILABLE, t, "This version of VictorBots never runs privileged actions; DroidCommand will run them after its own Allow screen in a later version. Nothing was sent.");
   }
 
-  /** Decides, audits and (only for an allowed, non-privileged capability) sends one execute request. */
+  /** Decides, audits and (only for an allowed capability) sends one execute request. */
   public Result execute(Sender sender, String requestId, String capability, JSONObject args, String reason) throws Exception {
     Result r = preview(capability);
     String tier = r.tier == null ? "unknown" : r.tier.id;
@@ -90,9 +98,10 @@ public final class ActionGate {
     }
     String json;
     try {
+      if (r.tier == Policy.Tier.BROWSER) BrowserExec.validateArgs(capability, args);
       json = DcaExecCodec.execute(requestId, capability, args, clock.getAsLong(), reason);
     } catch (IllegalArgumentException e) {
-      audit.add(capability, hash, tier, AuditLog.REFUSED, "not sent", "Invalid request id.");
+      audit.add(capability, hash, tier, AuditLog.REFUSED, "not sent", e.getMessage() == null ? "Invalid request." : e.getMessage());
       throw e;
     }
     audit.add(capability, hash, tier, AuditLog.SENT, "awaiting receipt", "");
@@ -119,11 +128,15 @@ public final class ActionGate {
     audit.add(capability, "", String.valueOf(tierOrUnknown(capability)), AuditLog.RECEIPT, outcome, note);
   }
 
-  /** Records the answer to a discover request and stores any tier report. */
+  /** Records the answer to a discover request and stores any tier / capability report. Never enables switches. */
   public void recordDiscover(DcaExecCodec.Reply reply) {
     Tiers.Report rep = Tiers.fromReply(reply, clock.getAsLong());
     if (rep != null) Tiers.store(kv, rep);
-    audit.add("discover", "", "non_root", AuditLog.DISCOVER, rep == null ? "no usable reply" : reply.hasTiers ? "tiers reported" : "no tier info", rep == null && reply != null ? reply.error : "");
+    String outcome = rep == null ? "no usable reply"
+        : reply.hasTiers ? "tiers reported"
+        : !rep.browserCapabilities.isEmpty() ? rep.browserCapabilities.size() + " browser capabilities reported"
+        : "no tier info";
+    audit.add("discover", "", "non_root", AuditLog.DISCOVER, outcome, rep == null && reply != null ? reply.error : "");
   }
 
   private static String tierOrUnknown(String capability) {

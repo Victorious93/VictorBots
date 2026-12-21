@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## Victorious Browser COMPANION_EXEC wiring (Step 3; no schema change) — 2026-12-20
+
+Added `BrowserExec` and wired the 8 frozen `browser.*` operations (`browser.tab.list`, `browser.page.read`, `browser.page.navigate`, `browser.page.scroll`, `browser.page.back`, `browser.page.click`, `browser.page.type`, `browser.page.submit`) through `ActionGate` -> `DcaExecSender` (`ai.droidcommand.app.companionexec.CompanionExecActivity`), `Policy.Tier.BROWSER` (default OFF; never auto-enabled by `discover`), `Tiers`, `DcaExecCodec`, `Jobs`, `JobsScreen`, `MoreScreens`, and `OutsideContent.BROWSER` (#143).
+
+* **Implemented & JVM-tested (`[Certain]`):** `tests/jvm/BrowserExecTest.java` (135 checks) plus full JVM suite (`bash scripts/test-jvm.sh`, 0 failed; including `ActionGateTest`, `DcaExecTest`, `TiersTest`, `OutsideContentGuardTest`, `ThemeTest`, `GatewayTest`, `RunnerTest`, `ArtifactShareTest`). Covers all 8 `browser.*` ops, argument validation, default-OFF tier gating, `discover` never auto-enabling, `browser.page.read` 16 KB output retention and chat tainting via `OutsideContent.BROWSER`, `requires_confirm` -> `AWAITING_APPROVAL` with no auto-retry and owner-triggered retry using the real `confirmId` and a fresh `request_id`, and standalone fallback when DroidCommand is absent.
+* **Built (`[Certain]`):** `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` compiled all Java sources and signed/verified `VictorBots-0.2.0-debug.apk`.
+* **Not run here (`[Certain]`):** Not verified on a physical Android phone or against live installed `droidcommand-AI` / `Victorious Browser` apps (GitHub Actions runs Gradle `assembleDebug` and the Android emulator smoke test).
+
 ## Confirmed inference route
 
 The chat worker checks the route shown in the send confirmation before dispatch and carries it to subsequent model rounds in a conversation with tools. `GatewayTest` covers an unchanged route, a same-origin path change and a model change. `ToolLoopTest` covers a route change between rounds. Both focused suites passed locally (150 GatewayTest checks and 42 ToolLoopTest checks) using the Eclipse compiler and the pinned test libraries. Android compile and emulator verification are pending. No live provider was contacted.

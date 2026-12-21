@@ -995,6 +995,15 @@ final class MoreScreens {
       c.addView(ui.heading(st.label, 20));
       if (t == Policy.Tier.NON_ROOT) {
         c.addView(ui.text("Always on. Everything VictorBots does needs no privileges. DroidCommand's read-only capabilities (for example listing apps) are sent only after you tap Allow in DroidCommand.", 12, Ui.MUTED));
+      } else if (t == Policy.Tier.BROWSER) {
+        c.addView(ui.text(st == Tiers.Status.AVAILABLE
+            ? "DroidCommand reported " + rep.browserCapabilities.size() + " of " + BrowserExec.ALL.size() + " Victorious Browser capabilities on the last check. Discovering capabilities never turns this switch on."
+            : st == Tiers.Status.UNKNOWN
+                ? "The last capability check is old or unclear. Ask DroidCommand again."
+                : "DroidCommand has not reported Victorious Browser capabilities yet. Ask DroidCommand below (read-only).", 12, Ui.MUTED));
+        Switch sw = ui.toggle(c, "Allow VictorBots to send Victorious Browser actions to DroidCommand (off by default)", Policy.tierSwitchOn(app.kv, t));
+        sw.setOnCheckedChangeListener((b, on) -> Policy.setTierSwitch(app.kv, t, on));
+        c.addView(ui.text("Read and navigate actions still ask for Allow in DroidCommand. Click, type, and submit also pause for Approve/Reject inside Victorious Browser and are never auto-confirmed. Page text from browser.page.read is marked as untrusted outside content.", 11, Ui.WARN));
       } else {
         c.addView(ui.text(st == Tiers.Status.AVAILABLE ? "DroidCommand reports this tier as available." : st == Tiers.Status.UNKNOWN ? "The last report is old or unclear. Ask DroidCommand again." : "DroidCommand does not report this tier as available, so actions needing it show as unavailable and nothing is sent.", 12, Ui.MUTED));
         Switch sw = ui.toggle(c, "Let VictorBots consider actions that need " + t.label + " (off by default)", Policy.tierSwitchOn(app.kv, t));

@@ -5,7 +5,7 @@ import android.content.Intent;
 
 /** The one transport for COMPANION_EXEC. Only {@link ActionGate} may call {@link #deliver}. */
 final class DcaExecSender implements ActionGate.Sender {
-  private static final String DCA_PACKAGE = "ai.droidcommand.app", DCA_ACTIVITY = "ai.droidcommand.app.companionassist.CompanionExecActivity";
+  private static final String DCA_PACKAGE = "ai.droidcommand.app", DCA_ACTIVITY = "ai.droidcommand.app.companionexec.CompanionExecActivity";
   private final Host h;
 
   DcaExecSender(Host h) {

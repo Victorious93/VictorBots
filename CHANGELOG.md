@@ -2,6 +2,14 @@
 
 ## Unreleased (schema v13)
 
+### Added (Victorious Browser control via DroidCommand COMPANION_EXEC; no schema change)
+- **Victorious Browser page-read and page-control.** Wires the 8 frozen `browser.*` operations (`browser.tab.list`, `browser.page.read`, `browser.page.navigate`, `browser.page.scroll`, `browser.page.back`, `browser.page.click`, `browser.page.type`, `browser.page.submit`) through `ActionGate` and `DcaExecSender` (`ai.droidcommand.app.companionexec.CompanionExecActivity`).
+  * **Default OFF:** `Policy.Tier.BROWSER` is switched OFF by default under More → Capability tiers. Running **Ask DroidCommand which tiers it reports** (`discover`) records which `browser.*` capabilities DroidCommand advertises, and never turns the switch on.
+  * **Two-step browser confirmation (`requires_confirm`):** Calling `browser.page.click`, `browser.page.type`, or `browser.page.submit` without a `confirmId` moves the job to **Awaiting approval** and shows the confirmation summary, URL, and expiry from Victorious Browser. VictorBots never auto-confirms or fabricates a `confirmId`; after approving in Victorious Browser, the owner taps **I approved in Victorious Browser — retry with confirmId**, which sends the exact same arguments with that `confirmId` and a fresh `request_id`.
+  * **Untrusted page content (#143):** `browser.page.read` results (and any reply framed with `UNTRUSTED_PAGE_CONTENT` or `untrustedContent: true`) are stored with an untrusted warning banner and taint any linked conversation with `OutsideContent.BROWSER` ("Victorious Browser page content"), activating the send confirmation guard (Deny default).
+  * **Standalone safety:** When `droidcommand-AI` or `Victorious Browser` is not installed, VictorBots remains standalone and records `SEND_FAILED` / refusal cleanly. No schema change (stays v13).
+  * Code: `BrowserExec`, `ActionGate`, `DcaExecCodec`, `DcaExecSender`, `Policy`, `Tiers`, `Jobs`, `OutsideContent`, `JobsScreen`, `MoreScreens`. Tests: `tests/jvm/BrowserExecTest.java`. *JVM-tested and SDK-built; not verified on a physical phone or against live DroidCommand/Victorious Browser.*
+
 ### Added (job destination and usage preview; no schema change)
 - **Job destination and usage preview.** Before a request or job starts, VictorBots shows where it would go: on this phone (DroidCommand), a named PC, or a named cloud provider. It also shows whether that is known paid cloud usage, the price basis, and the remaining daily cloud budget when a limit is set (#142). Implements the roadmap item "Planned: show job destination and usage" (#139).
   * Where: the chat send dialog (PC, cloud and DroidCommand), Jobs → a job that has not finished (**Route preview**), and More → Usage & requests → **Job destination and usage preview (read-only)**, where you pick a bot.

@@ -79,7 +79,8 @@ public final class Policy {
   public enum Tier {
     NON_ROOT("non_root", "Non-root", false),
     SHIZUKU("shizuku", "Shizuku / ShizukuV", true),
-    ROOT("root", "Root", true);
+    ROOT("root", "Root", true),
+    BROWSER("browser", "Victorious Browser", true);
 
     public final String id, label;
     /** True when the owner has to opt in (the switch is off until they do). */
