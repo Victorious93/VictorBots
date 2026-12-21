@@ -1146,7 +1146,7 @@ public final class MainActivity extends Activity implements Host {
   }
 
   private void botMenu() {
-    ui.choose("Bot & conversations", new String[] {"New conversation", "Conversation history", "Search this conversation", "Provider for this chat only", "Edit bot (provider, model, policy)", "Memory for this bot", "Suggest memories from this chat", "Summarise older turns", "Export this conversation to the bot folder", "Share this conversation…", "Change avatar image", "Delete this conversation", "Delete bot"}, which -> {
+    ui.choose("Bot & conversations", new String[] {"New conversation", "Conversation history", "Search this conversation", "Provider for this chat only", "Edit bot (provider, model, policy)", "Memory for this bot", "Suggest memories from this chat", "Summarise older turns", "Export as Markdown (redacted)…", "Change avatar image", "Delete this conversation", "Delete bot"}, which -> {
       switch (which) {
         case 0: leaveConversation(); chatId = app.store.newChat(botId); editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); break;
         case 1: chooseChat(); break;
@@ -1156,13 +1156,12 @@ public final class MainActivity extends Activity implements Host {
         case 5: long b = botId; leaveConversation(); botId = chatId = 0; go("More", "memory", b); break;
         case 6: suggestMemories(); break;
         case 7: summarise(); break;
-        case 8: exportChat(); break;
-        case 9: shareChat(); break;
-        case 10:
+        case 8: exportMarkdownMenu(); break;
+        case 9:
           imageBot = botId;
           startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), IMAGE);
           break;
-        case 11: confirmDelete(false); break;
+        case 10: confirmDelete(false); break;
         default: confirmDelete(true);
       }
     });
@@ -1661,19 +1660,57 @@ public final class MainActivity extends Activity implements Host {
     });
   }
 
-  private String chatMarkdown() {
-    String title = app.db.one("SELECT title t FROM chats WHERE id=?", chatId).optString("t");
-    List<ChatHistory.Msg> msgs = ChatHistory.from(app.db.rows("SELECT id,role,status,kind,body FROM messages WHERE chat=? ORDER BY id", chatId));
-    return BotFolders.chatExport(app.store.bot(botId).optString("name"), title, msgs, System.currentTimeMillis(), java.util.TimeZone.getDefault());
+  /** Markdown of the open conversation (direct or team), redacted unless the owner chose otherwise. Reads no keys or avatar images. */
+  String chatMarkdown(boolean redact) {
+    JSONObject chat = app.db.one("SELECT title,kind FROM chats WHERE id=?", chatId);
+    boolean team = chat != null && "team".equals(chat.optString("kind"));
+    String title = chat == null ? "" : chat.optString("title");
+    String name = "", symbol = "";
+    List<String> members = new ArrayList<>();
+    Map<Long, String> authors = new HashMap<>();
+    if (team) {
+      for (JSONObject b : app.db.rows("SELECT b.id,b.name FROM chat_members m JOIN bots b ON b.id=m.bot WHERE m.chat=? ORDER BY b.name", chatId)) {
+        members.add(b.optString("name"));
+        authors.put(b.optLong("id"), b.optString("name"));
+      }
+      for (JSONObject b : app.db.rows("SELECT id,name FROM bots")) authors.put(b.optLong("id"), b.optString("name"));
+    } else if (botId != 0) {
+      JSONObject b = app.store.bot(botId);
+      name = b.optString("name");
+      symbol = b.optString("avatar");
+    }
+    List<ChatExport.Turn> turns = ChatExport.from(app.db.rows("SELECT id,role,status,kind,body,created,author,meta FROM messages WHERE chat=? ORDER BY id", chatId));
+    return ChatExport.markdown(new ChatExport.Chat(title, name, symbol, team, members), turns, authors, System.currentTimeMillis(), java.util.TimeZone.getDefault(), redact);
   }
 
-  private void exportChat() {
-    String title = app.db.one("SELECT title t FROM chats WHERE id=?", chatId).optString("t");
-    guardOutbound("Save this conversation to the bot folder?", "this conversation as Markdown", "a file in the bot folder you chose (other apps may be able to read it)", () -> saveToBotFolder(botId, BotFolders.chatExportName(title, System.currentTimeMillis(), java.util.TimeZone.getDefault()), "text/markdown", chatMarkdown().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+  /** ⋮ → Export as Markdown (redacted)…: choose delivery, then redaction (redacted is the default choice). */
+  void exportMarkdownMenu() {
+    boolean team = botId == 0;
+    String[] opts = team
+        ? new String[] {"Copy Markdown", "Share Markdown as text"}
+        : new String[] {"Copy Markdown", "Share Markdown as text", "Save .md to the bot folder"};
+    ui.choose("Export as Markdown", opts, w -> ui.choose("Redaction", new String[] {"Redacted (recommended): hide secrets", "Not redacted: keep the text exactly as written"}, k -> {
+      String md = chatMarkdown(k == 0);
+      String label = k == 0 ? "Markdown (redacted)" : "Markdown (not redacted)";
+      if (w == 0) copyText(md, label);
+      else if (w == 1) shareMarkdown(label, md);
+      else saveMarkdownToBotFolder(md, label);
+    }));
   }
 
-  private void shareChat() {
-    share("VictorBots conversation", chatMarkdown());
+  void shareMarkdown(String label, String md) {
+    guardOutbound("Share this " + label + "?", "this conversation as " + label, "the app you pick in the Android share sheet", () -> {
+      try {
+        startActivity(BotFolderAccess.shareText("VictorBots conversation (" + label + ")", md));
+      } catch (android.content.ActivityNotFoundException e) {
+        ui.info("Nothing to share to", "No app on this phone accepts shared text.");
+      }
+    });
+  }
+
+  private void saveMarkdownToBotFolder(String md, String label) {
+    String title = app.db.one("SELECT title t FROM chats WHERE id=?", chatId).optString("t");
+    guardOutbound("Save this conversation to the bot folder?", "this conversation as " + label, "a file in the bot folder you chose (other apps may be able to read it)", () -> saveToBotFolder(botId, ChatExport.fileName(title, System.currentTimeMillis(), java.util.TimeZone.getDefault()), "text/markdown", md.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   }
 
   void share(String subject, String text) {
