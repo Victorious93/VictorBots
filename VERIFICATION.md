@@ -1,5 +1,14 @@
 # Victorious Framework — VictorBots verification
 
+## Resource-aware job scheduling (no schema change) — 2026-12-21
+
+Added `ResourceScheduler`, `JobMonitor.submitScheduled`, the read-only **Resource scheduling** card and pre-start recheck in `JobsScreen`, and optional read-only `resources` telemetry in `pc-runner/victorbots_runner.py` `GET /capabilities` (schema stays v13; requirements and cached snapshots are stored in KV).
+
+* **JVM-tested (`[Certain]`):** targeted local run passed: `ResourceSchedulerTest` (102 passed, 0 failed — covers model/memory matching, low battery, charging, cooling down, missing/stale telemetry never authorizing a new destination, owner-selected device, deadlines, expired approvals, cancellation, pre-start eligibility recheck, disconnect after dispatch + pending reconciliation blocking a second phone, runner resource parser, KV persistence, v13 schema check, and source scan proving no shell/messaging access), `JobMonitorTest` (41 passed), `JobRoutePreviewTest` (114 passed), `ActionGateTest` (65 passed), `ArtifactShareTest` (643 passed), `ThemeTest` (174 passed). The full JVM suite runs in GitHub Actions ("JVM tests + SDK build (required)").
+* **Python-tested (`[Certain]`):** `pc-runner` `test_runner.py` (18 ran, 17 ok, 1 skipped), `test_runner_guards.py` (41 ok), `test_comfyui_preset` (4 ok).
+* **Built (`[Certain]`):** `ANDROID_HOME=/workspace/android-sdk bash scripts/build-sdk.sh` compiled all Java sources and signed `VictorBots-0.2.0-debug.apk` (v3 scheme, documented debug signer).
+* **Not run here (`[Certain]`):** Not verified on a physical Android phone or against a live paired PC runner / DroidCommand instance.
+
 ## Per-bot app & task access (no schema change) — 2026-12-21
 
 Added `BotAppAccess`: per-bot app switches and per-task switches, all OFF by default, stored in settings (KV; schema stays v13). `ActionGate.preview/execute(..., botId)` checks them after the global tier decision for jobs tied to a bot (`JobsScreen` passes the job's bot, including the `confirmId` retry). Screens: bot editor → **App & task access** and More → Capability tiers → **App & task access for one bot**. Capabilities DroidCommand lists in `discover` are grouped by prefix (for example future `victorsms.*`) and shown OFF. Bot deletion and pack uninstall clear the deleted bot's switches.

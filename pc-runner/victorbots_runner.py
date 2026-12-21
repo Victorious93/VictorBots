@@ -209,6 +209,106 @@ def redact(s):
 def now():
     return time.time()
 
+def read_host_resources(proc_meminfo="/proc/meminfo", power_dir="/sys/class/power_supply", thermal_dir="/sys/class/thermal", now_fn=now):
+    """Best-effort, read-only host capacity snapshot for resource-aware job scheduling.
+
+    Never executes a subprocess and never invents values: unreadable or absent sensors remain
+    None / 'unknown'.
+    """
+    mem_total_mb = None
+    mem_avail_mb = None
+    try:
+        with open(proc_meminfo, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[1].isdigit():
+                        mem_total_mb = int(parts[1]) // 1024
+                elif line.startswith("MemAvailable:"):
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[1].isdigit():
+                        mem_avail_mb = int(parts[1]) // 1024
+    except OSError:
+        pass
+
+    battery_pct = None
+    charging = None
+    on_ac_only = False
+    try:
+        entries = sorted(os.listdir(power_dir))
+        has_battery = False
+        mains_online = False
+        for name in entries:
+            base = os.path.join(power_dir, name)
+            try:
+                ptype = open(os.path.join(base, "type"), "r", encoding="utf-8", errors="ignore").read().strip().lower()
+            except OSError:
+                continue
+            if ptype == "battery":
+                has_battery = True
+                try:
+                    cap = int(open(os.path.join(base, "capacity"), "r", encoding="utf-8", errors="ignore").read().strip())
+                    if 0 <= cap <= 100:
+                        battery_pct = cap
+                except (OSError, ValueError):
+                    pass
+                try:
+                    st = open(os.path.join(base, "status"), "r", encoding="utf-8", errors="ignore").read().strip().lower()
+                    if st in ("charging", "full"):
+                        charging = True
+                    elif st in ("discharging", "not charging"):
+                        charging = False
+                except OSError:
+                    pass
+            elif ptype == "mains":
+                try:
+                    if open(os.path.join(base, "online"), "r", encoding="utf-8", errors="ignore").read().strip() == "1":
+                        mains_online = True
+                except OSError:
+                    pass
+        if not has_battery and mains_online:
+            on_ac_only = True
+    except OSError:
+        pass
+
+    thermal = "unknown"
+    try:
+        max_c = None
+        for name in sorted(os.listdir(thermal_dir)):
+            if not name.startswith("thermal_zone"):
+                continue
+            try:
+                raw = int(open(os.path.join(thermal_dir, name, "temp"), "r", encoding="utf-8", errors="ignore").read().strip())
+                deg_c = raw / 1000.0 if abs(raw) > 200 else float(raw)
+                if -40.0 <= deg_c <= 150.0 and (max_c is None or deg_c > max_c):
+                    max_c = deg_c
+            except (OSError, ValueError):
+                continue
+        if max_c is not None:
+            if max_c < 65.0:
+                thermal = "nominal"
+            elif max_c < 75.0:
+                thermal = "light"
+            elif max_c < 85.0:
+                thermal = "moderate"
+            elif max_c < 95.0:
+                thermal = "severe"
+            else:
+                thermal = "critical"
+    except OSError:
+        pass
+
+    return {
+        "memory_total_mb": mem_total_mb,
+        "memory_available_mb": mem_avail_mb,
+        "thermal": thermal,
+        "battery_pct": battery_pct,
+        "charging": charging,
+        "on_ac_only": on_ac_only,
+        "measured_at": now_fn(),
+    }
+
+
 
 LEFTOVER_GRACE_S = 5  # how long output may stay open after a command has exited
 
@@ -381,7 +481,8 @@ class Runner:
                 "tools": self.catalogue(),
                 "connectors": [{"id": k, "type": v.get("type"), "tools": v.get("allow_tools", [])} for k, v in self.cfg.connectors.items()],
                 "inference": bool(self.cfg.upstream), "routines": True,
-                "limits": {k: self.cfg.limits[k] for k in ("max_job_seconds", "max_output_bytes", "max_artifact_bytes", "approval_ttl_s", "max_running")}}
+                "limits": {k: self.cfg.limits[k] for k in ("max_job_seconds", "max_output_bytes", "max_artifact_bytes", "approval_ttl_s", "max_running")},
+                "resources": read_host_resources()}
 
     # ----- job lifecycle -----
     def submit(self, body, origin="api"):

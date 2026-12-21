@@ -77,4 +77,47 @@ public final class JobMonitor {
       else jobs.markNotSent(jobId, why);
     }
   }
+
+  /**
+   * Resource-aware dispatch: evaluates device capacity, thermal status, battery/charging, deadlines,
+   * owner-selected device and existing approvals before dispatch, then rechecks eligibility
+   * immediately before starting (via {@code freshTarget} when supplied). If not eligible, sends
+   * nothing and returns the WAIT/BLOCKED decision with its reason and reconsideration time.
+   *
+   * <p>If a disconnect happens after dispatch, {@link #submit} leaves the job in {@link Jobs.State#UNKNOWN}
+   * pending reconciliation so neither this phone nor a second phone can repeat the work.
+   */
+  public ResourceScheduler.Decision submitScheduled(
+      long jobId,
+      String workspace,
+      ResourceScheduler.JobRequirements req,
+      List<ResourceScheduler.DeviceCapacity> devices,
+      java.util.function.Function<String, ResourceScheduler.DeviceCapacity> recheckProvider,
+      Set<String> pendingReconciliationRequestIds,
+      long nowMs) {
+    Jobs.Job j = jobs.get(jobId);
+    ResourceScheduler.Decision pre = ResourceScheduler.evaluate(j, req, devices, pendingReconciliationRequestIds, nowMs);
+    if (!pre.canDispatch()) return pre;
+
+    // Recheck eligibility immediately before starting (catches late low battery, cooling down,
+    // expired approval, deadline expiry, cancellation, or stale telemetry).
+    Jobs.Job freshJob = jobs.get(jobId);
+    ResourceScheduler.DeviceCapacity target = null;
+    if (recheckProvider != null) {
+      target = recheckProvider.apply(pre.selectedDeviceId);
+    } else if (devices != null) {
+      for (ResourceScheduler.DeviceCapacity d : devices) {
+        if (d != null && pre.selectedDeviceId.equals(d.deviceId)) {
+          target = d;
+          break;
+        }
+      }
+    }
+    ResourceScheduler.Decision recheck =
+        ResourceScheduler.recheckBeforeStart(freshJob, req, target, pendingReconciliationRequestIds, nowMs);
+    if (!recheck.canDispatch()) return recheck;
+
+    submit(jobId, workspace);
+    return recheck;
+  }
 }
