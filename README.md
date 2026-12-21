@@ -208,7 +208,7 @@ The full proposal, with what is built, the open questions and the suggested pull
 
 ## Victorious fleet
 
-VictorBots is part of the [Victorious Framework](https://victorious-framework.pages.dev), a family of Android and PC tools by Don Victor. **It works standalone; fleet integrations are optional.** Related: [droidcommand-AI](https://github.com/Victorious93/droidcommand-AI) (fleet controller, optional DroidCommand bots), [VictorLinux](https://github.com/Victorious93/VictorLinux) (optional PC provider preset), [victorsms](https://github.com/Victorious93/victorsms) (optional shared-conversation bridge). The full roster is in [victorious-fleet](https://github.com/Victorious93/victorious-fleet); live status is in [fleet-manifest](https://github.com/Victorious93/fleet-manifest).
+VictorBots is part of the [Victorious Framework](https://victorious-framework.pages.dev), a family of Android and PC tools by Victorious. **It works standalone; fleet integrations are optional.** Related: [droidcommand-AI](https://github.com/Victorious93/droidcommand-AI) (fleet controller, optional DroidCommand bots), [VictorLinux](https://github.com/Victorious93/VictorLinux) (optional PC provider preset), [victorsms](https://github.com/Victorious93/victorsms) (optional shared-conversation bridge). The full roster is in [victorious-fleet](https://github.com/Victorious93/victorious-fleet); live status is in [fleet-manifest](https://github.com/Victorious93/fleet-manifest).
 
 ## Contributing
 

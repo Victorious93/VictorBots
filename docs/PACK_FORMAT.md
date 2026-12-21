@@ -6,7 +6,7 @@ Labels used for claims about the current app:
 
 * **[Certain]** read in code or docs on this revision.
 * **[Likely]** follows from what was read, not exercised end to end.
-* **[Guessing]** an assumption still open for Don.
+* **[Guessing]** an assumption still open for Victorious.
 
 ## 1. Purpose
 
@@ -260,9 +260,9 @@ This uninstall policy is a proposal (see open questions).
 
 The formal schemas are `docs/pack.schema.json` (manifest) and `docs/index.schema.json` (repository index). An example that must stay valid against the pack schema is `docs/examples/pack-example/`.
 
-## 16. Decisions (Don, 2026-12-01)
+## 16. Decisions (Victorious, 2026-12-01)
 
-Don chose the recommended answer to every question below: avatars allowed as small PNGs (256 KB, 512×512); at most 8 bots per pack; install from any public GitHub repository, with a warning on the review screen when it is not the official store; routine templates and writing styles allowed, inert until applied; any SPDX open-source license, shown at install; uninstall removes unchanged bots and keeps edited bots and all chats. `Victorious93/victorbots-packs` enforces these in CI (`scripts/validate.py`).
+Victorious chose the recommended answer to every question below: avatars allowed as small PNGs (256 KB, 512×512); at most 8 bots per pack; install from any public GitHub repository, with a warning on the review screen when it is not the official store; routine templates and writing styles allowed, inert until applied; any SPDX open-source license, shown at install; uninstall removes unchanged bots and keeps edited bots and all chats. `Victorious93/victorbots-packs` enforces these in CI (`scripts/validate.py`).
 
 ## 17. Lineage, Clone and Publish (app side)
 
