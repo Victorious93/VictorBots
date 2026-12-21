@@ -53,6 +53,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 | HTTPS only | Cleartext traffic is off; provider redirects are not followed. |
 | Redaction | Common secret patterns are redacted in logs and job output. |
 | Backup and restore | Backup v2 with preview and conflict handling. Excludes API keys and tokens, avatar images, job logs and artifacts, the usage ledger, and policy. |
+| Markdown chat export (redacted by default) | Chat ⋮ and team chat ⋮ → *Export as Markdown (redacted)…* | Copy Markdown, Share Markdown as text, or Save .md to the bot folder (bot chats). Header metadata, roles User / Bot / System, timestamps, stored route/model receipts; `Redact` on by default and labelled; outside-content guard (#143) with Deny default; text only. |
 | Bot folders | More → Bot folders: one folder chosen with the system picker; each bot writes new files only into its own subfolder. |
 | Share to… | Standard Android share sheet, text only. |
 | Outside-content send guard | After a chat takes in outside content (attachments, connector files, shared-in text, web/MCP/PC tool results, character-card instructions), outgoing actions ask first, naming the source, what is sent and where it goes, with Deny as the default. Clean chats unchanged. Schema v13. |
