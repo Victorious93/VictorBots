@@ -139,7 +139,7 @@ public final class BotApp extends Application {
           }
           res = tools.last;
         } else res = gateway.run(q);
-        JSONObject meta = new JSONObject().put("model_requested", res.plan.model).put("model_reported", res.reply.modelReported).put("latency_ms", tools != null ? tools.latencyMs : res.reply.latencyMs).put("streamed", res.reply.streamed).put("profile", res.plan.profile.name).put("profile_id", res.plan.profile.id);
+        JSONObject meta = new JSONObject().put("model_requested", res.plan.model).put("model_reported", res.reply.modelReported).put("latency_ms", tools != null ? tools.latencyMs : res.reply.latencyMs).put("streamed", res.reply.streamed).put("profile", res.plan.profile.name).put("profile_id", res.plan.profile.id).put("profile_kind", res.plan.profile.kind.name());
         if (res.reply.firstTokenMs >= 0) meta.put("ttft_ms", res.reply.firstTokenMs);
         Long tin = tools != null ? tools.inTokens : res.reply.usage.in, tout = tools != null ? tools.outTokens : res.reply.usage.out;
         if (tin != null) meta.put("in_tokens", tin);

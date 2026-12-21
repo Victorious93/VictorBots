@@ -112,6 +112,25 @@ Jobs tab. Create a draft (PC runner tool, DroidCommand capability, or manual not
 
 **Web search.** More → Web search. Pick an engine first: **Use Tavily (free, no account)** sends searches to api.tavily.com in its keyless mode, which is free and rate-limited; **Add my free Tavily key…** raises the limit to Tavily's free plan (1,000 searches a month, no card; create the key at tavily.com). **Use my SearXNG…** sends them to your own SearXNG instead (turn on the JSON format in its `settings.yml`, `search.formats: [html, json]`; add the certificate pin for a self-signed certificate). Then switch on the bots that may search. A bot searches only in chats you start and only on a provider profile with tool calls on; the send dialog names the engine, and each search is listed under the reply. Only the words the bot searches for leave the phone. Your policy applies to every search: under "PC only" only a SearXNG on your home network is used, under "PC first" a cloud engine needs your confirmation for that message. **Try a search…** checks the engine without a bot. *Not yet tried on a device or against the real engines.*
 
+### Job destination and usage preview (read-only)
+
+Before a request or job starts, VictorBots shows where it would go and what it may cost. You see this in three places:
+
+* the chat send dialog, for PC, cloud and DroidCommand chats, under *Route preview*;
+* Jobs → an unfinished job → **Route preview**;
+* More → Usage & requests → **Job destination and usage preview (read-only)**. Pick a bot.
+
+The preview shows:
+
+* **Destination**: on this phone (DroidCommand), a named PC, or a named cloud provider. If no provider is configured, it reads *unknown*.
+* **Paid cloud usage**: a metered cloud provider is *known paid cloud*. Subscription and self-hosted profiles say so, and self-hosted is never shown as zero cost. For DroidCommand it reads *unknown*, because DroidCommand decides where text goes.
+* **Price**: your entered rates per 1M tokens, labelled as an estimate basis, or *unknown* if you entered none.
+* **Remaining daily cloud budget**: shown when you set a daily token or cost limit. If no limit is set it says *not set*. Requests with unknown usage are noted, because less may remain.
+
+After a run, a **receipt** shows the actual destination recorded with the reply and the provider-reported tokens. You see it in the chat footer under the last reply, on the Usage card for the bot's latest finished reply, and on a finished job. Local receipts (DroidCommand, PC) and cloud receipts are labelled differently. Usage the provider did not report reads *unknown*, never zero. Providers do not report charges to VictorBots, so **Actual charge** reads *unknown*.
+
+Showing a preview sends nothing, changes no provider and starts no job. Starting a request or job is separate from allowing paid cloud use: the existing send confirmation is still what allows a paid cloud request. If policy or the daily cloud budget blocks the route, or the route changed since it was shown, it never counts as allowed paid cloud use.
+
 ### PC session status by bot (read-only)
 
 More → Usage & requests → **PC session status by bot (read-only)**. Pick a bot. The card shows that bot's latest saved PC job: host (from the job's PC profile), model, job state and update time.
