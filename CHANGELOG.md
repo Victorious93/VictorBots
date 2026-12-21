@@ -2,6 +2,13 @@
 
 ## Unreleased (schema v13)
 
+### Added (Markdown / redacted chat export; no schema change)
+- **Export a conversation as Markdown, redacted by default.** ⋮ → **Export as Markdown (redacted)…** in a direct chat, and the same item in a team chat's ⋮ menu, replaces the earlier *Export this conversation to the bot folder* and *Share this conversation…* items. Delivery choices: **Copy Markdown**, **Share Markdown as text** (standard share sheet, `text/plain`), and for bot chats **Save .md to the bot folder** (`BotFolderAccess`, new files only). Team chats have no bot folder, so they offer copy and share.
+  * The `.md` header gives the bot symbol and name (or team members), chat title, export time, message count and a redaction label. Each finished message is shown under **User**, **Bot (name)** or **System** with its time, plus a short route / provider / model / token receipt when the reply stored one. Replaced, pending and failed messages are left out.
+  * All exported text passes through `Redact` by default, including escaped-quote secrets. *Not redacted* is offered only as a separate explicit choice, and the header then says *Redaction: OFF*. No API keys, provider credentials or avatar images are read. Exports are cut at about 90,000 characters.
+  * Outside-content guard (#143): when the open chat holds outside content, copy, share and save each ask first with **Deny** focused and no always-allow.
+  * Text only, following the `ArtifactShareTest` rules: no provider, no `EXTRA_STREAM`, no file URI. **No schema change** (stays v13). Code: `ChatExport`, `MainActivity`, `TeamScreen`. Tests: `tests/jvm/ChatExportTest.java`. *JVM-tested and SDK-built; never run on a device.*
+
 ### Added (Victorious Browser control via DroidCommand COMPANION_EXEC; no schema change)
 - **Victorious Browser page-read and page-control.** Wires the 8 frozen `browser.*` operations (`browser.tab.list`, `browser.page.read`, `browser.page.navigate`, `browser.page.scroll`, `browser.page.back`, `browser.page.click`, `browser.page.type`, `browser.page.submit`) through `ActionGate` and `DcaExecSender` (`ai.droidcommand.app.companionexec.CompanionExecActivity`).
   * **Default OFF:** `Policy.Tier.BROWSER` is switched OFF by default under More → Capability tiers. Running **Ask DroidCommand which tiers it reports** (`discover`) records which `browser.*` capabilities DroidCommand advertises, and never turns the switch on.
