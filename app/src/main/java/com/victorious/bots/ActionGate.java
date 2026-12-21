@@ -10,7 +10,9 @@ import org.json.JSONObject;
  *
  * <p>Non-privileged capabilities (the allow-list below) are sent exactly as before. Known Victorious
  * Browser capabilities ({@link BrowserExec}) are gated by the owner's {@link Policy.Tier#BROWSER}
- * switch (OFF by default; never enabled by a discover report) and validated before sending. Anything
+ * switch (OFF by default; never enabled by a discover report) and validated before sending. A request
+ * tied to a bot must also pass that bot's per-bot {@link BotAppAccess} app and task switches (OFF by
+ * default), which only narrow access. Anything
  * else is treated as privileged or unknown and is NEVER sent by this version: with the tier switch
  * off it is refused, and with the switch on it is "unavailable". Privileged execution is
  * DroidCommand's job (its own Allow screen); VictorBots has no Shizuku API, no su and no root code.
@@ -51,11 +53,19 @@ public final class ActionGate {
   private final KV kv;
   private final AuditLog audit;
   private final java.util.function.LongSupplier clock;
+  /** Optional; used only to name the bot in per-bot refusal messages. */
+  private Db db;
 
   public ActionGate(KV kv, AuditLog audit, java.util.function.LongSupplier clock) {
     this.kv = kv;
     this.audit = audit;
     this.clock = clock;
+  }
+
+  /** Lets refusal messages name the bot. Does not change any decision. */
+  public ActionGate withDb(Db db) {
+    this.db = db;
+    return this;
   }
 
   /** The tier a capability needs, or null if unknown (unknown is handled as privileged). */
@@ -70,6 +80,25 @@ public final class ActionGate {
 
   /** Decision only: no audit entry, nothing sent. Safe to call to decide what a screen offers. */
   public Result preview(String capability) {
+    return preview(capability, 0);
+  }
+
+  /**
+   * As {@link #preview(String)}, for a request tied to a bot. When {@code botId > 0} and the capability
+   * belongs to a per-bot app, the bot's own {@link BotAppAccess} app and task switches must also be on.
+   * Those switches only narrow: they are checked after the global tier decision and can never allow
+   * something the global decision refuses.
+   */
+  public Result preview(String capability, long botId) {
+    Result r = globalPreview(capability);
+    if (botId > 0 && r.allowed()) {
+      String why = BotAppAccess.denial(db, kv, botId, capability);
+      if (why != null) return new Result(Verdict.REFUSED, r.tier, why);
+    }
+    return r;
+  }
+
+  private Result globalPreview(String capability) {
     Policy.Tier t = tierFor(capability);
     if (t == Policy.Tier.NON_ROOT) return new Result(Verdict.SENT, t, "");
     if (t == Policy.Tier.BROWSER) {
@@ -89,7 +118,12 @@ public final class ActionGate {
 
   /** Decides, audits and (only for an allowed capability) sends one execute request. */
   public Result execute(Sender sender, String requestId, String capability, JSONObject args, String reason) throws Exception {
-    Result r = preview(capability);
+    return execute(sender, requestId, capability, args, reason, 0);
+  }
+
+  /** As above, for a job tied to a bot ({@code botId > 0}): the bot's per-bot app and task switches also apply. */
+  public Result execute(Sender sender, String requestId, String capability, JSONObject args, String reason, long botId) throws Exception {
+    Result r = preview(capability, botId);
     String tier = r.tier == null ? "unknown" : r.tier.id;
     String hash = AuditLog.argsHash(args);
     if (!r.allowed()) {
@@ -132,6 +166,8 @@ public final class ActionGate {
   public void recordDiscover(DcaExecCodec.Reply reply) {
     Tiers.Report rep = Tiers.fromReply(reply, clock.getAsLong());
     if (rep != null) Tiers.store(kv, rep);
+    // Remember which app capabilities DroidCommand listed, so per-bot App & task access can show them. Never enables anything.
+    if (reply != null && reply.ok) BotAppAccess.recordDiscovered(kv, reply.capabilities);
     String outcome = rep == null ? "no usable reply"
         : reply.hasTiers ? "tiers reported"
         : !rep.browserCapabilities.isEmpty() ? rep.browserCapabilities.size() + " browser capabilities reported"

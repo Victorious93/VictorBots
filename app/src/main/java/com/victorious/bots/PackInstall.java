@@ -175,13 +175,20 @@ public final class PackInstall {
 
   /** As above; also removes the stored avatar image of each bot that is deleted (never of a bot that stays). */
   public static void uninstall(Db db, long installId, boolean deleteBotsWithChats, PackAvatar.Store store) {
+    uninstall(db, installId, deleteBotsWithChats, store, null);
+  }
+
+  /** As above; also forgets the per-bot App & task access switches of every bot that is deleted. */
+  public static void uninstall(Db db, long installId, boolean deleteBotsWithChats, PackAvatar.Store store, KV kv) {
     final List<String> orphaned = new ArrayList<>();
+    final List<Long> candidates = new ArrayList<>();
     JSONObject row = db.one("SELECT id FROM pack_installs WHERE id=?", installId);
     if (row == null) throw new IllegalArgumentException("That pack is not installed.");
     try {
       db.tx(() -> {
         for (JSONObject b : db.rows("SELECT id,pack_modified,image FROM bots WHERE pack_install=?", installId)) {
           long id = b.optLong("id");
+          candidates.add(id);
           boolean modified = b.optLong("pack_modified") == 1;
           long chats = db.count("SELECT COUNT(*) n FROM chats WHERE bot=?", id);
           if (modified || (chats > 0 && !deleteBotsWithChats)) {
@@ -202,6 +209,7 @@ public final class PackInstall {
         db.update("DELETE FROM pack_installs WHERE id=?", installId);
         return null;
       });
+      BotAppAccess.forgetMissingBots(db, kv, candidates);
       if (store != null) {
         for (String img : orphaned) {
           try {

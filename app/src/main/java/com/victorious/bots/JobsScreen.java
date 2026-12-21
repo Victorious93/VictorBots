@@ -168,6 +168,8 @@ final class JobsScreen {
   private void newBrowserJobForm(String cap, long dcaProfileId, long botId, long chatId, long msgId) {
     LinearLayout f = ui.column();
     f.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    if (botId > 0 && BotAppAccess.denial(app.db, app.kv, botId, cap) != null)
+      f.addView(ui.text(BotAppAccess.denial(app.db, app.kv, botId, cap).replace(" Nothing was sent.", "") + " You can still save this draft.", 12, Ui.WARN));
     if (!Policy.tierSwitchOn(app.kv, Policy.Tier.BROWSER))
       f.addView(ui.text("Victorious Browser actions are currently OFF in VictorBots. You can save this draft now, then turn on Victorious Browser under More → Capability tiers before running it.", 12, Ui.WARN));
     if (BrowserExec.isMutation(cap))
@@ -372,10 +374,10 @@ final class JobsScreen {
   private void runDca(Jobs.Job j) {
     try {
       DcaBridge.verify(h.act(), h.act().getSharedPreferences("settings", 0).getString("pin", DcaBridge.DEBUG_PIN));
-      ActionGate.Result pre = app.gate.preview(j.tool);
+      ActionGate.Result pre = app.gate.preview(j.tool, j.bot);
       if (!pre.allowed()) {
         // Records the refusal in the audit log; nothing is sent.
-        app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title);
+        app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title, j.bot);
         ui.info("Not sent", pre.reason);
         return;
       }
@@ -384,7 +386,7 @@ final class JobsScreen {
         try {
           app.jobs.markSubmitting(j.id);
           sp.edit().putLong("dca_exec_job", j.id).putBoolean("dca_exec_check", false).commit();
-          ActionGate.Result res = app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title);
+          ActionGate.Result res = app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title, j.bot);
           if (!res.allowed()) {
             sp.edit().remove("dca_exec_job").remove("dca_exec_check").commit();
             app.jobs.markNotSent(j.id, res.reason);
@@ -408,9 +410,9 @@ final class JobsScreen {
   private void retryDcaConfirm(Jobs.Job j, DcaExecCodec.Confirm conf) {
     try {
       DcaBridge.verify(h.act(), h.act().getSharedPreferences("settings", 0).getString("pin", DcaBridge.DEBUG_PIN));
-      ActionGate.Result pre = app.gate.preview(j.tool);
+      ActionGate.Result pre = app.gate.preview(j.tool, j.bot);
       if (!pre.allowed()) {
-        app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title);
+        app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title, j.bot);
         ui.info("Not sent", pre.reason);
         return;
       }
@@ -419,7 +421,7 @@ final class JobsScreen {
         try {
           BrowserExec.RetryPlan plan = BrowserExec.prepareConfirmRetry(app.jobs, j.id, conf.confirmId, Ids.uuid(), System.currentTimeMillis());
           sp.edit().putLong("dca_exec_job", j.id).putBoolean("dca_exec_check", false).commit();
-          ActionGate.Result res = app.gate.execute(new DcaExecSender(h), plan.requestId, j.tool, plan.args, "VictorBots job: " + j.title);
+          ActionGate.Result res = app.gate.execute(new DcaExecSender(h), plan.requestId, j.tool, plan.args, "VictorBots job: " + j.title, j.bot);
           if (!res.allowed()) {
             sp.edit().remove("dca_exec_job").remove("dca_exec_check").commit();
             app.jobs.markUnknown(j.id, res.reason);
