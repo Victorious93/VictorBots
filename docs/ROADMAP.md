@@ -344,3 +344,9 @@ Items 6, 12 (DroidCommand part) and 13 are changes to **droidcommand-AI**, which
 Extend **Usage & requests** with a read-only status card from the existing VictorLinux session record for the selected bot. Show the reported host, model, job state and update time. Missing data is unknown; an offline snapshot is stale. Preserve the existing [planned-versus-actual route guard](https://github.com/Victorious93/VictorBots/pull/140). Opening status never sends a prompt or message, changes provider, or starts or retries a job.
 
 Acceptance: synthetic sessions prove that revoked or switched bot associations clear old status, one bot cannot see another bot's record, and opening the card dispatches nothing. VictorLinux owns sessions and VictorSMS owns review and sending.
+
+## Planned — resource-aware job scheduling
+
+Before dispatch, compare a job's declared model and memory needs with a paired device's recent capacity, thermal status, battery and charging state. Show why a job is waiting and when it will be reconsidered. Respect deadlines, owner-selected devices and existing approvals. Missing or stale measurements cannot authorize a new destination.
+
+Test low battery, cooling down, expired approval, cancellation and disconnect after dispatch. Recheck eligibility before starting. Keep an unknown outcome pending reconciliation so a second phone cannot repeat the work. Scheduling never grants shell access or permission to send a message.
