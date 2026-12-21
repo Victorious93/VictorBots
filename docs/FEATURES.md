@@ -97,3 +97,12 @@ These are real, unmodified screenshots taken by the non-blocking [Emulator smoke
 - Screens: bot editor → **App & task access**; More → Capability tiers → **App & task access for one bot** (bot picker).
 - Apps: Victorious Browser (8 tasks, read/navigate vs interactive) always; other apps grouped by prefix from capabilities DroidCommand listed in `discover` (e.g. future `victorsms.*`), display only.
 - Never enabled by discover, backup import, character cards, packs or starter bots. Deleted bots' switches are cleared. Not exported in backups.
+
+## Resource-aware job scheduling
+
+- Before dispatch and again immediately before starting, `ResourceScheduler` compares a job's declared model and memory needs with a paired, owner-authorized device's recent capacity, thermal status, battery and charging state (stored in KV settings; schema stays v13).
+- Shows why a job is waiting (low battery, not charging, cooling down, insufficient memory, model unavailable, missing or stale telemetry) and when it will be reconsidered, in the **Resource scheduling** card on the job detail screen.
+- Respects deadlines, owner-selected devices (never switches to another device), existing approvals and approval expiry, and cancellations. Missing or stale measurements cannot authorize a new destination.
+- Disconnect after dispatch keeps the job in `UNKNOWN` pending reconciliation so neither this phone nor a second phone can repeat the work.
+- `pc-runner` `GET /capabilities` optionally reports read-only host `resources` (memory, battery/charging/mains, thermal, timestamp) without inventing missing sensors.
+- Scheduling is strictly a narrowing gate: it never grants shell access, never bypasses `ActionGate`, and never grants permission to send a message.

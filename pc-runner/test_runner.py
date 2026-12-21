@@ -281,5 +281,53 @@ class Mcp(unittest.TestCase):
         r.stop.set()
 
 
+
+
+class HostResources(unittest.TestCase):
+    def test_reads_meminfo_battery_and_thermal_without_inventing_missing_values(self):
+        d = tempfile.mkdtemp()
+        mem = os.path.join(d, "meminfo")
+        open(mem, "w").write("MemTotal:       16384000 kB\nMemAvailable:    8192000 kB\n")
+        pwr = os.path.join(d, "power")
+        os.makedirs(os.path.join(pwr, "BAT0"))
+        open(os.path.join(pwr, "BAT0", "type"), "w").write("Battery\n")
+        open(os.path.join(pwr, "BAT0", "capacity"), "w").write("42\n")
+        open(os.path.join(pwr, "BAT0", "status"), "w").write("Discharging\n")
+        thm = os.path.join(d, "thermal")
+        os.makedirs(os.path.join(thm, "thermal_zone0"))
+        open(os.path.join(thm, "thermal_zone0", "temp"), "w").write("88000\n")
+        res = vr.read_host_resources(mem, pwr, thm, now_fn=lambda: 1700000000.0)
+        self.assertEqual(res["memory_total_mb"], 16000)
+        self.assertEqual(res["memory_available_mb"], 8000)
+        self.assertEqual(res["battery_pct"], 42)
+        self.assertFalse(res["charging"])
+        self.assertFalse(res["on_ac_only"])
+        self.assertEqual(res["thermal"], "severe")
+        self.assertEqual(res["measured_at"], 1700000000.0)
+
+    def test_ac_only_mains_and_missing_sensors(self):
+        d = tempfile.mkdtemp()
+        pwr = os.path.join(d, "power")
+        os.makedirs(os.path.join(pwr, "AC0"))
+        open(os.path.join(pwr, "AC0", "type"), "w").write("Mains\n")
+        open(os.path.join(pwr, "AC0", "online"), "w").write("1\n")
+        res = vr.read_host_resources(os.path.join(d, "missing"), pwr, os.path.join(d, "no_thermal"), now_fn=lambda: 123.0)
+        self.assertIsNone(res["memory_total_mb"])
+        self.assertIsNone(res["memory_available_mb"])
+        self.assertIsNone(res["battery_pct"])
+        self.assertIsNone(res["charging"])
+        self.assertTrue(res["on_ac_only"])
+        self.assertEqual(res["thermal"], "unknown")
+
+    def test_capabilities_includes_resources_block(self):
+        ws = os.path.realpath(tempfile.mkdtemp())
+        r = make_runner({"workspaces": {"main": {"path": ws, "mode": "ro"}}, "commands": {}})
+        caps = r.capabilities()
+        self.assertIn("resources", caps)
+        self.assertIn("measured_at", caps["resources"])
+        self.assertIn("thermal", caps["resources"])
+        r.stop.set()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

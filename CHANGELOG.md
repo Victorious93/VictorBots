@@ -2,6 +2,14 @@
 
 ## Unreleased (schema v13)
 
+### Added (resource-aware job scheduling; no schema change)
+- **Resource-aware job scheduling before dispatch and before start.** New `ResourceScheduler` compares a job's declared model and memory needs with a paired, owner-authorized device's recent capacity, thermal status, battery and charging state (stored in settings KV; database schema stays v13).
+  * **Clear waiting & reconsideration reasons:** shows why a job is waiting (low battery, not charging, cooling down, insufficient memory, model unavailable, missing or stale telemetry) and when it will be reconsidered (capped at deadline / approval expiry).
+  * **Strict guards:** respects deadlines, owner-selected devices (never silently reroutes to another device), existing approvals and approval expiry, and cancellations. Missing or stale measurements can never authorize a new destination.
+  * **Recheck before start & pending reconciliation:** `JobMonitor.submitScheduled` and `JobsScreen` recheck eligibility immediately before starting. Disconnect after dispatch leaves the job in `UNKNOWN` pending reconciliation so neither this phone nor a second phone can repeat the work. Scheduling never grants shell access or permission to send a message.
+  * **Optional PC runner telemetry:** `pc-runner/victorbots_runner.py` adds a read-only `resources` block to `GET /capabilities` (memory, power/battery, thermal zone, `measured_at`, leaving unreadable sensors null/`unknown`).
+  * Code: `ResourceScheduler`, `JobMonitor`, `JobsScreen`, `pc-runner/victorbots_runner.py`. Tests: `tests/jvm/ResourceSchedulerTest.java`, `pc-runner/test_runner.py`. *JVM-tested, Python-tested and SDK-built; never run on a physical device.*
+
 ### Added (per-bot app & task access; no schema change)
 - **Per-bot app and task switches, deny by default.** New `BotAppAccess` stores, in settings (KV, schema stays v13), an app-level switch and per-task switches for each bot. A bot may use a task only when its app switch and that task switch are both ON.
   * **Strict narrowing in `ActionGate`:** jobs tied to a bot (`botId > 0`) must also pass the bot's switches, after the global tier decision. Per-bot switches can never allow what the global switch refuses, never enable privileged actions, and never bypass DroidCommand's Allow or Victorious Browser's `requires_confirm` (the `confirmId` retry is checked again). Refusals name the bot, the app and the task and say where to turn it on.
