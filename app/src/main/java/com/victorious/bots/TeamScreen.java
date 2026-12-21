@@ -352,7 +352,7 @@ final class TeamScreen {
   private void menu(JSONObject chat, Teams.Config cfg, List<Mentions.Member> members) {
 
     long id = chat.optLong("id");
-    ui.choose("Team chat", new String[] {"Reply mode and limits…", "Mute / unmute a member…", "Add a member…", "Remove a member…", "Delete this chat", "Search this chat"}, w -> {
+    ui.choose("Team chat", new String[] {"Reply mode and limits…", "Mute / unmute a member…", "Add a member…", "Remove a member…", "Delete this chat", "Search this chat", "Export as Markdown (redacted)…"}, w -> {
       switch (w) {
         case 0: limits(id, cfg); break;
         case 1: {
@@ -374,6 +374,7 @@ final class TeamScreen {
           ui.choose("Remove", n, k -> { try { Teams.removeMember(app.db, id, members.get(k).id); h.refresh(); } catch (IllegalArgumentException e) { ui.info("Not removed", e.getMessage()); } });
           break;
         }
+        case 6: ((MainActivity) h.act()).exportMarkdownMenu(); break;
         case 5: h.go("More", "search", id); break;
         default:
           ui.confirm("Delete this team chat?", "Messages in it are deleted. The bots, their own conversations and memory are not.", "Delete", () -> {
