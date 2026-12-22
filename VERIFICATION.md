@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## First privileged action: read-only Shizuku device state — 2026-12-22
+
+`ActionGate` now sends one privileged capability, `shizuku.device.state` (droidcommand-AI PR #540), and only when all of these hold: the owner's Shizuku tier switch is on, DroidCommand's last tier report is fresh and says Shizuku is `available`, and the request has no arguments. Every other Shizuku action (for example `shizuku.package.grant`) and every root action is still refused as unavailable with the reason "only sends named read-only diagnostics". The job's OK text in `JobsScreen` adds that it needs the tier and only reads. DroidCommand still shows its own Allow screen.
+* Ran: `ActionGateTest` (83 passed, 0 failed, +18: switch off refused, nothing reported unavailable, sent once as an execute with the right capability, grant still unavailable, root still unavailable, arguments refused, a report older than 24 h unavailable) and `TiersTest` (42 passed), compiled by hand with the same pure-source set as `scripts/test-jvm.sh` (Maven Central rate limits; SQLite suites not run locally). CI runs the full script.
+* Not tested: any phone. Whether a real DroidCommand build returns `executed` for this capability depends on droidcommand-AI #540 and has not been seen on a device.
+
 ## droidcommand-AI tier reply pinned (tests only) — 2026-12-22
 
 droidcommand-AI PR #534 (merged 22 December 2026) made COMPANION_EXEC `discover` add `"tiers":{"shizuku":"available|unavailable","root":"available|unavailable"}`. `tests/jvm/TiersTest.java` now feeds `Tiers.fromReply` the exact reply shape that droidcommand-AI builds (capabilities as objects, approval note, `expires_max_ms`, then `tiers`) and the same reply without `tiers`. No app code changed.

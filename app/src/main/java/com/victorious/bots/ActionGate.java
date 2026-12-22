@@ -12,10 +12,12 @@ import org.json.JSONObject;
  * Browser capabilities ({@link BrowserExec}) are gated by the owner's {@link Policy.Tier#BROWSER}
  * switch (OFF by default; never enabled by a discover report) and validated before sending. A request
  * tied to a bot must also pass that bot's per-bot {@link BotAppAccess} app and task switches (OFF by
- * default), which only narrow access. Anything
- * else is treated as privileged or unknown and is NEVER sent by this version: with the tier switch
- * off it is refused, and with the switch on it is "unavailable". Privileged execution is
- * DroidCommand's job (its own Allow screen); VictorBots has no Shizuku API, no su and no root code.
+ * default), which only narrow access. Named read-only Shizuku capabilities ({@link #SHIZUKU_READ_ONLY},
+ * Victorious's pick on 22 Dec 2026) are sent only when the owner's Shizuku switch is on AND DroidCommand
+ * reports the Shizuku tier as available, with no arguments. Anything else is treated as privileged or
+ * unknown and is NEVER sent by this version: with the tier switch off it is refused, and with the switch
+ * on it is "unavailable". Privileged execution is DroidCommand's job (its own Allow screen, plus its own
+ * approval for the tool); VictorBots has no Shizuku API, no su and no root code.
  */
 public final class ActionGate {
   /** Delivers one request JSON to DroidCommand. Implemented once, in {@code DcaExecSender}. */
@@ -49,6 +51,17 @@ public final class ActionGate {
 
   /** Capabilities VictorBots knows need no privilege (DroidCommand's own read-only catalogue). */
   private static final Set<String> NON_PRIVILEGED = new HashSet<>(Collections.singletonList("device.apps.list"));
+
+  /**
+   * Read-only diagnostics DroidCommand runs through its own Shizuku service (droidcommand-AI COMPANION_EXEC
+   * `ShizukuExecCapabilities`). They take no arguments. Nothing that installs, grants or changes anything is here.
+   */
+  static final Set<String> SHIZUKU_READ_ONLY = new HashSet<>(Collections.singletonList("shizuku.device.state"));
+
+  /** True for a privileged capability this version may send (read only, after the owner's switch and a fresh report). */
+  public static boolean isSendablePrivileged(String capability) {
+    return capability != null && SHIZUKU_READ_ONLY.contains(capability);
+  }
 
   private final KV kv;
   private final AuditLog audit;
@@ -113,7 +126,8 @@ public final class ActionGate {
     Tiers.Status st = Tiers.load(kv).of(t, clock.getAsLong());
     if (st != Tiers.Status.AVAILABLE)
       return new Result(Verdict.UNAVAILABLE, t, t.label + " is " + st.label.toLowerCase(Locale.ROOT) + " according to DroidCommand. Nothing was sent.");
-    return new Result(Verdict.UNAVAILABLE, t, "This version of VictorBots never runs privileged actions; DroidCommand will run them after its own Allow screen in a later version. Nothing was sent.");
+    if (t == Policy.Tier.SHIZUKU && isSendablePrivileged(capability)) return new Result(Verdict.SENT, t, "");
+    return new Result(Verdict.UNAVAILABLE, t, "This version of VictorBots only sends named read-only " + t.label + " diagnostics; this action is not one of them. Nothing was sent.");
   }
 
   /** Decides, audits and (only for an allowed capability) sends one execute request. */
@@ -133,6 +147,8 @@ public final class ActionGate {
     String json;
     try {
       if (r.tier == Policy.Tier.BROWSER) BrowserExec.validateArgs(capability, args);
+      if (r.tier == Policy.Tier.SHIZUKU && args != null && args.length() > 0)
+        throw new IllegalArgumentException("“" + capability + "” takes no arguments. Nothing was sent.");
       json = DcaExecCodec.execute(requestId, capability, args, clock.getAsLong(), reason);
     } catch (IllegalArgumentException e) {
       audit.add(capability, hash, tier, AuditLog.REFUSED, "not sent", e.getMessage() == null ? "Invalid request." : e.getMessage());

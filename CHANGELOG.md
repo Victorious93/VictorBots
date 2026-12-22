@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (first privileged action, read-only; no schema change)
+- **`shizuku.device.state` can now be sent through DroidCommand.** `ActionGate` sends this one read-only Shizuku diagnostic (droidcommand-AI PR #540) when the Shizuku tier switch is on and DroidCommand's fresh tier report says Shizuku is available. It takes no arguments; any argument is refused before sending. All other Shizuku and root actions are still refused. The job's OK text names the tier and says it only reads. Tests: `tests/jvm/ActionGateTest.java` (+18). *JVM-tested; never run on a phone.*
+
 ### Tests (no behaviour change)
 - `TiersTest` pins the exact COMPANION_EXEC `discover` reply droidcommand-AI now sends with tier reporting (droidcommand-AI PR #534): Shizuku `available`, root `unavailable`, browser capabilities kept, and the same reply without `tiers` reading both optional tiers as unavailable.
 - `DcaExecTest` now pins the COMPANION_EXEC receipt terminal states (expired/denied -> cancelled, failed/refused -> failed, never completed) and `Confirm` expiry boundaries.

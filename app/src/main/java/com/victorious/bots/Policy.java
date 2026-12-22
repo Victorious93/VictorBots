@@ -73,8 +73,8 @@ public final class Policy {
   /**
    * Capability tiers for actions DroidCommand may run. VictorBots itself never runs anything
    * privileged: a tier switch here only says whether the owner is willing to let {@link ActionGate}
-   * even consider an action that needs that tier. Optional tiers are OFF by default, and this
-   * version of ActionGate still refuses every privileged action whatever the switches say.
+   * even consider an action that needs that tier. Optional tiers are OFF by default. Even with a
+   * switch on, ActionGate sends only the named read-only Shizuku diagnostics and no root action.
    */
   public enum Tier {
     NON_ROOT("non_root", "Non-root", false),
