@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## droidcommand-AI tier reply pinned (tests only) — 2026-12-22
+
+droidcommand-AI PR #534 (merged 22 December 2026) made COMPANION_EXEC `discover` add `"tiers":{"shizuku":"available|unavailable","root":"available|unavailable"}`. `tests/jvm/TiersTest.java` now feeds `Tiers.fromReply` the exact reply shape that droidcommand-AI builds (capabilities as objects, approval note, `expires_max_ms`, then `tiers`) and the same reply without `tiers`. No app code changed.
+* Ran: `TiersTest` (42 passed, 0 failed, +7) and `ActionGateTest` (65 passed), compiled with the same pure-source set as `scripts/test-jvm.sh` but by hand: `fetch-test-libs.sh` got HTTP 429 from Maven Central for sqlite-jdbc, so `json` and a checksum-matched local `slf4j-api` were used and suites needing SQLite (for example `DcaExecTest`) were not run locally. CI runs the full script.
+* Not run: a real VictorBots asking a real DroidCommand on a phone; the Shizuku-granted path.
+
 ## Resource-aware job scheduling (no schema change) — 2026-12-21
 
 Added `ResourceScheduler`, `JobMonitor.submitScheduled`, the read-only **Resource scheduling** card and pre-start recheck in `JobsScreen`, and optional read-only `resources` telemetry in `pc-runner/victorbots_runner.py` `GET /capabilities` (schema stays v13; requirements and cached snapshots are stored in KV).
