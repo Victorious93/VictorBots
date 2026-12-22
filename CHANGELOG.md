@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Tests (no behaviour change)
+- `DcaExecTest` now pins the COMPANION_EXEC receipt terminal states (expired/denied -> cancelled, failed/refused -> failed, never completed) and `Confirm` expiry boundaries.
+
 ### Added (resource-aware job scheduling; no schema change)
 - **Resource-aware job scheduling before dispatch and before start.** New `ResourceScheduler` compares a job's declared model and memory needs with a paired, owner-authorized device's recent capacity, thermal status, battery and charging state (stored in settings KV; database schema stays v13).
   * **Clear waiting & reconsideration reasons:** shows why a job is waiting (low battery, not charging, cooling down, insufficient memory, model unavailable, missing or stale telemetry) and when it will be reconsidered (capped at deadline / approval expiry).
