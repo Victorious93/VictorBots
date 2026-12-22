@@ -1009,7 +1009,9 @@ final class MoreScreens {
         c.addView(ui.text(st == Tiers.Status.AVAILABLE ? "DroidCommand reports this tier as available." : st == Tiers.Status.UNKNOWN ? "The last report is old or unclear. Ask DroidCommand again." : "DroidCommand does not report this tier as available, so actions needing it show as unavailable and nothing is sent.", 12, Ui.MUTED));
         Switch sw = ui.toggle(c, "Let VictorBots consider actions that need " + t.label + " (off by default)", Policy.tierSwitchOn(app.kv, t));
         sw.setOnCheckedChangeListener((b, on) -> Policy.setTierSwitch(app.kv, t, on));
-        c.addView(ui.text("Even when this is on, this version of VictorBots does not send privileged actions. The switch only records your choice for the future.", 11, Ui.WARN));
+        c.addView(ui.text(t == Policy.Tier.SHIZUKU
+            ? "When this is on, VictorBots sends only the read-only device state check, and only while DroidCommand reports this tier as available. DroidCommand still asks for Allow. Every other Shizuku action stays unsent."
+            : "Even when this is on, this version of VictorBots does not send privileged actions. The switch only records your choice for the future.", 11, Ui.WARN));
       }
     }
     LinearLayout ask = ui.card(body);
