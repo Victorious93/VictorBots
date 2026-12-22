@@ -3,6 +3,7 @@
 ## Unreleased (schema v13)
 
 ### Tests (no behaviour change)
+- `TiersTest` pins the exact COMPANION_EXEC `discover` reply droidcommand-AI now sends with tier reporting (droidcommand-AI PR #534): Shizuku `available`, root `unavailable`, browser capabilities kept, and the same reply without `tiers` reading both optional tiers as unavailable.
 - `DcaExecTest` now pins the COMPANION_EXEC receipt terminal states (expired/denied -> cancelled, failed/refused -> failed, never completed) and `Confirm` expiry boundaries.
 
 ### Added (resource-aware job scheduling; no schema change)
