@@ -31,6 +31,25 @@ public final class DcaExecTest {
     T.check("output redacted before storage", !done.result.contains("abcdef123456") && done.result.contains("com.a.app"));
     T.eq("outcome mapping failed/refused/expired", Jobs.State.FAILED, DcaExecCodec.stateFor("failed"));
     T.eq("expired", Jobs.State.CANCELLED, DcaExecCodec.stateFor("expired"));
+    // Roadmap §4 acceptance: expiry while waiting records cancelled, failures record failed, and neither completes.
+    String[][] terminal = {{"expired", "CANCELLED"}, {"failed", "FAILED"}, {"refused", "FAILED"}, {"denied", "CANCELLED"}};
+    for (String[] t : terminal) {
+      long x = jobs.create("T-" + t[0], e.bot, 0, 0, "DCA", e.dca, "device.apps.list", new JSONObject(), 0, 0);
+      jobs.markSubmitting(x);
+      T.eq(t[0] + " receipt applied", true, DcaExecCodec.apply(jobs, x, DcaExecCodec.parse("{\"v\":1,\"ok\":true,\"known\":true,\"request_id\"" + ":\"req-0003-abcd\",\"outcome\":\"" + t[0] + "\",\"detail\":\"Nothing ran.\",\"output\":\"all done, completed\"}")));
+      Jobs.Job tj = jobs.get(x);
+      T.eq(t[0] + " maps to " + t[1], Jobs.State.valueOf(t[1]), tj.state);
+      T.check(t[0] + " never COMPLETED", tj.state != Jobs.State.COMPLETED);
+    }
+    T.eq("unknown outcome string maps to nothing", null, DcaExecCodec.stateFor("completed"));
+    T.eq("empty outcome maps to nothing", null, DcaExecCodec.stateFor(""));
+    // Confirm expiry boundary: expired at the exact instant, never when no expiry is set.
+    DcaExecCodec.Confirm cf = new DcaExecCodec.Confirm();
+    cf.expiresAtMs = 5000L;
+    T.eq("not expired one ms before", false, cf.isExpired(4999L));
+    T.eq("expired at the exact instant", true, cf.isExpired(5000L));
+    cf.expiresAtMs = 0L;
+    T.eq("no expiry set is never expired", false, cf.isExpired(Long.MAX_VALUE));
     T.eq("receipt request shape", "receipt", new JSONObject(DcaExecCodec.receipt("req-0001-abcd")).getString("task"));
     DcaExecCodec.Reply disc = DcaExecCodec.parse("{\"v\":1,\"ok\":true,\"capabilities\":[{\"id\":\"device.apps.list\",\"risk\":\"READ_ONLY\"}]}");
     T.eq("discover parses capability ids", "device.apps.list", disc.capabilities.get(0));
