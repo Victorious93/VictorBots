@@ -8,7 +8,8 @@ import org.json.*;
  * phone. VictorBots only records what DroidCommand reports in its {@code discover} reply; it never
  * probes Shizuku or root itself. If the reply carries no tier information, Shizuku and root are
  * shown as "unavailable". A report never enables anything: {@link ActionGate} decides from owner
- * switches in {@link Policy}, and it refuses privileged actions in this version.
+ * switches in {@link Policy}, and it sends only the named read-only diagnostics in
+ * {@code ActionGate.SHIZUKU_READ_ONLY}.
  */
 public final class Tiers {
   public enum Status {

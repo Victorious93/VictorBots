@@ -59,6 +59,7 @@ public final class ActionGateTest {
     T.eq("  needs the shizuku tier", Policy.Tier.SHIZUKU, r.tier);
     T.eq("  nothing sent", 0, rec.sent.size());
     T.eq("root action refused too", ActionGate.Verdict.REFUSED, gate.execute(rec, "req-0002-abcd", "root.file.read", noArgs, "x").verdict);
+    T.eq("read-only shizuku diagnostic refused with the switch off", ActionGate.Verdict.REFUSED, gate.execute(rec, "req-0002-state", "shizuku.device.state", noArgs, "x").verdict);
     T.eq("unknown capability is not sent", ActionGate.Verdict.REFUSED, gate.execute(rec, "req-0003-abcd", "something.new", noArgs, "x").verdict);
     T.eq("  still nothing sent", 0, rec.sent.size());
 
@@ -67,6 +68,7 @@ public final class ActionGateTest {
     Policy.setTierSwitch(kv, Policy.Tier.ROOT, true);
     r = gate.execute(rec, "req-0004-abcd", "shizuku.package.grant", noArgs, "x");
     T.eq("switch on, nothing reported: unavailable", ActionGate.Verdict.UNAVAILABLE, r.verdict);
+    T.eq("switch on, nothing reported: the read-only diagnostic is unavailable too", ActionGate.Verdict.UNAVAILABLE, gate.execute(rec, "req-0004-state", "shizuku.device.state", noArgs, "x").verdict);
     T.eq("  nothing sent", 0, rec.sent.size());
 
     // 3. Even a tier DroidCommand reports as available, with the switch on, never executes in this version.
@@ -77,9 +79,29 @@ public final class ActionGateTest {
     T.eq("shizuku reported available", Tiers.Status.AVAILABLE, rep.of(Policy.Tier.SHIZUKU, now));
     T.eq("root reported available (object form)", Tiers.Status.AVAILABLE, rep.of(Policy.Tier.ROOT, now));
     r = gate.execute(rec, "req-0005-abcd", "shizuku.package.grant", noArgs, "x");
-    T.eq("available + switch on still unavailable (never executes)", ActionGate.Verdict.UNAVAILABLE, r.verdict);
-    T.check("  the reason says nothing was sent", r.reason.contains("never runs privileged"));
+    T.eq("available + switch on: a changing shizuku action is still unavailable", ActionGate.Verdict.UNAVAILABLE, r.verdict);
+    T.check("  the reason says it is not a read-only diagnostic", r.reason.contains("not one of them") && r.reason.contains("Nothing was sent"));
     T.eq("  nothing sent", 0, rec.sent.size());
+    T.eq("available + switch on: root is still unavailable", ActionGate.Verdict.UNAVAILABLE, gate.execute(rec, "req-0005-root", "root.file.read", noArgs, "x").verdict);
+    T.eq("  nothing sent for root", 0, rec.sent.size());
+    // The named read-only Shizuku diagnostic is sent once, as one execute request, with no arguments.
+    r = gate.execute(rec, "req-0005-state", "shizuku.device.state", noArgs, "read device state");
+    T.eq("read-only shizuku diagnostic is sent when the switch is on and shizuku is available", ActionGate.Verdict.SENT, r.verdict);
+    T.eq("  exactly one request", 1, rec.sent.size());
+    T.check("  it is an execute for that capability", rec.sent.get(0).contains("\"task\":\"execute\"") && rec.sent.get(0).contains("shizuku.device.state"));
+    T.check("  sendable privileged list holds only the read-only diagnostic", ActionGate.isSendablePrivileged("shizuku.device.state") && !ActionGate.isSendablePrivileged("shizuku.package.grant") && !ActionGate.isSendablePrivileged("root.file.read"));
+    boolean argsRefused = false;
+    try {
+      gate.execute(rec, "req-0005-args", "shizuku.device.state", new JSONObject().put("cmd", "id"), "x");
+    } catch (IllegalArgumentException e) {
+      argsRefused = true;
+    }
+    T.check("  arguments are refused before sending", argsRefused);
+    T.eq("  still one request", 1, rec.sent.size());
+    rec.sent.clear();
+    T.eq("a stale report makes the diagnostic unavailable again", ActionGate.Verdict.UNAVAILABLE,
+        new ActionGate(kv, new AuditLog(kv, () -> now), () -> now + Tiers.FRESH_MS + 1).execute(rec, "req-0005-old", "shizuku.device.state", noArgs, "x").verdict);
+    T.eq("  nothing sent when stale", 0, rec.sent.size());
     T.eq("a stale report becomes unknown", Tiers.Status.UNKNOWN, rep.of(Policy.Tier.SHIZUKU, now + Tiers.FRESH_MS + 1));
 
     // 4. A discover reply with no tiers means unavailable (every DroidCommand build today).
