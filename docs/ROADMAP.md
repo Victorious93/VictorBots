@@ -264,15 +264,15 @@ All tiers are opt-in, detected at runtime and degrade gracefully: if a tier disa
 
 **[Certain]** Built, not released, never run on a device: the tier model (`Tiers`), More → Capability tiers, `ActionGate` with `DcaExecSender` as its only transport, owner tier switches in `Policy` (off by default), and a local `AuditLog` (settings store, no schema change). `ActionGateTest` source-scans that nothing else reaches the sender.
 
-**Built in droidcommand-AI PR #534 (merged 22 December 2026, CI and emulator only, never run on a phone; additive, protocol v1 unchanged):** the `discover` reply may add an optional object `"tiers":{"shizuku":"available|unavailable","root":"available|unavailable"}` (booleans or `{"available":true}` are also read). VictorBots treats a missing object as "unavailable", a missing or unrecognised value as "unknown", and a report older than 24 h as "unknown". A report never enables anything: this version of `ActionGate` refuses every privileged action whatever DroidCommand says. droidcommand-AI reports Shizuku as `available` only when its own Shizuku permission is granted, and root as `unavailable` in every current build (its root tool is a null executor), so VictorBots will show root as unavailable even on a rooted phone. `TiersTest` pins that exact reply.
+**Built in droidcommand-AI PR #534 (merged 22 December 2026, CI and emulator only, never run on a phone; additive, protocol v1 unchanged):** the `discover` reply may add an optional object `"tiers":{"shizuku":"available|unavailable","root":"available|unavailable"}` (booleans or `{"available":true}` are also read). VictorBots treats a missing object as "unavailable", a missing or unrecognised value as "unknown", and a report older than 24 h as "unknown". A report never enables anything by itself: `ActionGate` sends a privileged action only when the owner's tier switch is on, the report is fresh and says `available`, and the action is one of the named read-only diagnostics listed under item 13 below. droidcommand-AI reports Shizuku as `available` only when its own Shizuku permission is granted, and root as `unavailable` in every current build (its root tool is a null executor), so VictorBots will show root as unavailable even on a rooted phone. `TiersTest` pins that exact reply.
 
-### Proposed features per tier (all PLANNED)
+### Proposed features per tier (first Shizuku diagnostic BUILT, the rest PLANNED)
 
 **Tier 0, non-root:** everything in this roadmap that needs no privileges (items 1–8); DroidCommand's own non-privileged read-only capabilities (starting with `device.apps.list`).
 
 **Tier 1, Shizuku or ShizukuV (DroidCommand executes):**
 
-* Read-only diagnostics for the APK-crash-diagnosis skill: bounded `logcat` capture, package info, `dumpsys` summaries.
+* Read-only diagnostics for the APK-crash-diagnosis skill, one named capability at a time. **Built:** `shizuku.device.state` (droidcommand-AI PR #540; no arguments; VictorBots sends it only with the Shizuku switch on and a fresh `available` report). **Next, in this order:** app info for a named package, bounded crash lines, then the two changing actions below.
 * Install an APK **you** selected from a job artifact whose SHA-256 you checked.
 * Grant or revoke a runtime permission for a named package.
 * Each is a **named capability with an argument allow-list** in DroidCommand's catalogue. The model never supplies a raw command line.
@@ -319,7 +319,7 @@ Each is its own PR. Items marked **[Victorious]** need his decision before work 
 | 10 | Voice: system dictation and read-aloud, off by default — **built (not released)** | No speech API touched while off (`VoiceTest` source scans) | Disclosure accepted |
 | 11 | Routine templates and completion notifications — **built (not released)** | `RoutineAttachTest` green; templates start switched off | No |
 | 12 | Tier display and `ActionGate` with no privileged execution — **VictorBots side built (not released)**; (droidcommand-AI) `discover` reports tiers — **built in droidcommand-AI PR #534 (merged 22 Dec 2026; not device-tested)** | Source-scan test; absent tiers → "unavailable", nothing sent | Decided: question 1 = A |
-| 13 | (droidcommand-AI) first privileged named capabilities; VictorBots proposal flow with two OK screens and audit entries | Receipt mapping; denied/expired never success; audit entries written | **[Victorious]** capability list |
+| 13 | (droidcommand-AI) first privileged named capabilities; VictorBots proposal flow with two OK screens and audit entries — **first slice built (not released, never run on a phone):** `shizuku.device.state` only (droidcommand-AI #540, VictorBots `ActionGate.SHIZUKU_READ_ONLY`); every other Shizuku or root action is still refused | Receipt mapping; denied/expired never success; audit entries written; args refused | Decided 22 Dec 2026: read-only diagnostics first, then APK install, then permission grant/revoke |
 
 Items 6, 12 (DroidCommand part) and 13 are changes to **droidcommand-AI**, which has its own repository, instructions and security docs; VictorBots' side waits for them.
 
