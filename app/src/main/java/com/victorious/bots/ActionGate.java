@@ -14,7 +14,7 @@ import org.json.JSONObject;
  * tied to a bot must also pass that bot's per-bot {@link BotAppAccess} app and task switches (OFF by
  * default), which only narrow access. Named read-only Shizuku capabilities ({@link #SHIZUKU_READ_ONLY},
  * Victorious's pick on 22 Dec 2026) are sent only when the owner's Shizuku switch is on AND DroidCommand
- * reports the Shizuku tier as available, with no arguments. Anything else is treated as privileged or
+ * reports the Shizuku tier as available, with only the arguments {@link #validateShizukuArgs} allows. Anything else is treated as privileged or
  * unknown and is NEVER sent by this version: with the tier switch off it is refused, and with the switch
  * on it is "unavailable". Privileged execution is DroidCommand's job (its own Allow screen, plus its own
  * approval for the tool); VictorBots has no Shizuku API, no su and no root code.
@@ -54,9 +54,25 @@ public final class ActionGate {
 
   /**
    * Read-only diagnostics DroidCommand runs through its own Shizuku service (droidcommand-AI COMPANION_EXEC
-   * `ShizukuExecCapabilities`). They take no arguments. Nothing that installs, grants or changes anything is here.
+   * `ShizukuExecCapabilities`). {@code shizuku.device.state} takes no arguments; {@code shizuku.package.info} takes
+   * exactly one, {@code package}, an Android package name. Nothing that installs, grants or changes anything is here.
    */
-  static final Set<String> SHIZUKU_READ_ONLY = new HashSet<>(Collections.singletonList("shizuku.device.state"));
+  static final Set<String> SHIZUKU_READ_ONLY = new HashSet<>(Arrays.asList("shizuku.device.state", "shizuku.package.info"));
+
+  /** Same rule DroidCommand applies before it runs anything ({@code PrivilegedNames.isSafeAndroidName}). */
+  private static final java.util.regex.Pattern ANDROID_NAME = java.util.regex.Pattern.compile("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$");
+
+  /** Throws IllegalArgumentException (nothing is sent) unless the arguments are exactly what the capability takes. */
+  static void validateShizukuArgs(String capability, JSONObject args) {
+    int n = args == null ? 0 : args.length();
+    if ("shizuku.package.info".equals(capability)) {
+      Object pkg = n == 1 ? args.opt("package") : null;
+      if (!(pkg instanceof String) || ((String) pkg).length() < 3 || ((String) pkg).length() > 256 || !ANDROID_NAME.matcher((String) pkg).matches())
+        throw new IllegalArgumentException("“" + capability + "” takes one argument, package, an app's package name such as com.example.app. Nothing was sent.");
+      return;
+    }
+    if (n > 0) throw new IllegalArgumentException("“" + capability + "” takes no arguments. Nothing was sent.");
+  }
 
   /** True for a privileged capability this version may send (read only, after the owner's switch and a fresh report). */
   public static boolean isSendablePrivileged(String capability) {
@@ -147,8 +163,7 @@ public final class ActionGate {
     String json;
     try {
       if (r.tier == Policy.Tier.BROWSER) BrowserExec.validateArgs(capability, args);
-      if (r.tier == Policy.Tier.SHIZUKU && args != null && args.length() > 0)
-        throw new IllegalArgumentException("“" + capability + "” takes no arguments. Nothing was sent.");
+      if (r.tier == Policy.Tier.SHIZUKU) validateShizukuArgs(capability, args);
       json = DcaExecCodec.execute(requestId, capability, args, clock.getAsLong(), reason);
     } catch (IllegalArgumentException e) {
       audit.add(capability, hash, tier, AuditLog.REFUSED, "not sent", e.getMessage() == null ? "Invalid request." : e.getMessage());

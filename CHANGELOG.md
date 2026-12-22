@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (second read-only Shizuku diagnostic; no schema change)
+- **`shizuku.package.info` can now be sent through DroidCommand.** Reads a short summary of one app you name (version, SDK levels, install and update times, installer, per-user state). Same conditions as the device state check, plus exactly one argument, `package`, checked against DroidCommand's package-name rule before sending. The job's OK text names the app. Tests: `tests/jvm/ActionGateTest.java` (+17). *JVM-tested; never run on a phone.*
+
 ### Added (first privileged action, read-only; no schema change)
 - **`shizuku.device.state` can now be sent through DroidCommand.** `ActionGate` sends this one read-only Shizuku diagnostic (droidcommand-AI PR #540) when the Shizuku tier switch is on and DroidCommand's fresh tier report says Shizuku is available. It takes no arguments; any argument is refused before sending. All other Shizuku and root actions are still refused. The job's OK text names the tier and says it only reads. Tests: `tests/jvm/ActionGateTest.java` (+18). *JVM-tested; never run on a phone.*
 
