@@ -686,3 +686,10 @@ Build: 0.1.0 debug. The refreshed droidcommand-AI registration change leaves thi
 * Added `tests/jvm/CloudBudgetTest.java` (117 checks): settings parsing, validation and persistence; token totals from the usage ledger with the #112 UTC day boundary; 80% warning and 100% block for tokens and for cost; UTC midnight reset; reported versus estimated versus unknown usage; unpriced profiles; DroidCommand and PC exemption; refusal recorded in the ledger without a network call; v11 → v12 migration keeping usage rows and attribution.
 * Ran locally: `bash scripts/test-jvm.sh` and `bash scripts/build-sdk.sh` (debug APK built and signed with the development debug key).
 * Not run: instrumentation tests, emulator, any physical device, any live provider. No paired DroidCommand reply was tested.
+
+## DcaExecTest: receipt terminal states and confirm expiry (test only, no behaviour change) — 2026-12-22
+
+* Extended `tests/jvm/DcaExecTest.java` (20 -> 37 checks) to cover the roadmap section 4 acceptance: an `expired` or `denied` receipt applied through `DcaExecCodec.apply` records *cancelled*, `failed` or `refused` records *failed*, none ever reaches COMPLETED even when the receipt output claims completion, unknown or empty outcome strings map to no state, and `Confirm.isExpired` is true at the exact expiry instant, false one ms before and never true without an expiry.
+* Ran locally: `bash scripts/test-jvm.sh DcaExecTest` (37 passed, 0 failed) and the full `bash scripts/test-jvm.sh` (exit 0). sqlite-jdbc was fetched from `repo.maven.apache.org` (checksum matched the pinned SHA-256) because `repo1.maven.org` returned HTTP 429; slf4j-api came from a local Gradle install (pinned SHA-256 matched).
+* Not run: `build-sdk.sh`, instrumentation tests, emulator, any device. No paired DroidCommand reply was tested.
+
