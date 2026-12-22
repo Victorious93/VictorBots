@@ -36,6 +36,25 @@ public final class TiersTest {
     T.check("garbage reply gives no report", Tiers.fromReply(DcaExecCodec.parse("not json"), now) == null);
     T.check("wrong version gives no report", Tiers.fromReply(DcaExecCodec.parse("{\"v\":9,\"ok\":true,\"tiers\":{}}"), now) == null);
 
+    // the exact discover reply droidcommand-AI builds with tier reporting (ExecBroker.discover, droidcommand-AI PR #534):
+    // capabilities as objects, the approval note, expires_max_ms, then tiers. Shizuku granted there, root never offered.
+    String dca = "{\"v\":1,\"ok\":true,\"contract\":\"COMPANION_EXEC\","
+        + "\"approval\":\"owner taps Allow in droidcommand-AI for every execute request; no standing grants\","
+        + "\"expires_max_ms\":300000,\"capabilities\":["
+        + "{\"id\":\"device.apps.list\",\"description\":\"List installed apps (names and package ids)\",\"risk\":\"READ_ONLY\",\"args\":[]},"
+        + "{\"id\":\"browser.tab.list\",\"description\":\"List Victorious Browser tabs\",\"risk\":\"READ_ONLY\",\"args\":[\"limit\"]}],"
+        + "\"tiers\":{\"shizuku\":\"available\",\"root\":\"unavailable\"}}";
+    r = Tiers.fromReply(DcaExecCodec.parse(dca), now);
+    T.check("droidcommand-AI reply gives a report", r != null);
+    T.eq("droidcommand-AI reply: shizuku available", Tiers.Status.AVAILABLE, r.of(Policy.Tier.SHIZUKU, now));
+    T.eq("droidcommand-AI reply: root unavailable", Tiers.Status.UNAVAILABLE, r.of(Policy.Tier.ROOT, now));
+    T.check("droidcommand-AI reply: browser capability recorded", r.browserCapabilities.contains("browser.tab.list"));
+    T.check("droidcommand-AI reply: non-browser capability not listed as browser", !r.browserCapabilities.contains("device.apps.list"));
+    // the same build with tier reporting off (or a reading that failed) leaves the field out: both optional tiers unavailable
+    r = Tiers.fromReply(DcaExecCodec.parse(dca.replace(",\"tiers\":{\"shizuku\":\"available\",\"root\":\"unavailable\"}", "")), now);
+    T.eq("droidcommand-AI reply without tiers: shizuku unavailable", Tiers.Status.UNAVAILABLE, r.of(Policy.Tier.SHIZUKU, now));
+    T.eq("droidcommand-AI reply without tiers: root unavailable", Tiers.Status.UNAVAILABLE, r.of(Policy.Tier.ROOT, now));
+
     // no tiers field: unavailable, stamped now
     r = from(null, now);
     T.eq("no field: shizuku unavailable", Tiers.Status.UNAVAILABLE, r.of(Policy.Tier.SHIZUKU, now));

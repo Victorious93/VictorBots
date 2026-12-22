@@ -255,7 +255,7 @@ That change belongs in `Victorious93/droidcommand-AI`, must follow its instructi
 | Tier | State | Default | How it is detected |
 |---|---|---|---|
 | 0 Non-root | Required, always on | Yes | n/a |
-| 1 Shizuku / ShizukuV | Optional, ADB-level | Off | **[Planned]** DroidCommand's `discover` reports whether Shizuku is running; if absent or unknown, VictorBots shows "not available" and nothing else changes |
+| 1 Shizuku / ShizukuV | Optional, ADB-level | Off | **[Built in droidcommand-AI #534]** DroidCommand's `discover` reports whether Shizuku is usable by DroidCommand; if absent or unknown, VictorBots shows "not available" and nothing else changes |
 | 2 Root | Optional, `su` | Off | Same; **[Planned]** DroidCommand reports "su present / absent". Nothing is requested until you grant it, per action |
 
 All tiers are opt-in, detected at runtime and degrade gracefully: if a tier disappears (Shizuku stops, root revoked), actions that need it show "unavailable" and stay un-run; the app and all lower tiers keep working. **[Certain]** `COMPANION_EXEC` v1 today reports no tier information, so the detection above needs a small additive field in droidcommand-AI.
@@ -264,7 +264,7 @@ All tiers are opt-in, detected at runtime and degrade gracefully: if a tier disa
 
 **[Certain]** Built, not released, never run on a device: the tier model (`Tiers`), More → Capability tiers, `ActionGate` with `DcaExecSender` as its only transport, owner tier switches in `Policy` (off by default), and a local `AuditLog` (settings store, no schema change). `ActionGateTest` source-scans that nothing else reaches the sender.
 
-**Proposed, not built, in droidcommand-AI (additive, protocol v1 unchanged):** the `discover` reply may add an optional object `"tiers":{"shizuku":"available|unavailable","root":"available|unavailable"}` (booleans or `{"available":true}` are also read). VictorBots treats a missing object as "unavailable", a missing or unrecognised value as "unknown", and a report older than 24 h as "unknown". A report never enables anything: this version of `ActionGate` refuses every privileged action whatever DroidCommand says.
+**Built in droidcommand-AI PR #534 (merged 22 December 2026, CI and emulator only, never run on a phone; additive, protocol v1 unchanged):** the `discover` reply may add an optional object `"tiers":{"shizuku":"available|unavailable","root":"available|unavailable"}` (booleans or `{"available":true}` are also read). VictorBots treats a missing object as "unavailable", a missing or unrecognised value as "unknown", and a report older than 24 h as "unknown". A report never enables anything: this version of `ActionGate` refuses every privileged action whatever DroidCommand says. droidcommand-AI reports Shizuku as `available` only when its own Shizuku permission is granted, and root as `unavailable` in every current build (its root tool is a null executor), so VictorBots will show root as unavailable even on a rooted phone. `TiersTest` pins that exact reply.
 
 ### Proposed features per tier (all PLANNED)
 
@@ -318,7 +318,7 @@ Each is its own PR. Items marked **[Victorious]** need his decision before work 
 | 9 | Widget, quick-ask and Quick Settings tile — **built (not released)** | Widget/tile never send; quick-ask obeys policy and confirmation | No |
 | 10 | Voice: system dictation and read-aloud, off by default — **built (not released)** | No speech API touched while off (`VoiceTest` source scans) | Disclosure accepted |
 | 11 | Routine templates and completion notifications — **built (not released)** | `RoutineAttachTest` green; templates start switched off | No |
-| 12 | Tier display and `ActionGate` with no privileged execution — **VictorBots side built (not released)**; (droidcommand-AI) `discover` reports tiers — **not built** | Source-scan test; absent tiers → "unavailable", nothing sent | Decided: question 1 = A |
+| 12 | Tier display and `ActionGate` with no privileged execution — **VictorBots side built (not released)**; (droidcommand-AI) `discover` reports tiers — **built in droidcommand-AI PR #534 (merged 22 Dec 2026; not device-tested)** | Source-scan test; absent tiers → "unavailable", nothing sent | Decided: question 1 = A |
 | 13 | (droidcommand-AI) first privileged named capabilities; VictorBots proposal flow with two OK screens and audit entries | Receipt mapping; denied/expired never success; audit entries written | **[Victorious]** capability list |
 
 Items 6, 12 (DroidCommand part) and 13 are changes to **droidcommand-AI**, which has its own repository, instructions and security docs; VictorBots' side waits for them.
