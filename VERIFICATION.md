@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Prompt variables in bot instructions — 2026-12-23
+
+New `PromptVars` expands `{{date}}`, `{{time}}`, `{{weekday}}`, `{{datetime}}`, `{{model}}` and `{{bot}}`/`{{char}}` in the bot's own instructions when `PromptBuilder` builds a request and on the DroidCommand path in `MainActivity`. The bot editor shows a one-line hint. No schema change; the stored instructions are unchanged.
+* Ran: `bash scripts/test-jvm.sh` with JDK 17 (see the PR for counts; `PromptVarsTest` 36 passed: fixed clock in two zones and a half-hour offset, unknown and malformed names left alone, `$` and backslash copied literally, no second expansion, and the real `PromptBuilder` over SQLite expanding only the instructions, never the summary, extra system text, the message, attachments or history).
+* Not run: no SDK build locally (CI builds the APK), no device, no live provider.
+
 ## Second read-only Shizuku diagnostic: app info for one app — 2026-12-22
 
 `ActionGate.SHIZUKU_READ_ONLY` now also holds `shizuku.package.info` (droidcommand-AI's app info capability). It is sent under the same conditions as the device state check, and only with exactly one argument, `package`, a text value that passes the same package-name rule DroidCommand applies (`PrivilegedNames.isSafeAndroidName`). The job's OK text names the app. The tier screen's note lists both checks.

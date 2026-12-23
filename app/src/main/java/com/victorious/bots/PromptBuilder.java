@@ -49,7 +49,10 @@ public final class PromptBuilder {
     int reserve = Math.max(256, Math.min(window / 4, 2048));
     Built b = new Built();
     b.memory = mem.retrieve(botId, bot.optString("project"), input, mem.budgetTokens(), cpt);
-    StringBuilder system = new StringBuilder(bot.optString("instructions"));
+    // Prompt variables: only the bot's own instructions, never memory, summaries or attachments.
+    String model = bot.optString("model");
+    if (model.trim().isEmpty() && profile != null) model = profile.model;
+    StringBuilder system = new StringBuilder(PromptVars.expand(bot.optString("instructions"), bot.optString("name"), model));
     system.append(Memory.block(b.memory));
     String summary = chat == null ? "" : chat.optString("summary");
     if (!summary.isEmpty()) {
