@@ -34,7 +34,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 | Model settings per bot | Bot editor → Model settings | Optional temperature, top_p, max_tokens and penalties for HTTPS providers. Blank = provider default (not sent); values are clamped. DroidCommand shows "Set by DroidCommand" and never receives them. Included in the workspace export (schema v10). See [MANUAL](../MANUAL.md). |
 | Skills | More → Skills | Four bundled workflows plus your own. A skill is only text and grants nothing. |
 | Bot packs | More → Bot packs | Official `Victorious93/victorbots-packs` store or a public GitHub repository, pinned to a commit, with a review screen. Installed bots start in Approval mode. |
-| Character card import | Bots screen → Import character card… (also More → Bot packs) | Character Card V2, V1 and simple V3 from a `.json`, a `.png` with a `chara`/`ccv3` chunk, or pasted JSON. Every field is shown on a review screen; nothing is saved until you tap Create this bot. Optional avatar from the PNG. See [MANUAL](../MANUAL.md). |
+| Character card import | Bots screen → Import character card… (also More → Bot packs) | Character Card V2, V1 and simple V3 from a `.json`, a `.png` with a `chara`/`ccv3` chunk, or pasted JSON. Every field is shown on a review screen; nothing is saved until you tap Create this bot. Optional avatar from the PNG. A lorebook is offered as memory suggestions for the new bot, each inert until you accept it. See [MANUAL](../MANUAL.md). |
 
 ## Work and automation
 

@@ -8,6 +8,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Victorious Framework: More → Import a character card (also from the Bots screen and Bot packs). The owner picks one
@@ -23,7 +25,7 @@ final class CardScreen {
   private CharacterCard.BotDraft draft;
   private byte[] png;
   private Bitmap previewBmp;
-  private boolean useAvatar, creating;
+  private boolean useAvatar, creating, useLore = true;
   private String error = "", pasted = "";
 
   CardScreen(Host h) {
@@ -93,6 +95,7 @@ final class CardScreen {
     png = null;
     previewBmp = null;
     useAvatar = false;
+    useLore = true;
     error = "";
   }
 
@@ -159,6 +162,10 @@ final class CardScreen {
         av.addView(ui.text("The image itself could not be shown, so it cannot be used as the avatar. The bot gets the default symbol.", 12, Ui.MUTED));
       }
     }
+    if (!card.lore.isEmpty()) {
+      Switch ls = ui.toggle(body, "Add the lorebook's " + card.lore.size() + " fact" + (card.lore.size() == 1 ? "" : "s") + " to this bot's memory as suggestions (each waits for your Accept)", useLore);
+      ls.setOnCheckedChangeListener((b, on) -> useLore = on);
+    }
     LinearLayout c = ui.card(body);
     TextView t = ui.text(CharacterCard.review(card, draft), 13, Ui.FG);
     t.setTextIsSelectable(true);
@@ -187,11 +194,14 @@ final class CardScreen {
     creating = true;
     CharacterCard.BotDraft d = draft;
     byte[] image = useAvatar ? png : null;
+    final boolean lore = useLore && card != null && !card.lore.isEmpty();
+    final List<String> lorebook = card == null ? new ArrayList<String>() : new ArrayList<>(card.lore);
     MainActivity m = (MainActivity) h.act();
     h.refresh();
     m.offMain("Creating the bot…", () -> {
       long id = app.store.saveBot(0, CharacterCard.uniqueName(app.db, d.name), d.description, d.instructions, d.symbol);
       OutsideContent.markBot(app.db, id, OutsideContent.CARD); // imported instructions are outside content for this bot's chats
+      if (lore) for (String fact : lorebook) app.memory.add("bot", id, "", fact, CharacterCard.LORE_ORIGIN, "suggested", 0, 0, CharacterCard.LORE_SOURCE); // inert until accepted
       if (image != null) {
         try {
           m.saveAvatarBytes(image, id);
