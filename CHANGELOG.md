@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Tests (pin check guard for text chat requests; no behaviour change)
+- New `tests/jvm/AssistPinCheckTest.java` source-scans that every `DcaBridge.request(` / `DcaBridge.modelsRequest(` (COMPANION_ASSIST) is preceded by `DcaBridge.verify(` in its method. All three current sites already comply. *JVM source scan only.*
+
 ### Fixed (pin check before the DroidCommand status check; no schema change)
 - **"Check status" on a DroidCommand job now verifies DroidCommand's signing certificate against the pin before sending the receipt request**, like every other COMPANION_EXEC send (it was the one send path without it; the reply was already verified). A mismatch now shows the pin error and sends nothing. New `tests/jvm/ExecPinCheckTest.java` source-scans that every `new DcaExecSender(` is preceded by `DcaBridge.verify(` in its method. *JVM source scan only; not run on a device.*
 

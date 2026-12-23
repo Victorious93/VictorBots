@@ -764,3 +764,10 @@ Build: 0.1.0 debug. The refreshed droidcommand-AI registration change leaves thi
 * Ran locally: `bash scripts/test-jvm.sh ExecPinCheckTest ActionGateTest` (all passed).
 * A full `bash scripts/test-jvm.sh` was started but hit my 500 s limit before finishing (no FAIL line appeared in the part that ran); CI runs the full suite.
 * Not run: `build-sdk.sh` (no ANDROID_HOME here; JobsScreen is Android code, so the edit is not compiled here; it only adds a call already used a few lines away), instrumentation tests, any device. No paired DroidCommand reply was tested; the runtime behaviour of the pin mismatch was not exercised.
+
+
+## Pin check before COMPANION_ASSIST requests (test only, no behaviour change) — 2026-12-23
+
+* Added `tests/jvm/AssistPinCheckTest.java` (5 checks), the companion of `ExecPinCheckTest` for the text chat path: every method that builds a request with `DcaBridge.request(` or `DcaBridge.modelsRequest(` (three sites today: chat in `MainActivity`, the model list in `MainActivity`, the connection test in `ConnectScreen`) must call `DcaBridge.verify(` earlier in the same method. The scanner flags an unguarded request and ignores a verify in a different method. All three real sites already pass; no app code changed.
+* Ran locally: `bash scripts/test-jvm.sh AssistPinCheckTest ExecPinCheckTest` (10 passed, 0 failed).
+* Not run: `build-sdk.sh`, instrumentation tests, any device. No paired DroidCommand reply was tested.
