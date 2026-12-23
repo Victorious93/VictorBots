@@ -14,7 +14,8 @@ import org.json.JSONObject;
  * tied to a bot must also pass that bot's per-bot {@link BotAppAccess} app and task switches (OFF by
  * default), which only narrow access. Named read-only Shizuku capabilities ({@link #SHIZUKU_READ_ONLY},
  * Victorious's pick on 22 Dec 2026) are sent only when the owner's Shizuku switch is on AND DroidCommand
- * reports the Shizuku tier as available, with only the arguments {@link #validateShizukuArgs} allows. Anything else is treated as privileged or
+ * reports the Shizuku tier as available, with only the arguments {@link #validateShizukuArgs} allows. The one changing action,
+ * APK install ({@link #SHIZUKU_CHANGING}), goes out under the same conditions. Anything else is treated as privileged or
  * unknown and is NEVER sent by this version: with the tier switch off it is refused, and with the switch
  * on it is "unavailable". Privileged execution is DroidCommand's job (its own Allow screen, plus its own
  * approval for the tool); VictorBots has no Shizuku API, no su and no root code.
@@ -59,6 +60,15 @@ public final class ActionGate {
    */
   static final Set<String> SHIZUKU_READ_ONLY = new HashSet<>(Arrays.asList("shizuku.device.state", "shizuku.package.info", "shizuku.crash.lines"));
 
+  /**
+   * Shizuku actions that change the phone, in the owner's order (diagnostics first, then APK install, then permissions).
+   * {@code shizuku.apk.install} takes exactly {@code package} and {@code sha256}; DroidCommand then asks the owner to pick
+   * the APK and turns Allow on only when the file's SHA-256 and package match. VictorBots never sends a file or a path.
+   */
+  static final Set<String> SHIZUKU_CHANGING = new HashSet<>(Collections.singletonList("shizuku.apk.install"));
+
+  private static final java.util.regex.Pattern SHA256_HEX = java.util.regex.Pattern.compile("^[0-9a-f]{64}$");
+
   /** Same rule DroidCommand applies before it runs anything ({@code PrivilegedNames.isSafeAndroidName}). */
   private static final java.util.regex.Pattern ANDROID_NAME = java.util.regex.Pattern.compile("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$");
 
@@ -71,7 +81,20 @@ public final class ActionGate {
         throw new IllegalArgumentException("“" + capability + "” takes one argument, package, an app's package name such as com.example.app. Nothing was sent.");
       return;
     }
+    if ("shizuku.apk.install".equals(capability)) {
+      Object pkg = n == 2 ? args.opt("package") : null;
+      Object sha = n == 2 ? args.opt("sha256") : null;
+      if (!(pkg instanceof String) || ((String) pkg).length() < 3 || ((String) pkg).length() > 256 || !ANDROID_NAME.matcher((String) pkg).matches()
+          || !(sha instanceof String) || !SHA256_HEX.matcher((String) sha).matches())
+        throw new IllegalArgumentException("“" + capability + "” takes two arguments: package (such as com.example.app) and sha256 (64 lower-case hex characters). Nothing was sent.");
+      return;
+    }
     if (n > 0) throw new IllegalArgumentException("“" + capability + "” takes no arguments. Nothing was sent.");
+  }
+
+  /** True for a Shizuku action this version may send that changes the phone (after the switch, a fresh report and two Allow taps). */
+  public static boolean isChangingPrivileged(String capability) {
+    return capability != null && SHIZUKU_CHANGING.contains(capability);
   }
 
   /** True for a privileged capability this version may send (read only, after the owner's switch and a fresh report). */
@@ -142,8 +165,8 @@ public final class ActionGate {
     Tiers.Status st = Tiers.load(kv).of(t, clock.getAsLong());
     if (st != Tiers.Status.AVAILABLE)
       return new Result(Verdict.UNAVAILABLE, t, t.label + " is " + st.label.toLowerCase(Locale.ROOT) + " according to DroidCommand. Nothing was sent.");
-    if (t == Policy.Tier.SHIZUKU && isSendablePrivileged(capability)) return new Result(Verdict.SENT, t, "");
-    return new Result(Verdict.UNAVAILABLE, t, "This version of VictorBots only sends named read-only " + t.label + " diagnostics; this action is not one of them. Nothing was sent.");
+    if (t == Policy.Tier.SHIZUKU && (isSendablePrivileged(capability) || isChangingPrivileged(capability))) return new Result(Verdict.SENT, t, "");
+    return new Result(Verdict.UNAVAILABLE, t, "This version of VictorBots only sends named " + t.label + " actions (read-only diagnostics and APK install); this action is not one of them. Nothing was sent.");
   }
 
   /** Decides, audits and (only for an allowed capability) sends one execute request. */
