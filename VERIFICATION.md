@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## First changing Shizuku action: APK install request — 2026-12-23
+
+`ActionGate.SHIZUKU_CHANGING` holds `shizuku.apk.install` (droidcommand-AI #543). It is sent under the same conditions as the read-only checks (Shizuku switch on, a fresh `available` report) and only with exactly `package` and a 64-character lower-case `sha256`; VictorBots never sends a file or path. The job's OK text says it installs the named app, gives the SHA-256, and that DroidCommand asks for the file and checks it.
+* Ran: `ActionGateTest` (128 passed, 0 failed, +19: refused with the switch off; sent once with exactly two arguments; missing, upper-case, short, unsafe-package, extra `apk_path` and non-text arguments refused before sending) and `TiersTest` (42 passed), compiled by hand as before. CI runs the full suite.
+* Not tested: any phone, the DroidCommand file pick, or a real install.
+
 ## Character card lorebooks as memory suggestions — 2026-12-23
 
 `CharacterCard` reads `character_book.entries` into `Card.lore` (memory-sized facts), the review lists them, and `CardScreen.create` adds them with `Memory.add(..., "card", "suggested", ...)` only after the bot is saved. `Memory.Item.provenance` names the card. No schema change.
