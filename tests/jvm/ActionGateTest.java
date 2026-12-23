@@ -89,7 +89,7 @@ public final class ActionGateTest {
     T.eq("read-only shizuku diagnostic is sent when the switch is on and shizuku is available", ActionGate.Verdict.SENT, r.verdict);
     T.eq("  exactly one request", 1, rec.sent.size());
     T.check("  it is an execute for that capability", rec.sent.get(0).contains("\"task\":\"execute\"") && rec.sent.get(0).contains("shizuku.device.state"));
-    T.check("  sendable privileged list holds only the read-only diagnostic", ActionGate.isSendablePrivileged("shizuku.device.state") && !ActionGate.isSendablePrivileged("shizuku.package.grant") && !ActionGate.isSendablePrivileged("root.file.read"));
+    T.check("  sendable privileged list holds only read-only diagnostics", ActionGate.isSendablePrivileged("shizuku.device.state") && !ActionGate.isSendablePrivileged("shizuku.package.grant") && !ActionGate.isSendablePrivileged("root.file.read"));
     boolean argsRefused = false;
     try {
       gate.execute(rec, "req-0005-args", "shizuku.device.state", new JSONObject().put("cmd", "id"), "x");
@@ -98,6 +98,42 @@ public final class ActionGateTest {
     }
     T.check("  arguments are refused before sending", argsRefused);
     T.eq("  still one request", 1, rec.sent.size());
+    // The app info diagnostic takes exactly one argument, a safe package name, and is sent once.
+    r = gate.execute(rec, "req-0005-pkg", "shizuku.package.info", new JSONObject().put("package", "com.example.app"), "app info");
+    T.eq("app info diagnostic is sent with a package name", ActionGate.Verdict.SENT, r.verdict);
+    T.eq("  now two requests", 2, rec.sent.size());
+    JSONObject pkgReq = new JSONObject(rec.sent.get(1));
+    T.eq("  capability", "shizuku.package.info", pkgReq.getString("capability"));
+    T.eq("  only the package argument", "com.example.app", pkgReq.getJSONObject("args").getString("package"));
+    T.eq("  one key", 1, pkgReq.getJSONObject("args").length());
+    T.check("  app info is on the sendable list", ActionGate.isSendablePrivileged("shizuku.package.info"));
+    String[][] badPkgArgs = {
+        {},
+        {"package", "com.example.app; id"},
+        {"package", "id"},
+        {"package", "../../etc"},
+        {"package", "com.example.app", "cmd", "id"},
+        {"pkg", "com.example.app"},
+    };
+    int refusedCount = 0;
+    for (String[] kvs : badPkgArgs) {
+      JSONObject badArgs = new JSONObject();
+      for (int i = 0; i + 1 < kvs.length; i += 2) badArgs.put(kvs[i], kvs[i + 1]);
+      try {
+        gate.execute(rec, "req-0005-bad" + refusedCount, "shizuku.package.info", badArgs, "x");
+      } catch (IllegalArgumentException e) {
+        refusedCount++;
+      }
+    }
+    T.eq("  missing, unsafe, extra or misnamed package arguments are refused", badPkgArgs.length, refusedCount);
+    boolean nonString = false;
+    try {
+      gate.execute(rec, "req-0005-num", "shizuku.package.info", new JSONObject().put("package", 42), "x");
+    } catch (IllegalArgumentException e) {
+      nonString = true;
+    }
+    T.check("  a non-text package is refused", nonString);
+    T.eq("  still two requests", 2, rec.sent.size());
     rec.sent.clear();
     T.eq("a stale report makes the diagnostic unavailable again", ActionGate.Verdict.UNAVAILABLE,
         new ActionGate(kv, new AuditLog(kv, () -> now), () -> now + Tiers.FRESH_MS + 1).execute(rec, "req-0005-old", "shizuku.device.state", noArgs, "x").verdict);
