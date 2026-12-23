@@ -1010,7 +1010,7 @@ final class MoreScreens {
         Switch sw = ui.toggle(c, "Let VictorBots consider actions that need " + t.label + " (off by default)", Policy.tierSwitchOn(app.kv, t));
         sw.setOnCheckedChangeListener((b, on) -> Policy.setTierSwitch(app.kv, t, on));
         c.addView(ui.text(t == Policy.Tier.SHIZUKU
-            ? "When this is on, VictorBots sends only read-only checks (device state, and app info for one app you name), and only while DroidCommand reports this tier as available. DroidCommand still asks for Allow. Every other Shizuku action stays unsent."
+            ? "When this is on, VictorBots sends only read-only checks (device state, and app info or recent crashes for one app you name), and only while DroidCommand reports this tier as available. DroidCommand still asks for Allow. Every other Shizuku action stays unsent."
             : "Even when this is on, this version of VictorBots does not send privileged actions. The switch only records your choice for the future.", 11, Ui.WARN));
       }
     }
