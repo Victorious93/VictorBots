@@ -757,3 +757,10 @@ Build: 0.1.0 debug. The refreshed droidcommand-AI registration change leaves thi
 * Ran locally: `bash scripts/test-jvm.sh DcaExecTest` (37 passed, 0 failed) and the full `bash scripts/test-jvm.sh` (exit 0). sqlite-jdbc was fetched from `repo.maven.apache.org` (checksum matched the pinned SHA-256) because `repo1.maven.org` returned HTTP 429; slf4j-api came from a local Gradle install (pinned SHA-256 matched).
 * Not run: `build-sdk.sh`, instrumentation tests, emulator, any device. No paired DroidCommand reply was tested.
 
+
+## Pin check before the DroidCommand receipt request (test + one-line fix) — 2026-12-23
+
+* `JobsScreen.checkStatus` for a DroidCommand job sent the COMPANION_EXEC receipt request without calling `DcaBridge.verify` first (execute, retry and discover all did). Added the call. Added `tests/jvm/ExecPinCheckTest.java` (5 checks): every `new DcaExecSender(` in `JobsScreen`, `MoreScreens` and `MainActivity` has `DcaBridge.verify(` earlier in its method; the scanner flags an unguarded send and ignores a verify in a different method. Confirmed the test fails without the fix.
+* Ran locally: `bash scripts/test-jvm.sh ExecPinCheckTest ActionGateTest` (all passed).
+* A full `bash scripts/test-jvm.sh` was started but hit my 500 s limit before finishing (no FAIL line appeared in the part that ran); CI runs the full suite.
+* Not run: `build-sdk.sh` (no ANDROID_HOME here; JobsScreen is Android code, so the edit is not compiled here; it only adds a call already used a few lines away), instrumentation tests, any device. No paired DroidCommand reply was tested; the runtime behaviour of the pin mismatch was not exercised.

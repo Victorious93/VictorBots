@@ -397,6 +397,8 @@ final class JobsScreen {
   private void checkStatus(Jobs.Job j) {
     if (j.backend.equals("DCA")) {
       try {
+        // Same pin check as every other COMPANION_EXEC send: a failing pin blocks the receipt request too.
+        DcaBridge.verify(h.act(), h.act().getSharedPreferences("settings", 0).getString("pin", DcaBridge.DEBUG_PIN));
         h.act().getSharedPreferences("settings", 0).edit().putLong("dca_exec_job", j.id).putBoolean("dca_exec_check", true).commit();
         app.gate.receipt(new DcaExecSender(h), j.requestId, j.tool);
       } catch (Exception e) {
