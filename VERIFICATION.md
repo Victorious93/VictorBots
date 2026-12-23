@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Character card lorebooks as memory suggestions — 2026-12-23
+
+`CharacterCard` reads `character_book.entries` into `Card.lore` (memory-sized facts), the review lists them, and `CardScreen.create` adds them with `Memory.add(..., "card", "suggested", ...)` only after the bot is saved. `Memory.Item.provenance` names the card. No schema change.
+* Ran: `bash scripts/test-jvm.sh` with JDK 17 (0 FAIL; new `CardLorebookTest` 40: entry mapping, macros, disabled/empty/non-object entries, sentence splitting and the four-fact cut, entry, fact and key limits, control characters, missing, empty, unreadable, string and null books, V3, suggestions kept out of `Memory.retrieve` until accepted, duplicates not added twice, and source scans of the create path; `CharacterCardTest` 99 and `MemoryTest` 54 unchanged).
+* Not run: no SDK build locally (CI builds the APK), no device, no real card from a card site.
+
 ## Prompt variables in bot instructions — 2026-12-23
 
 New `PromptVars` expands `{{date}}`, `{{time}}`, `{{weekday}}`, `{{datetime}}`, `{{model}}` and `{{bot}}`/`{{char}}` in the bot's own instructions when `PromptBuilder` builds a request and on the DroidCommand path in `MainActivity`. The bot editor shows a one-line hint. No schema change; the stored instructions are unchanged.

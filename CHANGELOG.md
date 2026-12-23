@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (character card lorebooks as memory suggestions; no schema change)
+- **Character card import now keeps the lorebook.** Each enabled entry of a card's `character_book` (V2 and V3) becomes one or more short facts (keys first, split at sentence ends, at most four facts per entry, 100 entries and 200 facts per card) that are added to the new bot's memory as **suggestions** after Create. A suggestion never reaches a prompt until the owner taps Accept; the review lists every fact and a switch can leave them out. Trigger rules, order and depth are not imported, and the review says so. Memory shows these as "from a character card". Code: `CharacterCard`, `CardScreen`, `Memory`. Tests: `tests/jvm/CardLorebookTest.java`. *Unit-tested only; not run on a device.*
+
 ### Added (prompt variables; no schema change)
 - **Prompt variables in a bot's instructions:** `{{date}}`, `{{time}}`, `{{weekday}}`, `{{datetime}}`, `{{model}}` and `{{bot}}`/`{{char}}`, filled in from the phone's clock, the model asked for and the bot's name each time a request is built (`PromptBuilder` for HTTPS, team and routine requests, and the DroidCommand path). Only the bot's own instructions are expanded; memory, summaries, attachments, history and tool results never are. `{{datetime}}` gives the UTC offset, never the time zone's name. The bot editor shows the list. Code: `PromptVars`. Tests: `tests/jvm/PromptVarsTest.java`. *Unit-tested only; not run on a device.*
 
