@@ -18,6 +18,12 @@ Two presets added to `ProviderPresets`: Anthropic (`https://api.anthropic.com/v1
 * Ran: `bash scripts/test-jvm.sh` with JDK 17 (rc 0, 7205 PASS lines, 0 FAIL; `ProviderPresetTest` 395).
 * Not run: no live Anthropic or Gemini request (no keys used, none spent), no SDK build locally (CI builds the APK), no device.
 
+## Reply versions for the last exchange — 2026-12-23
+
+`ChatHistory.versions` lists the kept versions of a direct chat's last exchange (the replaced messages after the last visible message before the tail's owner message), and `ChatHistory.switchTo` swaps the shown one in one transaction with a stale-screen check. The chat screen shows ‹ › and "Reply n of m" beside Regenerate. No schema change.
+* Ran: `bash scripts/test-jvm.sh` with JDK 17 (see the PR for counts; `ReplyVersionsTest` 41 passed: pure tail logic, older turns' replaced messages excluded, failed and notice versions left out, the real switch over SQLite in both directions with the chat-search index following, stale and out-of-range switches refused with nothing changed, a pending reply blocking the switch, another chat untouched, and a source scan that the screen's switch sends nothing).
+* Not run: no SDK build locally (CI builds the APK), no device.
+
 ## Second read-only Shizuku diagnostic: app info for one app — 2026-12-22
 
 `ActionGate.SHIZUKU_READ_ONLY` now also holds `shizuku.package.info` (droidcommand-AI's app info capability). It is sent under the same conditions as the device state check, and only with exactly one argument, `package`, a text value that passes the same package-name rule DroidCommand applies (`PrivilegedNames.isSafeAndroidName`). The job's OK text names the app. The tier screen's note lists both checks.
