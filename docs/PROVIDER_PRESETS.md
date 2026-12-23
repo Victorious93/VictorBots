@@ -8,12 +8,12 @@
 * **Never a key.** A preset has no key field, and picking one never fills in or changes the API key box. Keys stay encrypted with the Android Keystore, bound to the profile's address. If you switch an existing profile to a different host, the old key is dropped (the existing rule), never sent to the new host.
 * **HTTPS only.** Every preset address is `https://` and is saved through the same checks as a typed one (no credentials, query or fragment; redirects are still not followed).
 * **Cloud profiles only.** The picker is not on the PC or VictorLinux editors. There are **no local or on-device model presets**: local models are DroidCommand's job.
-* **Model IDs are hints and can be out of date.** Providers rename and retire models. The examples came from each provider's documentation on 14 December 2026 and nothing keeps them current. After saving a profile, **Discover models** asks the provider for its real list.
+* **Model IDs are hints and can be out of date.** Providers rename and retire models. The examples came from each provider's documentation on 14 December 2026 (Anthropic and Google Gemini on 23 December 2026) and nothing keeps them current. After saving a profile, **Discover models** asks the provider for its real list.
 * **No schema change.** A preset only fills text boxes; the saved profile is the same as one typed by hand.
 
 ## Presets
 
-Addresses were checked against each provider's own documentation (the "Verified against" column) on 14 December 2026. The full chat endpoint is the base URL plus `/chat/completions`, as the docs show.
+Addresses were checked against each provider's own documentation (the "Verified against" column) on 14 December 2026, and for Anthropic and Google Gemini on 23 December 2026. The full chat endpoint is the base URL plus `/chat/completions`, as the docs show.
 
 | Preset | Base URL | Verified against | Example model IDs (hints only) | Note |
 |---|---|---|---|---|
@@ -24,12 +24,14 @@ Addresses were checked against each provider's own documentation (the "Verified 
 | Together AI | `https://api.together.ai/v1` | https://docs.together.ai/docs/openai-api-compatibility | `MiniMaxAI/MiniMax-M3.1-Flash`, `deepseek-ai/DeepSeek-V4.1-Flash` ([serverless models](https://docs.together.ai/docs/serverless-models)) | IDs are Organisation/Model-Name and case matters. |
 | DeepSeek | `https://api.deepseek.com` | https://api-docs.deepseek.com/ | `deepseek-flash`, `deepseek-v4-pro` ([pricing and models](https://api-docs.deepseek.com/quick_start/pricing)) | DeepSeek's docs use the bare host (chat is at `/chat/completions`, no `/v1`). |
 | xAI | `https://api.x.ai/v1` | https://docs.x.ai/docs/guides/chat-completions | `grok-4.7` ([models](https://docs.x.ai/docs/models)) | xAI documents Chat Completions as deprecated in favour of its Responses API, which VictorBots does not use; it may stop working with newer xAI models. |
+| Anthropic | `https://api.anthropic.com/v1` | https://platform.claude.com/docs/en/api/openai-sdk | `claude-opus-5-6`, `claude-sonnet-4-6` (same page) | Anthropic's OpenAI compatibility layer, which Anthropic calls meant for testing and comparing models. Newer Claude models refuse a temperature below 1 or a top_p other than 0.99, so leave both blank in Model settings. Penalties and reasoning effort are ignored. Discover models may list nothing. Checked 23 December 2026. |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | https://ai.google.dev/gemini-api/docs/openai | `gemini-3.8-flash` (same page) | Google's OpenAI compatibility endpoint (beta). Use a Gemini API key from Google AI Studio; the page documents streaming, image input, reasoning effort and the models list. Checked 23 December 2026. |
 | Custom | *(you type it)* | | | Any HTTPS, OpenAI-compatible server. Nothing is filled in. |
 
 ## Left out
 
 * Providers that were not asked for or that could not be verified are not included.
-* A provider whose OpenAI-compatible endpoint needs a header or request parameter that VictorBots does not send would be left out rather than hacked in. None of the seven above needs one.
+* A provider whose OpenAI-compatible endpoint needs a header or request parameter that VictorBots does not send would be left out rather than hacked in. None of the nine above needs one (an Anthropic key scoped to an organization workspace would need a workspace header, which VictorBots does not send; use an ordinary Console key).
 * Local and on-device runtimes (use DroidCommand).
 
 ## Verification status

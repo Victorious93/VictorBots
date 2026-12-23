@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Anthropic (Claude) and Google Gemini provider presets — 2026-12-23
+
+Two presets added to `ProviderPresets`: Anthropic (`https://api.anthropic.com/v1`, Anthropic's OpenAI SDK compatibility layer) and Google Gemini (`https://generativelanguage.googleapis.com/v1beta/openai`). Addresses and example model IDs were read from each provider's own page on 23 December 2026 (platform.claude.com/docs/en/api/openai-sdk, ai.google.dev/gemini-api/docs/openai). The Anthropic note says the layer is meant for testing, that temperature and top_p should stay blank, and that Discover models may list nothing. No other code changed; no schema change.
+* Ran: `bash scripts/test-jvm.sh` with JDK 17 (rc 0, 7205 PASS lines, 0 FAIL; `ProviderPresetTest` 395).
+* Not run: no live Anthropic or Gemini request (no keys used, none spent), no SDK build locally (CI builds the APK), no device.
+
 ## Second read-only Shizuku diagnostic: app info for one app — 2026-12-22
 
 `ActionGate.SHIZUKU_READ_ONLY` now also holds `shizuku.package.info` (droidcommand-AI's app info capability). It is sent under the same conditions as the device state check, and only with exactly one argument, `package`, a text value that passes the same package-name rule DroidCommand applies (`PrivilegedNames.isSafeAndroidName`). The job's OK text names the app. The tier screen's note lists both checks.
