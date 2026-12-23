@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Fixed (pin check before the DroidCommand status check; no schema change)
+- **"Check status" on a DroidCommand job now verifies DroidCommand's signing certificate against the pin before sending the receipt request**, like every other COMPANION_EXEC send (it was the one send path without it; the reply was already verified). A mismatch now shows the pin error and sends nothing. New `tests/jvm/ExecPinCheckTest.java` source-scans that every `new DcaExecSender(` is preceded by `DcaBridge.verify(` in its method. *JVM source scan only; not run on a device.*
+
 ### Added (first changing Shizuku action: APK install request; no schema change)
 - **`shizuku.apk.install` can now be sent through DroidCommand.** Takes exactly `package` and `sha256`; VictorBots never sends a file. DroidCommand asks you to pick the APK, checks its SHA-256 and package, and installs only after your Allow. The job's OK text says what it installs. Tests: `tests/jvm/ActionGateTest.java` (+19). *JVM-tested; never run on a phone.*
 
