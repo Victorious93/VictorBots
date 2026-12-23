@@ -4,6 +4,7 @@
 
 ### Added (prompt variables; no schema change)
 - **Prompt variables in a bot's instructions:** `{{date}}`, `{{time}}`, `{{weekday}}`, `{{datetime}}`, `{{model}}` and `{{bot}}`/`{{char}}`, filled in from the phone's clock, the model asked for and the bot's name each time a request is built (`PromptBuilder` for HTTPS, team and routine requests, and the DroidCommand path). Only the bot's own instructions are expanded; memory, summaries, attachments, history and tool results never are. `{{datetime}}` gives the UTC offset, never the time zone's name. The bot editor shows the list. Code: `PromptVars`. Tests: `tests/jvm/PromptVarsTest.java`. *Unit-tested only; not run on a device.*
+
 ### Added (third read-only Shizuku diagnostic; no schema change)
 - **`shizuku.crash.lines` can now be sent through DroidCommand.** Reads the last few Java crashes of one app you name (at most 3, bounded by DroidCommand). Same conditions and the same single `package` argument rule as app info. Tests: `tests/jvm/ActionGateTest.java` (+9). *JVM-tested; never run on a phone.*
 
@@ -35,6 +36,7 @@
   * **Future apps:** capabilities DroidCommand lists in `discover` are grouped by prefix (for example `victorsms.*`) and shown with individual task switches, all OFF. This version still does not send capabilities it does not recognise.
   * **Never auto-enabled:** discover, backup import, character cards, packs and starter bots never turn these switches on. Deleting a bot, or uninstalling a pack that deletes it, clears its switches. Backups do not export them.
   * Code: `BotAppAccess`, `ActionGate`, `BotApp`, `JobsScreen`, `MoreScreens`, `MainActivity`, `PackInstall`, `PackScreens`. Tests: `tests/jvm/BotAppAccessTest.java`.
+
 ### Added (Markdown / redacted chat export; no schema change)
 - **Export a conversation as Markdown, redacted by default.** ⋮ → **Export as Markdown (redacted)…** in a direct chat, and the same item in a team chat's ⋮ menu, replaces the earlier *Export this conversation to the bot folder* and *Share this conversation…* items. Delivery choices: **Copy Markdown**, **Share Markdown as text** (standard share sheet, `text/plain`), and for bot chats **Save .md to the bot folder** (`BotFolderAccess`, new files only). Team chats have no bot folder, so they offer copy and share.
   * The `.md` header gives the bot symbol and name (or team members), chat title, export time, message count and a redaction label. Each finished message is shown under **User**, **Bot (name)** or **System** with its time, plus a short route / provider / model / token receipt when the reply stored one. Replaced, pending and failed messages are left out.
@@ -89,12 +91,16 @@
 
 ### Added (OAuth sign-in for MCP servers on the phone; no schema change)
 - **MCP servers that need an OAuth sign-in now work.** More → MCP servers on this phone → **Sign in (OAuth)…** follows the MCP authorization spec (2025-06-18): the server's 401 names its sign-in details (or the well-known address is used), VictorBots reads the sign-in server's details, registers itself as a public client, and opens the sign-in page in your browser with PKCE S256, a one-time state and the `resource` parameter. The browser comes back to `com.victorious.bots:/oauth/mcp` on the existing main screen (no new exported component). Tokens are stored encrypted, bound to the server's address and pin, refreshed a minute before they expire, and deleted on **Sign out**, removal or a refused refresh. Servers without PKCE S256 or self-registration are refused with a plain reason; every host contacted passes your policy; no redirects; answers bounded. Code: `McpAuth`. Tests: `tests/jvm/McpAuthTest.java`. Not run on a device or against a real sign-in server.
+
 ### Added (MCP servers on the older HTTP+SSE transport; no schema change)
 - **MCP servers that still use the older HTTP+SSE transport (protocol 2024-11-05) now work.** VictorBots tries the newer Streamable HTTP first; if the server answers that first request with a 4xx (other than 401, 403 or 429), it opens the server's event stream, waits for the address to post to, and uses that, as the MCP specification's compatibility section describes. The post address must stay on the server's own scheme, host and port, so a server cannot send your calls or token elsewhere. The stream is bounded (1 MB per event, 8 MB in all, 30 s per read, no redirects, your pin) and closed when the chat request ends. Code: `McpTools` (`LIVE_SSE`, `EventReader`, `legacyEndpoint`). Tests: `tests/jvm/McpLegacyTest.java`. Not run on a device or against a public server.
+
 ### Changed (character card import off the UI thread; no schema change)
 - Importing a character card no longer stalls the screen: the card is read, checked and its image preview decoded in the background, and **Create this bot** saves the bot and its avatar in the background too (a second tap does nothing while it works). Code: `CardScreen.read`, `CardScreen.create`. Tests: `tests/jvm/PickerIoTest.java`. Not run on a device.
+
 ### Changed (picker file work off the UI thread; no schema change)
 - Exporting the workspace, choosing an avatar, reading a backup to import, reading a character card file and saving a job artifact now happen in the background with a short notice, so a large file no longer freezes the screen. Code: `MainActivity.offMain`. Tests: `tests/jvm/PickerIoTest.java`. Not run on a device.
+
 ### Changed (earlier attachments in follow-up questions; no schema change)
 - **Follow-up questions now see what you attached earlier.** Text files attached to your earlier messages come along again as quoted data, and on a profile with image input on, the 4 newest earlier images do too (stored privately on the phone after sending, never exported or backed up). Images count against the context budget (about 1,500 tokens each), so a small context window keeps fewer; the model is told when an earlier image is left out.
 - **Edit & resend** now re-attaches stored images instead of asking you to attach them again.
@@ -125,10 +131,12 @@
 - **Code blocks are coloured** (keywords, strings, comments, numbers) for Java, Kotlin, JavaScript/TypeScript, C/C++, Go, Rust, Python, shell, SQL, JSON and YAML; blocks with no or another language hint stay plain. **Copy code** still copies the original text.
 - **Maths**: LaTeX in `$…$`, `\(…\)`, `$$…$$` and `\[…\]` is shown as readable Unicode by the new `MathText` (Greek letters, operators, super- and subscripts, fractions, roots, ℝ/ℕ/ℤ). It is not a typesetter; a maths block has **Copy LaTeX**. Prices such as "$5 and $10" stay text (Pandoc's rule), and `\$` escapes a dollar.
 - Still no third-party library and no HTML. Code: `Markdown`, `MarkdownView`, new `Highlight` and `MathText` (both pure Java). Tests: `tests/jvm/RichReplyTest.java`; `MarkdownTest` unchanged and green. Not run on a device.
+
 ### Changed (file intake off the UI thread; photos shrunk to fit; no schema change)
 - Picked files are now read in the background, so attaching a large log or photo no longer freezes the chat screen. A "Reading N file(s)…" line shows meanwhile, and Send waits until reading finishes.
 - **Photos up to 24 MB** (was 4 MB) are accepted: VictorBots turns them upright, scales them to at most 1,568 px on the long side and saves them again, which also removes camera, time and location details. Screenshots stay PNG when they fit. The attachment line says what was done ("resized to 1568×1176, photo details removed"). The 4 MB limit on what is sent is unchanged.
 - Code: `ImageShrink` (Android), `Attachments.Shrinker`/`fit`/`sampleSize`, `MainActivity.handleAttach`. Tests: `tests/jvm/AttachIntakeTest.java`. Not run on a device; no real photo was shrunk.
+
 ### Added (web search; no schema change)
 - **Web search for bots** (More → Web search). Pick a free engine, then switch it on per bot: **Tavily** in keyless mode (no account, rate-limited), Tavily with your own free key (1,000 searches a month, no card), or **your own SearXNG** (JSON format on, optional certificate pin). Off until you pick one; no paid engine is offered.
 - The bot's model calls `search` like any other tool in `ToolLoop`: owner-initiated chats only, a provider profile with tool calls on, at most 8 calls, results quoted as untrusted data and listed under the reply. Only the search words the model writes go to the engine. The send dialog names the engine.
