@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (Anthropic and Google Gemini provider presets; no schema change)
+- **Two more presets in More → Providers → Add a cloud provider → Preset:** Anthropic (Claude, through Anthropic's OpenAI compatibility layer) and Google Gemini (Google's OpenAI compatibility endpoint). Each fills only the base URL, checked against the provider's own page on 23 December 2026, with example model IDs as hints. The Anthropic note says to leave temperature and top_p blank, because newer Claude models refuse other values there. Tests: `tests/jvm/ProviderPresetTest.java`. *Unit-tested only; no live provider or device run.*
+
 ### Added (second read-only Shizuku diagnostic; no schema change)
 - **`shizuku.package.info` can now be sent through DroidCommand.** Reads a short summary of one app you name (version, SDK levels, install and update times, installer, per-user state). Same conditions as the device state check, plus exactly one argument, `package`, checked against DroidCommand's package-name rule before sending. The job's OK text names the app. Tests: `tests/jvm/ActionGateTest.java` (+17). *JVM-tested; never run on a phone.*
 

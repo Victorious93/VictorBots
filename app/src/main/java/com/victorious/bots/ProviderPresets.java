@@ -93,6 +93,21 @@ public final class ProviderPresets {
     l.add(new Preset("xai", "xAI", "https://api.x.ai/v1", "https://docs.x.ai/docs/guides/chat-completions",
         "xAI documents Chat Completions as deprecated in favour of its Responses API. VictorBots only uses Chat Completions, so it may stop working with newer xAI models.",
         "grok-4.7"));
+    // Base URL: https://platform.claude.com/docs/en/api/openai-sdk (base_url https://api.anthropic.com/v1/, the
+    // OpenAI SDK compatibility layer of api.anthropic.com; checked 23 Dec 2026). Models: the same page (claude-opus-5-6,
+    // claude-sonnet-4-6). The page says temperature below 1 or top_p other than 0.99 is refused by newer Claude models,
+    // presence/frequency penalties and reasoning_effort are ignored, and the layer is meant for testing and comparing.
+    l.add(new Preset("anthropic", "Anthropic", "https://api.anthropic.com/v1", "https://platform.claude.com/docs/en/api/openai-sdk",
+        "This is Anthropic's OpenAI compatibility layer, which Anthropic describes as meant for testing and comparing models."
+            + " Leave temperature and top_p blank in Model settings: newer Claude models refuse other values."
+            + " Penalties and reasoning effort are ignored there. Discover models may not list anything.",
+        "claude-opus-5-6", "claude-sonnet-4-6"));
+    // Base URL: https://ai.google.dev/gemini-api/docs/openai (base_url
+    // https://generativelanguage.googleapis.com/v1beta/openai/, key sent as Authorization: Bearer; checked 23 Dec 2026).
+    // Models: the same page (gemini-3.8-flash). The page documents streaming, image input, reasoning_effort and GET /models.
+    l.add(new Preset("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "https://ai.google.dev/gemini-api/docs/openai",
+        "Use a Gemini API key from Google AI Studio. Google documents this as its OpenAI compatibility endpoint (in beta).",
+        "gemini-3.8-flash"));
     l.add(new Preset(CUSTOM, "Custom", "", "", "Type the base URL of any HTTPS, OpenAI-compatible server yourself."));
     ALL = Collections.unmodifiableList(l);
   }
