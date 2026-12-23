@@ -32,6 +32,8 @@ public final class ProviderPresetTest {
     {"together", "https://api.together.ai/v1/chat/completions", "docs.together.ai"},
     {"deepseek", "https://api.deepseek.com/chat/completions", "api-docs.deepseek.com"},
     {"xai", "https://api.x.ai/v1/chat/completions", "docs.x.ai"},
+    {"anthropic", "https://api.anthropic.com/v1/chat/completions", "platform.claude.com"},
+    {"gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "ai.google.dev"},
   };
 
   public static void main(String[] a) throws Exception {
@@ -43,7 +45,7 @@ public final class ProviderPresetTest {
     String comments = cb.toString();
 
     // ---- the list
-    List<String> want = Arrays.asList("openai", "openrouter", "groq", "mistral", "together", "deepseek", "xai", "custom");
+    List<String> want = Arrays.asList("openai", "openrouter", "groq", "mistral", "together", "deepseek", "xai", "anthropic", "gemini", "custom");
     List<String> got = new ArrayList<>();
     for (Preset p : all) got.add(p.id);
     T.eq("the preset list, in order, Custom last", want, got);
@@ -96,13 +98,20 @@ public final class ProviderPresetTest {
         T.check(n + ": model '" + m + "' looks nothing like a key", !m.matches("(?i).*(sk-|key|token|secret|bearer).*"));
       }
     }
-    T.eq("seven documented providers plus Custom", DOCUMENTED.length + 1, all.size());
+    T.eq("nine documented providers plus Custom", DOCUMENTED.length + 1, all.size());
 
     // ---- special notes are present where the docs say something users must know
     T.check("xAI says Chat Completions is deprecated there", ProviderPresets.byId("xai").note.toLowerCase(Locale.ROOT).contains("deprecated"));
     T.check("OpenAI says new models are documented for Responses", ProviderPresets.byId("openai").note.contains("Responses"));
     T.check("DeepSeek has no /v1 (its docs use the bare host)", ProviderPresets.byId("deepseek").baseUrl.equals("https://api.deepseek.com"));
     T.check("Groq keeps its /openai/v1 path", ProviderPresets.byId("groq").baseUrl.endsWith("/openai/v1"));
+    String claude = ProviderPresets.byId("anthropic").note;
+    T.check("Anthropic says to leave temperature and top_p blank", claude.contains("temperature") && claude.contains("top_p") && claude.contains("blank"));
+    T.check("Anthropic says its layer is meant for testing", claude.contains("testing"));
+    T.check("Anthropic warns Discover models may list nothing", claude.contains("Discover models"));
+    T.check("Gemini keeps its /v1beta/openai path", ProviderPresets.byId("gemini").baseUrl.endsWith("/v1beta/openai"));
+    T.eq("a pasted Gemini endpoint with a trailing slash matches", "gemini", ProviderPresets.forBase("https://generativelanguage.googleapis.com/v1beta/openai/").id);
+    T.eq("Anthropic's documented base (with slash) matches", "anthropic", ProviderPresets.forBase("https://api.anthropic.com/v1/").id);
     T.check("Together uses api.together.ai", ProviderPresets.byId("together").baseUrl.contains("api.together.ai"));
 
     // ---- matching a typed base URL to a preset

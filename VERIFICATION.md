@@ -5,6 +5,17 @@
 New `PromptVars` expands `{{date}}`, `{{time}}`, `{{weekday}}`, `{{datetime}}`, `{{model}}` and `{{bot}}`/`{{char}}` in the bot's own instructions when `PromptBuilder` builds a request and on the DroidCommand path in `MainActivity`. The bot editor shows a one-line hint. No schema change; the stored instructions are unchanged.
 * Ran: `bash scripts/test-jvm.sh` with JDK 17 (see the PR for counts; `PromptVarsTest` 36 passed: fixed clock in two zones and a half-hour offset, unknown and malformed names left alone, `$` and backslash copied literally, no second expansion, and the real `PromptBuilder` over SQLite expanding only the instructions, never the summary, extra system text, the message, attachments or history).
 * Not run: no SDK build locally (CI builds the APK), no device, no live provider.
+## Third read-only Shizuku diagnostic: recent crashes of one app — 2026-12-23
+
+`ActionGate.SHIZUKU_READ_ONLY` now also holds `shizuku.crash.lines` (droidcommand-AI's crash lines capability), with the same single `package` argument rule as app info.
+* Ran: `ActionGateTest` (109 passed, 0 failed, +9: sent once with a package; no package and an unsafe package refused before sending) and `TiersTest` (42 passed), compiled by hand as before. CI runs the full suite.
+* Not tested: any phone, or against a real DroidCommand build.
+
+## Anthropic (Claude) and Google Gemini provider presets — 2026-12-23
+
+Two presets added to `ProviderPresets`: Anthropic (`https://api.anthropic.com/v1`, Anthropic's OpenAI SDK compatibility layer) and Google Gemini (`https://generativelanguage.googleapis.com/v1beta/openai`). Addresses and example model IDs were read from each provider's own page on 23 December 2026 (platform.claude.com/docs/en/api/openai-sdk, ai.google.dev/gemini-api/docs/openai). The Anthropic note says the layer is meant for testing, that temperature and top_p should stay blank, and that Discover models may list nothing. No other code changed; no schema change.
+* Ran: `bash scripts/test-jvm.sh` with JDK 17 (rc 0, 7205 PASS lines, 0 FAIL; `ProviderPresetTest` 395).
+* Not run: no live Anthropic or Gemini request (no keys used, none spent), no SDK build locally (CI builds the APK), no device.
 
 ## Second read-only Shizuku diagnostic: app info for one app — 2026-12-22
 

@@ -54,10 +54,10 @@ public final class ActionGate {
 
   /**
    * Read-only diagnostics DroidCommand runs through its own Shizuku service (droidcommand-AI COMPANION_EXEC
-   * `ShizukuExecCapabilities`). {@code shizuku.device.state} takes no arguments; {@code shizuku.package.info} takes
-   * exactly one, {@code package}, an Android package name. Nothing that installs, grants or changes anything is here.
+   * `ShizukuExecCapabilities`). {@code shizuku.device.state} takes no arguments; {@code shizuku.package.info} and
+   * {@code shizuku.crash.lines} take exactly one, {@code package}, an Android package name. Nothing that installs, grants or changes anything is here.
    */
-  static final Set<String> SHIZUKU_READ_ONLY = new HashSet<>(Arrays.asList("shizuku.device.state", "shizuku.package.info"));
+  static final Set<String> SHIZUKU_READ_ONLY = new HashSet<>(Arrays.asList("shizuku.device.state", "shizuku.package.info", "shizuku.crash.lines"));
 
   /** Same rule DroidCommand applies before it runs anything ({@code PrivilegedNames.isSafeAndroidName}). */
   private static final java.util.regex.Pattern ANDROID_NAME = java.util.regex.Pattern.compile("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$");
@@ -65,7 +65,7 @@ public final class ActionGate {
   /** Throws IllegalArgumentException (nothing is sent) unless the arguments are exactly what the capability takes. */
   static void validateShizukuArgs(String capability, JSONObject args) {
     int n = args == null ? 0 : args.length();
-    if ("shizuku.package.info".equals(capability)) {
+    if ("shizuku.package.info".equals(capability) || "shizuku.crash.lines".equals(capability)) {
       Object pkg = n == 1 ? args.opt("package") : null;
       if (!(pkg instanceof String) || ((String) pkg).length() < 3 || ((String) pkg).length() > 256 || !ANDROID_NAME.matcher((String) pkg).matches())
         throw new IllegalArgumentException("“" + capability + "” takes one argument, package, an app's package name such as com.example.app. Nothing was sent.");
