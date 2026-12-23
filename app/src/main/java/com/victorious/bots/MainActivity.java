@@ -828,6 +828,7 @@ public final class MainActivity extends Activity implements Host {
     List<JSONObject> items = app.db.rows("SELECT * FROM messages WHERE chat=? AND status!=? ORDER BY id", chatId, ChatHistory.REPLACED);
     List<ChatHistory.Msg> tail = ChatHistory.from(items);
     long retryId = ChatHistory.retryableReplyId(tail), editId = ChatHistory.editableUserId(tail);
+    tailVersions = retryId == 0 ? null : ChatHistory.versions(ChatHistory.from(app.db.rows("SELECT id,role,status,kind FROM messages WHERE chat=? ORDER BY id", chatId)));
     if (editUserId != 0 && editUserId != editId) editUserId = 0;
     if (items.isEmpty()) {
       LinearLayout intro = ui.card(messages);
@@ -984,6 +985,12 @@ public final class MainActivity extends Activity implements Host {
       row.addView(ui.chip("Copy", "Copy this message", () -> copyText(raw, "Message")));
       if (!user && status.equals("done") && Voice.readAloudOn(app.kv)) row.addView(ui.chip("Read aloud", "Read this reply aloud", () -> readAloud(raw)));
       if (id == retryId) row.addView(ui.chip(status.equals("error") ? "Retry" : "Regenerate", status.equals("error") ? "Retry the last message" : "Regenerate this reply", this::retryLast));
+      if (id == retryId && tailVersions != null) {
+        final ChatHistory.Versions v = tailVersions;
+        if (v.current > 0) row.addView(ui.iconButton("‹", "Show the earlier reply", () -> switchVersion(v, v.current - 1)), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+        row.addView(ui.text(v.label(), 11, Ui.MUTED));
+        if (v.current < v.count() - 1) row.addView(ui.iconButton("›", "Show the later reply", () -> switchVersion(v, v.current + 1)), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+      }
       if (id == editId && editUserId != id) row.addView(ui.chip("Edit & resend", "Edit and resend your last message", () -> startEdit(m)));
       bubble.addView(row);
     }
@@ -1047,6 +1054,24 @@ public final class MainActivity extends Activity implements Host {
       return;
     }
     if (!voice.speak(this, app.kv, markdown, msg -> ui.info("Read aloud", msg))) ui.toast("Nothing to read aloud");
+  }
+
+  /** Earlier and later replies of the last exchange (Regenerate / Edit & resend keep them); null when there is one. */
+  private ChatHistory.Versions tailVersions;
+
+  /** Shows another kept version of the last exchange. Nothing is sent, deleted or charged. */
+  private void switchVersion(ChatHistory.Versions v, int target) {
+    if (app.store.pending(chatId)) {
+      ui.toast("Wait for the reply in progress first.");
+      return;
+    }
+    try {
+      ChatHistory.switchTo(app.db, chatId, v, target);
+    } catch (RuntimeException e) {
+      ui.toast("The conversation changed, so nothing was switched.");
+    }
+    editUserId = 0;
+    render();
   }
 
   /** Regenerate / retry: re-ask the last user message and replace the last reply; nothing changes until the send goes ahead. */
