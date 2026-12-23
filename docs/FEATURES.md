@@ -7,6 +7,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 | Feature | Where | Notes |
 |---|---|---|
 | Create and edit bots | Bots tab, bot editor | Name, description, instructions, symbol and optional avatar image. |
+| Prompt variables | Bot editor → Instructions | `{{date}}`, `{{time}}`, `{{weekday}}`, `{{datetime}}`, `{{model}}` and `{{bot}}` in a bot's instructions are filled in from the phone's clock, the model asked for and the bot's name each time a message is sent. Only the bot's own instructions; memory, files and history are never expanded. |
 | Starter bots | Bots tab | Chief of Staff, Android Engineer, QA Auditor and Knowledge Keeper. |
 | Separate conversations | Chat screen | Each conversation is stored on the phone. Unsent composer text is kept per conversation. |
 | Chat through DroidCommand AI | Chat screen | Same-phone `COMPANION_ASSIST` text replies. See [How it pairs with DroidCommand AI](../README.md#how-it-pairs-with-droidcommand-ai). |

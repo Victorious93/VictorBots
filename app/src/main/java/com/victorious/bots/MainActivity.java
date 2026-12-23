@@ -572,6 +572,7 @@ public final class MainActivity extends Activity implements Host {
     EditText name = ui.field(form, "Name", draft != null ? draft.name : b.optString("name"), false), description = ui.field(form, "Description", draft != null ? draft.description : b.optString("description"), false),
         icon = ui.field(form, "Avatar symbol", draft != null ? draft.avatar : b.optString("avatar", "✦"), false), instructions = ui.field(form, "Instructions", draft != null ? draft.instructions : b.optString("instructions"), true);
     instructions.setMinLines(5);
+    form.addView(ui.text(PromptVars.HINT, 12, Ui.MUTED));
     EditText project = ui.field(form, "Project (bots with the same project can share project memory when you allow it)", draft != null ? draft.project : b.optString("project"), false);
     List<Profile> all = app.profiles.all();
     String[] pn = new String[all.size() + 1];
@@ -1476,7 +1477,7 @@ public final class MainActivity extends Activity implements Host {
     if (dcaBusy()) throw new IllegalStateException("A DroidCommand request is already pending. Finish it or stop waiting in its conversation first.");
     DcaBridge.verify(this, prefs.getString("pin", DcaBridge.DEBUG_PIN));
     final String asked = bot.optString("dca_model");
-    List<Rules.Turn> turns = Rules.context(app.store.history(chatId, replace == null ? null : replace.ids), bot.optString("instructions") + Memory.block(app.memory.retrieve(botId, bot.optString("project"), text, app.memory.budgetTokens(), 3.0)), text);
+    List<Rules.Turn> turns = Rules.context(app.store.history(chatId, replace == null ? null : replace.ids), PromptVars.expand(bot.optString("instructions"), bot.optString("name"), asked) + Memory.block(app.memory.retrieve(botId, bot.optString("project"), text, app.memory.budgetTokens(), 3.0)), text);
     Intent request = DcaBridge.request(turns, asked);
     String modelLine = asked.isEmpty() ? "DroidCommand decides which model and where text goes." : "This bot asks DroidCommand for the model “" + dcaCache().labelOrId(asked) + "”; DroidCommand decides where text goes and may refuse.";
     OutsideContent.Taint outsideDca = OutsideContent.of(app.db, app.kv, chatId, input);
