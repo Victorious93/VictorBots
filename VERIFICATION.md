@@ -5,6 +5,7 @@
 New `PromptVars` expands `{{date}}`, `{{time}}`, `{{weekday}}`, `{{datetime}}`, `{{model}}` and `{{bot}}`/`{{char}}` in the bot's own instructions when `PromptBuilder` builds a request and on the DroidCommand path in `MainActivity`. The bot editor shows a one-line hint. No schema change; the stored instructions are unchanged.
 * Ran: `bash scripts/test-jvm.sh` with JDK 17 (see the PR for counts; `PromptVarsTest` 36 passed: fixed clock in two zones and a half-hour offset, unknown and malformed names left alone, `$` and backslash copied literally, no second expansion, and the real `PromptBuilder` over SQLite expanding only the instructions, never the summary, extra system text, the message, attachments or history).
 * Not run: no SDK build locally (CI builds the APK), no device, no live provider.
+
 ## Third read-only Shizuku diagnostic: recent crashes of one app — 2026-12-23
 
 `ActionGate.SHIZUKU_READ_ONLY` now also holds `shizuku.crash.lines` (droidcommand-AI's crash lines capability), with the same single `package` argument rule as app info.
@@ -77,6 +78,7 @@ New `tests/jvm/ChatImagesFormatsTest.java` (27 checks). `ChatImagesTest` covers 
 
 * Ran: `bash scripts/test-jvm.sh` (68 suites, 0 failed) on top of `10abd7e`; `PickerIoTest` now 15 checks (6 new: parse and preview in `read`, nothing decoded in `onFile` or the review, create's save and avatar inside `offMain`, the double-tap guard, `creating` cleared on success and on failure), `CharacterCardTest` 99 checks unchanged.
 * Not run: no emulator, device or Android build here (CI builds the APK). No card was imported on a phone.
+
 ## Markdown link-target edge cases (tests only) — 2026-12-17
 
 New `tests/jvm/MarkdownUrlTest.java` (34 checks). `Markdown.safeUrl`, `hostOf` and the mismatch flag had a list of hostile targets in `MarkdownTest`; this adds the boundaries it did not pin. Covered: port 1 and 65535 allowed, 0, 65536, six digits and a signed port refused; IPv6 literals (with and without a port, missing bracket, text after the bracket, empty port, port 0); where the authority ends (query or fragment directly after the host, `@` after the path or in the query is not credentials, trailing-dot host, empty host with a port, `https:` alone, null and blank, trimming); `hostOf` for IPv6 and stopping at `?` and `#`; the mismatch flag (subdomain trick, label with a path, same host with another port or case, sentence labels, a flagged link is still a link, a refused target is never a link). No production code changed.
@@ -114,6 +116,7 @@ New `tests/jvm/MemoryAssistantParseTest.java` (17 checks). `parseFacts` (model r
 
 * Ran: `bash scripts/test-jvm.sh` (68 suites, 0 failed, on top of #124), including the new `PickerIoTest` (9 source checks). `CharacterCardTest`'s bounded-read check now names the new variable; its meaning is unchanged.
 * Not run: no emulator, device or Android build here (CI builds the APK). None of these pickers was opened. Still on the UI thread: making a bot from a character card with its image as the avatar (one decode of a card PNG at **Create this bot**).
+
 ## Earlier attachments in follow-up questions (no schema change) — 2026-12-16
 
 New `ChatImages.java` (pure Java) and `ChatImageFiles.java` (Android, `files/chat-images`): an image you attach is stored privately after it is sent (in the background), with its file name in the existing, unused `attachments.path` column. `PromptBuilder` now rebuilds your earlier messages with what was attached to them: text files as quoted untrusted data, and, with `withImages(...)` on a profile with image input on, up to the 4 newest earlier images (the model is told when an image is not included). `Rules.plan` charges 1,500 tokens per earlier image, so a small context window keeps fewer. **Edit & resend** re-attaches stored images. Unreferenced files are pruned at app start. Images are never exported or backed up.
@@ -188,12 +191,14 @@ New `McpTools.java` (pure Java: server settings, per-bot grants, a Streamable HT
 
 * Ran: `bash scripts/test-jvm.sh` (60 suites, 0 failed, on top of the web search and file intake merges), including the new `RichReplyTest` (85 checks: tables with alignment, inline styles, prices, short and long rows, escaped pipes, row and column caps, fence boundary; quotes, rules, task lists, strikethrough; inline and display maths, price safety, escapes, unclosed and trailing cases; `MathText` conversions and bounded deep input; `Highlight` per language, keyword-named members, escapes, unknown language, size cap, ordered tokens; view source checks). The existing `MarkdownTest` (134) and `ThemeTest` are unchanged and green.
 * Not run: no emulator, device or Android build in this environment (CI builds the APK). The new views were never drawn: table widths, the quote bar, colour contrast of highlighted code and how serif italic maths looks on a phone are unverified. Maths is approximated with Unicode, not typeset; matrices and aligned equations show as their raw rows. No TalkBack run.
+
 ## Background file reading and image shrinking (no schema change) — 2026-12-15
 
 `MainActivity.handleAttach` now reads picked files on a background thread (`app.runAsync`) and adds them on the UI thread; sending waits while files are being read, and results for a conversation you left, or after the screen closed, are dropped. `Attachments.read(name, in, shrinker)` reads a photo whole up to 24 MB and hands it to the new `ImageShrink` (Android: power-of-two decode, EXIF orientation, scale to 1,568 px on the long side, re-encode; PNG stays PNG when it fits, otherwise JPEG 85 then 70). The result must be a real image under the 4 MB send limit. Callers without a shrinker keep the old 4 MB rule.
 
 * Ran: `bash scripts/test-jvm.sh` (58 suites, 0 failed), including the new `AttachIntakeTest` (42 checks: fit and sample-size geometry; a 9 MB photo read whole, shrunk, with the picked file's size and checksum kept; small images still re-encoded; 24 MB limit; shrinker output over 4 MB or not an image refused for big sources; undecodable or crashing decoder; no-shrinker behaviour unchanged; text and logs unaffected; source checks that reading runs inside `app.runAsync`, pending files are added on the UI thread, late results are dropped and send waits). `RoutineAttachTest` unchanged and green.
 * Not run: no emulator, device or Android build in this environment (CI builds the APK). `ImageShrink` never ran: no real photo was decoded, rotated or re-encoded, so output sizes, EXIF handling on real camera files and memory use on a phone are unverified. Whether removing metadata removed everything was not checked on a real file. Avatar import, backup import and card import still read on the UI thread (unchanged; up to 8 MB, the backup limit and the card limit). Attachments picked just before a screen rotation are dropped (the pending list was never kept across rotation).
+
 ## Web search tool (no schema change) — 2026-12-15
 
 New `WebSearch.java` (pure Java: engine settings, policy per call, HTTPS client, result formatting, `WebSearch.Routing`); `BotApp` routes model tool calls through `WebSearch.Routing`; `MoreScreens` gets a **More → Web search** screen and keeps the reserved `phone-web` switch out of the runner connector lists; `MainActivity`'s send dialog names the search engine. `GatewayTest`'s network-client allow-list gains `WebSearch.java` (it sends a search query, never a model request).
