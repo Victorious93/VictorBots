@@ -15,6 +15,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 | Per-bot and per-chat provider | Bot editor, chat menu | A bot inherits the default profile or picks its own profile and model; a chat can switch provider. |
 | Markdown replies | Chat and team chats | Small subset: bold, italic, inline code, code blocks, lists, headings, `http`/`https` links. No HTML. |
 | Copy, Regenerate, Edit and resend | Chat screen | Replaced messages stay hidden on the phone and leave later prompts. |
+| Reply versions | Chat screen, last reply: ‹ Reply 2 of 3 › | Switch between the versions of the last exchange that Regenerate or Edit & resend kept. Nothing is sent or deleted; the shown version is what later prompts and search use. Direct chats only. |
 | Context budget | Chat screen | Token-aware budget per profile; omitted turns are counted and shown. |
 | Attachments | Paperclip in the chat | Text, source, logs and images through the document picker, with size and type limits. |
 

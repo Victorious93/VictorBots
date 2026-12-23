@@ -8,6 +8,9 @@
 ### Added (Anthropic and Google Gemini provider presets; no schema change)
 - **Two more presets in More → Providers → Add a cloud provider → Preset:** Anthropic (Claude, through Anthropic's OpenAI compatibility layer) and Google Gemini (Google's OpenAI compatibility endpoint). Each fills only the base URL, checked against the provider's own page on 23 December 2026, with example model IDs as hints. The Anthropic note says to leave temperature and top_p blank, because newer Claude models refuse other values there. Tests: `tests/jvm/ProviderPresetTest.java`. *Unit-tested only; no live provider or device run.*
 
+### Added (reply versions; no schema change)
+- **Switch between versions of the last reply.** Regenerate and Edit & resend already kept the replaced messages hidden; the last reply of a direct chat now shows **‹ Reply 2 of 3 ›** to show an earlier or later version of that last exchange. One transaction hides the shown version and shows the chosen one, after checking the screen is not stale; nothing is sent, deleted or charged, and chat search follows through the existing index triggers. Versions that ended in an error or hold a notice are not offered; a pending reply blocks switching. Code: `ChatHistory.versions`/`switchTo`, `MainActivity`. Tests: `tests/jvm/ReplyVersionsTest.java`. *Unit-tested only; not run on a device.*
+
 ### Added (second read-only Shizuku diagnostic; no schema change)
 - **`shizuku.package.info` can now be sent through DroidCommand.** Reads a short summary of one app you name (version, SDK levels, install and update times, installer, per-user state). Same conditions as the device state check, plus exactly one argument, `package`, checked against DroidCommand's package-name rule before sending. The job's OK text names the app. Tests: `tests/jvm/ActionGateTest.java` (+17). *JVM-tested; never run on a phone.*
 
