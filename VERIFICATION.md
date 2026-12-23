@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Second read-only Shizuku diagnostic: app info for one app — 2026-12-22
+
+`ActionGate.SHIZUKU_READ_ONLY` now also holds `shizuku.package.info` (droidcommand-AI's app info capability). It is sent under the same conditions as the device state check, and only with exactly one argument, `package`, a text value that passes the same package-name rule DroidCommand applies (`PrivilegedNames.isSafeAndroidName`). The job's OK text names the app. The tier screen's note lists both checks.
+* Ran: `ActionGateTest` (100 passed, 0 failed, +17: sent once with only the package argument; missing, unsafe, extra, misnamed and non-text package arguments refused before sending) and `TiersTest` (42 passed), compiled by hand as before (SQLite suites and the SDK build not run locally; CI runs them).
+* Not tested: any phone, or against a real DroidCommand build.
+
 ## First privileged action: read-only Shizuku device state — 2026-12-22
 
 `ActionGate` now sends one privileged capability, `shizuku.device.state` (droidcommand-AI PR #540), and only when all of these hold: the owner's Shizuku tier switch is on, DroidCommand's last tier report is fresh and says Shizuku is `available`, and the request has no arguments. Every other Shizuku action (for example `shizuku.package.grant`) and every root action is still refused as unavailable with the reason "only sends named read-only diagnostics". The job's OK text in `JobsScreen` adds that it needs the tier and only reads. DroidCommand still shows its own Allow screen.
