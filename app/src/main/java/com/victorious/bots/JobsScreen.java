@@ -421,9 +421,13 @@ final class JobsScreen {
         ui.info("Not sent", pre.reason);
         return;
       }
-      String pkg = new JSONObject(j.args == null || j.args.isEmpty() ? "{}" : j.args).optString("package", "");
+      JSONObject jobArgs = new JSONObject(j.args == null || j.args.isEmpty() ? "{}" : j.args);
+      String pkg = jobArgs.optString("package", "");
       String needs = ActionGate.isSendablePrivileged(j.tool) && pre.tier != null
-          ? (pkg.isEmpty() ? "" : " It reads app “" + pkg + "”.") + " It needs the " + pre.tier.label + " tier and only reads; it changes nothing on your phone." : "";
+          ? (pkg.isEmpty() ? "" : " It reads app “" + pkg + "”.") + " It needs the " + pre.tier.label + " tier and only reads; it changes nothing on your phone."
+          : ActionGate.isChangingPrivileged(j.tool) && pre.tier != null
+              ? " This installs app “" + pkg + "” on your phone (SHA-256 " + jobArgs.optString("sha256", "") + "). It needs the " + pre.tier.label
+                  + " tier. DroidCommand asks you to pick the APK file and turns Allow on only if the file matches." : "";
       ui.confirm("Ask DroidCommand to run this?", "VictorBots sends capability “" + j.tool + "” (request " + j.requestId.substring(0, 8) + "…) to DroidCommand." + needs + " DroidCommand shows you the exact request and runs it only if you tap Allow there. The request expires in 2 minutes. If DroidCommand has no execution contract installed, it refuses and nothing runs.", "Send", () -> {
         android.content.SharedPreferences sp = h.act().getSharedPreferences("settings", 0);
         try {

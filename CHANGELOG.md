@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (first changing Shizuku action: APK install request; no schema change)
+- **`shizuku.apk.install` can now be sent through DroidCommand.** Takes exactly `package` and `sha256`; VictorBots never sends a file. DroidCommand asks you to pick the APK, checks its SHA-256 and package, and installs only after your Allow. The job's OK text says what it installs. Tests: `tests/jvm/ActionGateTest.java` (+19). *JVM-tested; never run on a phone.*
+
 ### Added (character card lorebooks as memory suggestions; no schema change)
 - **Character card import now keeps the lorebook.** Each enabled entry of a card's `character_book` (V2 and V3) becomes one or more short facts (keys first, split at sentence ends, at most four facts per entry, 100 entries and 200 facts per card) that are added to the new bot's memory as **suggestions** after Create. A suggestion never reaches a prompt until the owner taps Accept; the review lists every fact and a switch can leave them out. Trigger rules, order and depth are not imported, and the review says so. Memory shows these as "from a character card". Code: `CharacterCard`, `CardScreen`, `Memory`. Tests: `tests/jvm/CardLorebookTest.java`. *Unit-tested only; not run on a device.*
 
