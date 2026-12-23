@@ -60,6 +60,7 @@ public final class ActionGateTest {
     T.eq("  nothing sent", 0, rec.sent.size());
     T.eq("root action refused too", ActionGate.Verdict.REFUSED, gate.execute(rec, "req-0002-abcd", "root.file.read", noArgs, "x").verdict);
     T.eq("read-only shizuku diagnostic refused with the switch off", ActionGate.Verdict.REFUSED, gate.execute(rec, "req-0002-state", "shizuku.device.state", noArgs, "x").verdict);
+    T.eq("apk install refused with the switch off", ActionGate.Verdict.REFUSED, gate.execute(rec, "req-0002-apk", "shizuku.apk.install", new JSONObject().put("package", "com.example.app").put("sha256", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"), "x").verdict);
     T.eq("unknown capability is not sent", ActionGate.Verdict.REFUSED, gate.execute(rec, "req-0003-abcd", "something.new", noArgs, "x").verdict);
     T.eq("  still nothing sent", 0, rec.sent.size());
 
@@ -154,6 +155,36 @@ public final class ActionGateTest {
     }
     T.check("  crash lines with an unsafe package is refused", crashBad);
     T.eq("  still three requests", 3, rec.sent.size());
+    // APK install takes exactly a package and a lower-case SHA-256, never a file or path.
+    String apkSha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    r = gate.execute(rec, "req-0005-apk", "shizuku.apk.install", new JSONObject().put("package", "com.example.app").put("sha256", apkSha), "install");
+    T.eq("apk install is sent with a package and sha256", ActionGate.Verdict.SENT, r.verdict);
+    T.eq("  now four requests", 4, rec.sent.size());
+    JSONObject apkReq = new JSONObject(rec.sent.get(3));
+    T.eq("  apk install capability", "shizuku.apk.install", apkReq.getString("capability"));
+    T.eq("  exactly two arguments", 2, apkReq.getJSONObject("args").length());
+    T.eq("  the sha256 as given", apkSha, apkReq.getJSONObject("args").getString("sha256"));
+    T.check("  install is a changing action, not a read-only one", ActionGate.isChangingPrivileged("shizuku.apk.install") && !ActionGate.isSendablePrivileged("shizuku.apk.install"));
+    T.check("  no other changing action is sendable", !ActionGate.isChangingPrivileged("shizuku.package.grant") && !ActionGate.isChangingPrivileged("root.file.read"));
+    JSONObject[] badApkArgs = {
+        new JSONObject().put("package", "com.example.app"),
+        new JSONObject().put("sha256", apkSha),
+        new JSONObject().put("package", "com.example.app").put("sha256", apkSha.toUpperCase(Locale.ROOT)),
+        new JSONObject().put("package", "com.example.app").put("sha256", apkSha.substring(1)),
+        new JSONObject().put("package", "com.example.app; id").put("sha256", apkSha),
+        new JSONObject().put("package", "com.example.app").put("sha256", apkSha).put("apk_path", "/sdcard/x.apk"),
+        new JSONObject().put("package", "com.example.app").put("sha256", 42),
+    };
+    int apkRefused = 0;
+    for (JSONObject bad : badApkArgs) {
+      try {
+        gate.execute(rec, "req-0005-apkbad" + apkRefused, "shizuku.apk.install", bad, "x");
+      } catch (IllegalArgumentException e) {
+        apkRefused++;
+      }
+    }
+    T.eq("  missing, malformed, extra or path arguments are refused before sending", badApkArgs.length, apkRefused);
+    T.eq("  still four requests", 4, rec.sent.size());
     rec.sent.clear();
     T.eq("a stale report makes the diagnostic unavailable again", ActionGate.Verdict.UNAVAILABLE,
         new ActionGate(kv, new AuditLog(kv, () -> now), () -> now + Tiers.FRESH_MS + 1).execute(rec, "req-0005-old", "shizuku.device.state", noArgs, "x").verdict);
