@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (third read-only Shizuku diagnostic; no schema change)
+- **`shizuku.crash.lines` can now be sent through DroidCommand.** Reads the last few Java crashes of one app you name (at most 3, bounded by DroidCommand). Same conditions and the same single `package` argument rule as app info. Tests: `tests/jvm/ActionGateTest.java` (+9). *JVM-tested; never run on a phone.*
+
 ### Added (Anthropic and Google Gemini provider presets; no schema change)
 - **Two more presets in More → Providers → Add a cloud provider → Preset:** Anthropic (Claude, through Anthropic's OpenAI compatibility layer) and Google Gemini (Google's OpenAI compatibility endpoint). Each fills only the base URL, checked against the provider's own page on 23 December 2026, with example model IDs as hints. The Anthropic note says to leave temperature and top_p blank, because newer Claude models refuse other values there. Tests: `tests/jvm/ProviderPresetTest.java`. *Unit-tested only; no live provider or device run.*
 
