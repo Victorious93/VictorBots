@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## MessengerComms structure guard (test only) — 2026-12-23
+
+New `MessengerCommsTest` source-scans `MessengerComms` (the COMPANION_COMMS transport, which uses `android.*` and so cannot run in the JVM suite) and the manifest against the AGENTS.md 0.4.0 rules: `DcaBridge.verify` runs before the single `bindService`, the bind is restricted to droidcommand-AI's package, the reply handler accepts only that package's `sendingUid` and the result type, no main-thread use, unbind after any bind call, no broadcast/startService path, no COMPANION_COMMS component in the manifest, the only exported service is the Quick Settings tile, and the transport is constructed in exactly two places. No behaviour change.
+* Ran: `bash scripts/test-jvm.sh MessengerCommsTest` with JDK 17 (16 passed, 0 failed). The full suite was not re-run (it exceeded this session's time limit); CI runs it.
+* Not run: Android compile, instrumentation tests, a device, a real droidcommand-AI. This guards structure only; it does not prove the transport works.
+
 ## First changing Shizuku action: APK install request — 2026-12-23
 
 `ActionGate.SHIZUKU_CHANGING` holds `shizuku.apk.install` (droidcommand-AI #543). It is sent under the same conditions as the read-only checks (Shizuku switch on, a fresh `available` report) and only with exactly `package` and a 64-character lower-case `sha256`; VictorBots never sends a file or path. The job's OK text says it installs the named app, gives the SHA-256, and that DroidCommand asks for the file and checks it.
