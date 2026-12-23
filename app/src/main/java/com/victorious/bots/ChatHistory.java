@@ -182,6 +182,93 @@ public final class ChatHistory {
     });
   }
 
+  /**
+   * The versions of the conversation's last exchange: the current one and every earlier one that Regenerate or Edit &
+   * resend replaced. Only the tail of a direct chat can have versions, because only the tail can be replaced; every
+   * replaced message after the last visible message before the tail's user message is an earlier version of it. A
+   * version is the owner's message and one or more bot replies. Versions that ended in a failure notice or hold a
+   * notice are left out (they stay hidden). Null when there is nothing to switch to or something is pending.
+   */
+  public static final class Versions {
+    /** Message ids of each version, oldest version first, each oldest message first. */
+    public final List<List<Long>> groups;
+    /** Index in {@link #groups} of the version now shown. */
+    public final int current;
+
+    Versions(List<List<Long>> groups, int current) {
+      this.groups = groups;
+      this.current = current;
+    }
+
+    public int count() {
+      return groups.size();
+    }
+
+    /** "Reply 2 of 3". */
+    public String label() {
+      return "Reply " + (current + 1) + " of " + groups.size();
+    }
+  }
+
+  public static Versions versions(List<Msg> all) {
+    List<Msg> vis = visible(all);
+    int u = tailUser(vis);
+    if (u < 0 || u == vis.size() - 1) return null;
+    long boundary = u == 0 ? 0 : vis.get(u - 1).id;
+    List<Long> currentIds = idsFrom(vis, u);
+    List<List<Long>> groups = new ArrayList<>();
+    List<Msg> run = null;
+    for (Msg m : all) {
+      if (m.id <= boundary || !m.status.equals(REPLACED)) continue;
+      if (m.role.equals("user")) {
+        if (run != null) addVersion(groups, run);
+        run = new ArrayList<>();
+      }
+      if (run != null) run.add(m);
+    }
+    if (run != null) addVersion(groups, run);
+    if (groups.isEmpty()) return null;
+    groups.add(currentIds);
+    java.util.Collections.sort(groups, (x, y) -> Long.compare(x.get(0), y.get(0)));
+    return new Versions(groups, groups.indexOf(currentIds));
+  }
+
+  private static void addVersion(List<List<Long>> groups, List<Msg> run) {
+    if (run.size() < 2) return;
+    List<Long> ids = new ArrayList<>();
+    for (int k = 0; k < run.size(); k++) {
+      Msg m = run.get(k);
+      if (k > 0 && (!m.role.equals("assistant") || m.kind.equals("notice"))) return;
+      ids.add(m.id);
+    }
+    groups.add(ids);
+  }
+
+  /**
+   * Shows version {@code target} of the last exchange instead of the current one, in one transaction: the current
+   * version's messages become replaced and the chosen version's messages are finished again. Throws, and changes
+   * nothing, when the conversation is no longer the one the screen showed ({@code expected}), so a stale screen can
+   * never hide or restore the wrong messages. Nothing is sent or deleted.
+   */
+  public static void switchTo(final Db db, final long chat, final Versions expected, final int target) {
+    if (expected == null || target < 0 || target >= expected.count() || target == expected.current)
+      throw new IllegalArgumentException("That reply version is not available.");
+    db.tx(() -> {
+      Versions now = versions(from(db.rows("SELECT id,role,status,kind FROM messages WHERE chat=? ORDER BY id", chat)));
+      if (now == null || now.current != expected.current || !now.groups.equals(expected.groups))
+        throw new IllegalStateException("The conversation changed; nothing was switched.");
+      for (long id : now.groups.get(now.current)) {
+        int n = db.update("UPDATE messages SET status=? WHERE id=? AND chat=? AND status IN ('done','error')", REPLACED, id, chat);
+        if (n != 1) throw new IllegalStateException("The conversation changed; nothing was switched.");
+      }
+      for (long id : now.groups.get(target)) {
+        int n = db.update("UPDATE messages SET status='done' WHERE id=? AND chat=? AND status=? AND role IN ('user','assistant')", id, chat, REPLACED);
+        if (n != 1) throw new IllegalStateException("The conversation changed; nothing was switched.");
+      }
+      return null;
+    });
+  }
+
   /** SQL fragment excluding ids from a history query; ids are numeric so it is injection-safe. */
   public static String notIn(Collection<Long> ids) {
     if (ids == null || ids.isEmpty()) return "";

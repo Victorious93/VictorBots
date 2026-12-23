@@ -48,7 +48,7 @@ Real captures of the 0.2.0 debug build (built with `scripts/build-sdk.sh`, fresh
 - **Memory, skills and files.** Per-bot memory you can edit, search and delete; saved workflows; attachments through the document picker.
 - **Model settings per bot.** Optional temperature, top_p, max_tokens and penalties for HTTPS providers; blank means the provider default and nothing is sent. DroidCommand picks its own.
 - **Chat search.** Search every bot and team chat, or one chat; results show the bot, a highlighted snippet and the time, and a tap opens the chat at that message.
-- **Readable replies.** Markdown with tables, quotes, task lists, strikethrough, coloured code and maths shown as readable symbols, Copy buttons, Regenerate / Retry, and Edit and resend.
+- **Readable replies.** Markdown with tables, quotes, task lists, strikethrough, coloured code and maths shown as readable symbols, Copy buttons, Regenerate / Retry, Edit and resend, and ‹ › to switch between kept versions of the last reply.
 - **Bot packs.** Install bots from the official `Victorious93/victorbots-packs` store or a public GitHub repository, after a review screen.
 - **Character cards.** Import a Character Card (V1, V2 or simple V3) from a `.json` or `.png` file, or pasted JSON, as a bot. You review every field before it is created; the card image can become the avatar if you choose.
 - **Routines, widget and quick-ask.** Opt-in scheduled routines (off until you switch them on), a home-screen widget, a launcher shortcut and a Quick Settings tile that open a bot's chat. Select text in any app and choose **Ask a bot**, or share plain text to it, to start a draft in a bot's chat (you press Send).

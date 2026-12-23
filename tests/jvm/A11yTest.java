@@ -68,7 +68,7 @@ public final class A11yTest {
       }
     }
     T.check("plain buttons were scanned", plainCalls > 50);
-    T.eq("icon buttons found (back x2, provider, menu x2, attach, dictate x2)", 8, iconCalls);
+    T.eq("icon buttons found (back x2, provider, menu x2, attach, dictate x2, earlier and later reply)", 10, iconCalls);
     T.eq("image views found (avatar, pack avatar, artifact preview, character card image)", 4, images);
 
     // the guard really guards: a glyph-only plain button is detected by the same pattern
