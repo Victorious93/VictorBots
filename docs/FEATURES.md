@@ -42,6 +42,8 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 |---|---|---|
 | Jobs | Jobs tab | States come from the backend (PC runner or DroidCommand). Uncertain sends become "outcome unknown" and are never repeated automatically. |
 | PC runner | `pc-runner/` | Optional authenticated HTTPS service on your PC: explicit workspaces, owner-defined commands, approvals, cancellation, routines. |
+| Web search | More → Web search | A free engine (Tavily keyless, Tavily with your own free key, or your own SearXNG), switched on per bot. The bot's model may search during chats you start, on a profile with tool calls on. Results are outside content. See the [README](../README.md#features-in-detail). |
+| MCP servers on the phone | More → MCP servers on this phone | Streamable HTTP or older HTTP+SSE servers, optional bearer token or OAuth sign-in, granted per bot; each tool call can ask first. Results are outside content. |
 | Routines | More → Routines | Opt-in, created switched off. Templates: Morning brief, Evening wrap-up, Weekly review. Optional completion notifications. |
 | Widget, shortcut, tile | Home screen, launcher, Quick Settings | Open a bot's chat with the keyboard up. Nothing is sent until you press Send. |
 | Share text to a bot, Ask a bot | Share sheet and the text-selection menu in other apps | Plain text only. Pick a bot and the text opens in its chat as an unsent draft (optional quote format). Cut at one message with a visible notice; never sent, logged or written back. See [MANUAL](../MANUAL.md). |
@@ -67,7 +69,7 @@ Writing-style profiles from your own messages, per-conversation bot assignment, 
 
 ## Not included
 
-- On-device models, web search and phone control: these belong to DroidCommand AI.
+- On-device models and phone control: these belong to DroidCommand AI. (Web search and MCP servers are in VictorBots; see Work and automation.)
 - Root, shell or accessibility automation in VictorBots.
 - Privileged DroidCommand phone actions with two confirmations (planned).
 - Remote or cross-device pairing.
