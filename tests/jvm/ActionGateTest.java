@@ -134,6 +134,26 @@ public final class ActionGateTest {
     }
     T.check("  a non-text package is refused", nonString);
     T.eq("  still two requests", 2, rec.sent.size());
+    // Crash lines takes the same single package argument.
+    r = gate.execute(rec, "req-0005-crash", "shizuku.crash.lines", new JSONObject().put("package", "com.example.app"), "recent crashes");
+    T.eq("crash lines diagnostic is sent with a package name", ActionGate.Verdict.SENT, r.verdict);
+    T.eq("  now three requests", 3, rec.sent.size());
+    T.eq("  crash lines capability", "shizuku.crash.lines", new JSONObject(rec.sent.get(2)).getString("capability"));
+    boolean crashNoArg = false;
+    try {
+      gate.execute(rec, "req-0005-crash-none", "shizuku.crash.lines", noArgs, "x");
+    } catch (IllegalArgumentException e) {
+      crashNoArg = true;
+    }
+    T.check("  crash lines without a package is refused", crashNoArg);
+    boolean crashBad = false;
+    try {
+      gate.execute(rec, "req-0005-crash-bad", "shizuku.crash.lines", new JSONObject().put("package", "a.b; logcat"), "x");
+    } catch (IllegalArgumentException e) {
+      crashBad = true;
+    }
+    T.check("  crash lines with an unsafe package is refused", crashBad);
+    T.eq("  still three requests", 3, rec.sent.size());
     rec.sent.clear();
     T.eq("a stale report makes the diagnostic unavailable again", ActionGate.Verdict.UNAVAILABLE,
         new ActionGate(kv, new AuditLog(kv, () -> now), () -> now + Tiers.FRESH_MS + 1).execute(rec, "req-0005-old", "shizuku.device.state", noArgs, "x").verdict);
