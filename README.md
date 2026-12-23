@@ -202,7 +202,7 @@ The full proposal, with what is built, the open questions and the suggested pull
 
 **Planned, not built:**
 
-- DroidCommand phone actions with two OKs (VictorBots confirmation, then DroidCommand's Allow screen). `ActionGate` sends two read-only Shizuku diagnostics (`shizuku.device.state` and `shizuku.package.info`, built, never run on a phone); crash lines, APK install and permission changes come next, in that order, and need new named capabilities in droidcommand-AI first.
+- DroidCommand phone actions with two OKs (VictorBots confirmation, then DroidCommand's Allow screen). `ActionGate` sends three read-only Shizuku diagnostics (`shizuku.device.state`, `shizuku.package.info` and `shizuku.crash.lines`, built, never run on a phone); APK install and then permission changes come next, and need new named capabilities in droidcommand-AI first.
 - A real TalkBack review (only a static label audit exists), and sharing binary artifact files (only text artifacts can be shared, through the share sheet; images and APKs use *Save a copy…*, because sharing a file would need a content provider VictorBots does not have).
 
 **Built, not released, never run on a device:** voice (dictation through the system recognizer and per-reply read-aloud, both off by default, in direct and team chats), static screen-reader labels on icon-only buttons, bot packs (official store, GitHub install, clone/publish as PR, avatars), per-bot folders and Share to…, per-chat provider switch, per-bot DroidCommand model picker (written against droidcommand-AI PR #397, merged 3 December 2026; never tried against a real DroidCommand), capability tiers display, `ActionGate` and the audit log, widget / launcher shortcut / Quick Settings tile, routine templates and notifications.

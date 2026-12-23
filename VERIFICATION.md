@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Third read-only Shizuku diagnostic: recent crashes of one app — 2026-12-23
+
+`ActionGate.SHIZUKU_READ_ONLY` now also holds `shizuku.crash.lines` (droidcommand-AI's crash lines capability), with the same single `package` argument rule as app info.
+* Ran: `ActionGateTest` (109 passed, 0 failed, +9: sent once with a package; no package and an unsafe package refused before sending) and `TiersTest` (42 passed), compiled by hand as before. CI runs the full suite.
+* Not tested: any phone, or against a real DroidCommand build.
+
 ## Anthropic (Claude) and Google Gemini provider presets — 2026-12-23
 
 Two presets added to `ProviderPresets`: Anthropic (`https://api.anthropic.com/v1`, Anthropic's OpenAI SDK compatibility layer) and Google Gemini (`https://generativelanguage.googleapis.com/v1beta/openai`). Addresses and example model IDs were read from each provider's own page on 23 December 2026 (platform.claude.com/docs/en/api/openai-sdk, ai.google.dev/gemini-api/docs/openai). The Anthropic note says the layer is meant for testing, that temperature and top_p should stay blank, and that Discover models may list nothing. No other code changed; no schema change.
