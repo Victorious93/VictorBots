@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (prompt variables; no schema change)
+- **Prompt variables in a bot's instructions:** `{{date}}`, `{{time}}`, `{{weekday}}`, `{{datetime}}`, `{{model}}` and `{{bot}}`/`{{char}}`, filled in from the phone's clock, the model asked for and the bot's name each time a request is built (`PromptBuilder` for HTTPS, team and routine requests, and the DroidCommand path). Only the bot's own instructions are expanded; memory, summaries, attachments, history and tool results never are. `{{datetime}}` gives the UTC offset, never the time zone's name. The bot editor shows the list. Code: `PromptVars`. Tests: `tests/jvm/PromptVarsTest.java`. *Unit-tested only; not run on a device.*
+
 ### Added (second read-only Shizuku diagnostic; no schema change)
 - **`shizuku.package.info` can now be sent through DroidCommand.** Reads a short summary of one app you name (version, SDK levels, install and update times, installer, per-user state). Same conditions as the device state check, plus exactly one argument, `package`, checked against DroidCommand's package-name rule before sending. The job's OK text names the app. Tests: `tests/jvm/ActionGateTest.java` (+17). *JVM-tested; never run on a phone.*
 
