@@ -19,8 +19,9 @@ import org.json.JSONObject;
  *
  * <p>Pure Java. It reads a card from JSON text or from a PNG's tEXt/iTXt chunk ("chara", or "ccv3" for V3, holding
  * base64 JSON), cleans every field, and maps it to a VictorBots bot DRAFT. Nothing is saved here: the review screen
- * shows the draft and the owner decides. Nothing in a card is executed, fetched or logged. Lorebooks, assets and
- * extensions are not imported (the review lists what was left out).
+ * shows the draft and the owner decides. Nothing in a card is executed, fetched or logged. A lorebook's entries are
+ * offered as memory SUGGESTIONS for the new bot ({@link #lore}): inert until the owner accepts each one. Lorebook
+ * settings (triggers, ordering, depth), assets and extensions are not imported (the review lists what was left out).
  *
  * <p>The PNG reader checks the signature, never reads past the buffer, limits chunk size and count, stops at IEND
  * and refuses a file without IEND. Chunk CRCs are not checked; the text still has to be valid base64, UTF-8 and JSON.
@@ -36,6 +37,10 @@ public final class CharacterCard {
   public static final int FIELD_MAX = 32_000;
   public static final int NAME_MAX = 80, DESCRIPTION_MAX = 240, MAX_TAGS = 20, TAG_MAX = 40, MAX_GREETINGS = 50;
   public static final String SYMBOL = "\u2726";
+  /** Lorebook entries read, and memory suggestions made from them, at most. */
+  public static final int MAX_LORE_ENTRIES = 100, MAX_LORE_MEMORIES = 200, LORE_PARTS = 4, LORE_KEYS = 6;
+  /** Memory origin and source label for suggestions made from a card's lorebook. */
+  public static final String LORE_ORIGIN = "card", LORE_SOURCE = "an imported character card's lorebook";
 
   /** A problem with the input, worded for the owner. */
   public static final class CardException extends Exception {
@@ -49,6 +54,8 @@ public final class CharacterCard {
     public String spec = "", name = "", description = "", personality = "", scenario = "", firstMes = "", mesExample = "",
         systemPrompt = "", postHistory = "", creatorNotes = "", creator = "", version = "";
     public List<String> tags = new ArrayList<>(), alternateGreetings = new ArrayList<>();
+    /** Lorebook entries as memory suggestions (each at most {@link Memory#MAX_BODY} characters), in card order. */
+    public List<String> lore = new ArrayList<>();
     /** What was cut or left out while reading, in plain words. */
     public List<String> notes = new ArrayList<>();
   }
@@ -254,9 +261,97 @@ public final class CharacterCard {
         }
       }
     }
-    if (d.has("character_book")) c.notes.add("The card's lorebook (character book) was not imported.");
+    lore(c, d.opt("character_book"));
     if (d.has("extensions") && d.optJSONObject("extensions") != null && d.optJSONObject("extensions").length() > 0) c.notes.add("App-specific extensions in the card were ignored.");
     return c;
+  }
+
+  /**
+   * A lorebook becomes memory suggestions: each enabled entry with content is one or more facts of at most
+   * {@link Memory#MAX_BODY} characters, starting with its keys so that VictorBots' word matching finds it when those
+   * words come up. Split at sentence ends into at most {@link #LORE_PARTS} parts; the rest is cut and noted.
+   */
+  private static void lore(Card c, Object book) {
+    if (book == null || book == JSONObject.NULL) return;
+    JSONArray entries = book instanceof JSONObject ? ((JSONObject) book).optJSONArray("entries") : null;
+    if (entries == null) {
+      c.notes.add("The card's lorebook could not be read, so it was not imported.");
+      return;
+    }
+    int read = 0, off = 0, empty = 0, cut = 0, over = 0;
+    for (int i = 0; i < entries.length(); i++) {
+      JSONObject e = entries.optJSONObject(i);
+      if (e == null) {
+        empty++;
+        continue;
+      }
+      if (read >= MAX_LORE_ENTRIES || c.lore.size() >= MAX_LORE_MEMORIES) {
+        over++;
+        continue;
+      }
+      read++;
+      if (e.has("enabled") && !e.optBoolean("enabled", true)) {
+        off++;
+        continue;
+      }
+      String content = e.opt("content") instanceof String ? (String) e.opt("content") : "";
+      if (content.length() > FIELD_MAX) content = ShareIn.cutAt(content, FIELD_MAX);
+      content = ShareIn.oneLine(macros(content, c.name), FIELD_MAX);
+      if (content.isEmpty()) {
+        empty++;
+        continue;
+      }
+      List<String> keys = new ArrayList<>();
+      JSONArray k = e.optJSONArray("keys");
+      if (k != null)
+        for (int j = 0; j < k.length() && keys.size() < LORE_KEYS; j++)
+          if (k.opt(j) instanceof String) {
+            String key = ShareIn.oneLine((String) k.opt(j), TAG_MAX);
+            if (!key.isEmpty() && !keys.contains(key)) keys.add(key);
+          }
+      String title = ShareIn.oneLine(first(e, "name", "comment"), 60);
+      String head = "Lore" + (title.isEmpty() ? "" : " \u00b7 " + title) + (keys.isEmpty() ? "" : " (" + String.join(", ", keys) + ")");
+      head = ShareIn.oneLine(head, 120) + ": ";
+      int room = Memory.MAX_BODY - head.length();
+      List<String> parts = split(content, room);
+      if (parts.size() > LORE_PARTS) {
+        parts = new ArrayList<>(parts.subList(0, LORE_PARTS));
+        String last = parts.get(LORE_PARTS - 1);
+        parts.set(LORE_PARTS - 1, ShareIn.cutAt(last, room - 1) + "\u2026");
+        cut++;
+      }
+      for (String part : parts) if (c.lore.size() < MAX_LORE_MEMORIES) c.lore.add(head + part);
+    }
+    if (!c.lore.isEmpty())
+      c.notes.add(c.lore.size() + " lorebook fact" + (c.lore.size() == 1 ? " is" : "s are") + " offered as memory suggestions for this bot. Nothing from the lorebook reaches a prompt until you accept each one on More → Memory → Suggested.");
+    else c.notes.add("The card's lorebook had no entries to import.");
+    c.notes.add("Lorebook settings (trigger rules, order, depth, always-on entries) were not imported. Accepted facts are picked like any memory: by matching words in your message.");
+    if (off > 0) c.notes.add(off + " disabled lorebook entr" + (off == 1 ? "y was" : "ies were") + " left out.");
+    if (empty > 0) c.notes.add(empty + " lorebook entr" + (empty == 1 ? "y" : "ies") + " without text " + (empty == 1 ? "was" : "were") + " left out.");
+    if (cut > 0) c.notes.add(cut + " long lorebook entr" + (cut == 1 ? "y was" : "ies were") + " cut after " + LORE_PARTS + " facts.");
+    if (over > 0) c.notes.add(over + " more lorebook entr" + (over == 1 ? "y was" : "ies were") + " left out (at most " + MAX_LORE_ENTRIES + " entries and " + MAX_LORE_MEMORIES + " facts).");
+  }
+
+  /** Pieces of at most {@code room} characters, broken after a sentence end where possible, else at a space. */
+  static List<String> split(String text, int room) {
+    List<String> out = new ArrayList<>();
+    String rest = text.trim();
+    while (!rest.isEmpty()) {
+      if (rest.length() <= room) {
+        out.add(rest);
+        break;
+      }
+      String window = ShareIn.cutAt(rest, room);
+      int at = Math.max(Math.max(window.lastIndexOf(". "), window.lastIndexOf("! ")), window.lastIndexOf("? "));
+      if (at >= room / 3) at += 1;
+      else {
+        at = window.lastIndexOf(' ');
+        if (at < room / 3) at = window.length();
+      }
+      out.add(rest.substring(0, at).trim());
+      rest = rest.substring(at).trim();
+    }
+    return out;
   }
 
   private static String first(JSONObject d, String... keys) {
@@ -382,6 +477,10 @@ public final class CharacterCard {
     b.append("\n\nDESCRIPTION\n").append(d.description);
     b.append("\n\nINSTRUCTIONS (").append(d.instructions.length()).append(" of ").append(Rules.MAX_INSTRUCTIONS).append(" characters)\n").append(d.instructions);
     if (!c.creatorNotes.isEmpty()) b.append("\n\nCREATOR NOTES (shown here; only a one-line summary goes into the description)\n").append(clip(c.creatorNotes, 4000));
+    if (!c.lore.isEmpty()) {
+      b.append("\n\nLOREBOOK (").append(c.lore.size()).append(" memory suggestion").append(c.lore.size() == 1 ? "" : "s").append("; none is used until you accept it)");
+      for (String l : c.lore) b.append("\n\u2022 ").append(l);
+    }
     for (int i = 0; i < c.alternateGreetings.size(); i++) b.append("\n\nALTERNATE GREETING ").append(i + 1).append(" (not imported)\n").append(clip(c.alternateGreetings.get(i), 1500));
     if (!d.notes.isEmpty()) {
       b.append("\n\nNOTES");

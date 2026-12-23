@@ -21,7 +21,7 @@ public final class Memory {
     public boolean pinned;
 
     public String provenance() {
-      return (origin.equals("owner") ? "you wrote this" : origin.equals("suggested") ? "suggested by a model, accepted by you" : origin)
+      return (origin.equals("owner") ? "you wrote this" : origin.equals("suggested") ? "suggested by a model, accepted by you" : origin.equals(CharacterCard.LORE_ORIGIN) ? "from a character card" : origin)
           + (sourceLabel.isEmpty() ? "" : " · from " + sourceLabel)
           + " · "
           + new java.text.SimpleDateFormat("MMM d yyyy", Locale.ROOT).format(new Date(created));
