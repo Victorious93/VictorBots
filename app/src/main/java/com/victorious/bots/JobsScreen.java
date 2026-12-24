@@ -425,7 +425,8 @@ final class JobsScreen {
       }
       JSONObject jobArgs = new JSONObject(j.args == null || j.args.isEmpty() ? "{}" : j.args);
       String pkg = jobArgs.optString("package", "");
-      String needs = ActionGate.isSendablePrivileged(j.tool) && pre.tier != null
+      String needs = IslandExec.isKnown(j.tool) ? IslandExec.describe(j.tool, jobArgs)
+          : ActionGate.isSendablePrivileged(j.tool) && pre.tier != null
           ? (pkg.isEmpty() ? "" : " It reads app “" + pkg + "”.") + " It needs the " + pre.tier.label + " tier and only reads; it changes nothing on your phone."
           : ("shizuku.permission.grant".equals(j.tool) || "shizuku.permission.revoke".equals(j.tool)) && pre.tier != null
               ? " This " + ("shizuku.permission.grant".equals(j.tool) ? "grants" : "takes away") + " permission “" + jobArgs.optString("permission", "")

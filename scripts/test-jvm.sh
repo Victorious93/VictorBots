@@ -9,8 +9,9 @@ rm -rf build/jvm && mkdir -p build/jvm
 PURE=$(grep -L -E '(^import android\.|\bandroid\.[a-z]+\.)' app/src/main/java/com/victorious/bots/*.java)
 # These are pure Java but contain string literals the conservative scanner above reads as Android use:
 # CommsCodec's trusted provider URI ("android.externalstorage") and ActionGate's runtime permission names
-# ("android.permission.CAMERA" and so on). Include them explicitly; javac still fails if either imports android.*.
-for f in app/src/main/java/com/victorious/bots/CommsCodec.java app/src/main/java/com/victorious/bots/ActionGate.java; do
+# ("android.permission.CAMERA" and so on), and IslandExec's examples of the same. Include them explicitly; javac still
+# fails if any of them imports android.*.
+for f in app/src/main/java/com/victorious/bots/CommsCodec.java app/src/main/java/com/victorious/bots/ActionGate.java app/src/main/java/com/victorious/bots/IslandExec.java; do
   if ! grep -Fxq "$f" <<< "$PURE"; then
     PURE="$PURE $f"
   fi

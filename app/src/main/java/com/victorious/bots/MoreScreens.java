@@ -1005,6 +1005,15 @@ final class MoreScreens {
         Switch sw = ui.toggle(c, "Allow VictorBots to send Victorious Browser actions to DroidCommand (off by default)", Policy.tierSwitchOn(app.kv, t));
         sw.setOnCheckedChangeListener((b, on) -> Policy.setTierSwitch(app.kv, t, on));
         c.addView(ui.text("Read and navigate actions still ask for Allow in DroidCommand. Click, type, and submit also pause for Approve/Reject inside Victorious Browser and are never auto-confirmed. Page text from browser.page.read is marked as untrusted outside content.", 11, Ui.WARN));
+      } else if (t == Policy.Tier.ISLAND) {
+        c.addView(ui.text(st == Tiers.Status.AVAILABLE
+            ? "DroidCommand listed VictorLaunch Island app control on the last check. Discovering capabilities never turns this switch on."
+            : st == Tiers.Status.UNKNOWN
+                ? "The last capability check is old or unclear. Ask DroidCommand again."
+                : "DroidCommand has not listed VictorLaunch Island app control yet. Ask DroidCommand below (read-only).", 12, Ui.MUTED));
+        Switch sw = ui.toggle(c, "Allow VictorBots to send VictorLaunch Island app requests to DroidCommand (off by default)", Policy.tierSwitchOn(app.kv, t));
+        sw.setOnCheckedChangeListener((b, on) -> Policy.setTierSwitch(app.kv, t, on));
+        c.addView(ui.text("Only apps inside VictorLaunch's Island work profile: list them, freeze, unfreeze, hide or unhide one, or set one runtime permission. DroidCommand asks for Allow, and VictorLaunch asks again for every change. Your personal apps are never reached this way.", 11, Ui.WARN));
       } else {
         c.addView(ui.text(st == Tiers.Status.AVAILABLE ? "DroidCommand reports this tier as available." : st == Tiers.Status.UNKNOWN ? "The last report is old or unclear. Ask DroidCommand again." : "DroidCommand does not report this tier as available, so actions needing it show as unavailable and nothing is sent.", 12, Ui.MUTED));
         Switch sw = ui.toggle(c, "Let VictorBots consider actions that need " + t.label + " (off by default)", Policy.tierSwitchOn(app.kv, t));
@@ -1062,8 +1071,11 @@ final class MoreScreens {
       if (BotAppAccess.BROWSER.equals(a.id)) {
         if (!Policy.tierSwitchOn(app.kv, Policy.Tier.BROWSER))
           c.addView(ui.text("The global Victorious Browser switch under More → Capability tiers is OFF. Both that switch and this bot's switches must be ON before this bot can use Victorious Browser.", 12, Ui.WARN));
+      } else if ("island".equals(a.id)) {
+        if (!Policy.tierSwitchOn(app.kv, Policy.Tier.ISLAND))
+          c.addView(ui.text("The global VictorLaunch Island switch under More → Capability tiers is OFF. Both that switch and this bot's switches must be ON before this bot can ask for Island app changes.", 12, Ui.WARN));
       } else {
-        c.addView(ui.text("Listed from what DroidCommand reported. This version of VictorBots sends only Victorious Browser actions and DroidCommand's read-only app list, so these tasks stay unsent even when switched on here.", 12, Ui.WARN));
+        c.addView(ui.text("Listed from what DroidCommand reported. This version of VictorBots sends only Victorious Browser actions, VictorLaunch Island app requests and DroidCommand's read-only app list, so these tasks stay unsent even when switched on here.", 12, Ui.WARN));
       }
       boolean appOn = BotAppAccess.isAppAllowed(app.kv, id, a.id);
       Switch appSw = ui.toggle(c, "Allow this bot to use " + a.label + " (off by default)", appOn);

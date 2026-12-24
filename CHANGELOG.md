@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (VictorLaunch Island app requests; no schema change)
+- **Bots can ask for app changes inside VictorLaunch's Island through DroidCommand** (droidcommand-AI Island app control; VictorLaunch #200). `island.apps.list` (no arguments), `island.app.set` (exactly `package` and `action`: freeze, unfreeze, hide or unhide) and `island.app.permission` (exactly `package`, a `permission` in `ActionGate.RUNTIME_PERMISSIONS` and `state`: granted, denied or default). A new optional tier, **VictorLaunch Island** (More → Capability tiers), is off by default and a discover report never turns it on; per-bot App & task access applies too (app `island`). DroidCommand asks for Allow and VictorLaunch asks again for every change. Only apps inside Island are reached. The Send confirmation says which app and what change. Tests: `tests/jvm/IslandExecTest.java` (new, 22 checks). *JVM-tested; never run on a phone.*
+
 ### Added (Shizuku runtime permission grant and revoke requests; no schema change)
 - **`shizuku.permission.grant` and `shizuku.permission.revoke` can now be sent through DroidCommand** (droidcommand-AI #553). Each takes exactly `package` and `permission`, and the permission must be one of Android's runtime permissions (the ones Android itself asks about, such as camera, microphone, location or notifications; `ActionGate.RUNTIME_PERMISSIONS`, the same list DroidCommand checks). Development permissions such as `WRITE_SECURE_SETTINGS` and `READ_LOGS` are never sent. Same conditions as the other Shizuku actions: the Shizuku switch on, a fresh `available` report, then DroidCommand's Allow and its own approval. The job's OK text says which permission goes to or from which app, and that Android stops an app when a permission is taken away. Tests: `tests/jvm/ActionGateTest.java` (+8 checks). *JVM-tested; never run on a phone.*
 
