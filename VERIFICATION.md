@@ -170,13 +170,20 @@ New `tests/jvm/HighlightTest.java` (27 checks) for `Highlight`, whose only earli
 * Ran: `RichReplyTest` compiled and run on its own with the system JDK against only `Markdown`, `MathText`, `Highlight`, `MarkdownClicks` and `T` (88 passed, 0 failed). With the `MathText` change reverted the same test fails (`StackOverflowError` for `\frac`, `\sqrt`, `\mathbb`, `\vec`, `\text`, `\begin` chains on a 256 KB stack), so the new check does catch the problem.
 * Not run: the full `scripts/test-jvm.sh` suite (the test-library download from Maven Central returned HTTP 429 in this session, so nothing else was re-run), any Android build, emulator or device. [Likely] no effect on the Android main thread (8 MB stack); this protects smaller-stack threads and keeps the "never fails" claim true.
 
+## CommsFollowUp many-thread asks (tests only) — 2026-12-23
+
+New `tests/jvm/CommsFollowUpManyThreadsTest.java` (9 checks) closing the "more than two threads" gap noted under the 2026-12-16 entry. Eight threads ask through one `CommsFollowUp` while the first exchange is blocked in a fake transport; seven are released together to race for the gate. No app source changed.
+
+* Ran: `bash scripts/test-jvm.sh` with the system JDK: the new test (9 passed, 0 failed), `CommsFollowUpConcurrentTest` (12 passed), and every suite in `tests/jvm` (93) with no FAIL line. One run hit my 500 s timeout while on the last suite, so `WebSearchTest` was re-run alone (76 passed, 0 failed); no single run covered all 93 to completion.
+* Not run: a mutation check on this test (the 2026-12-16 check on the gate was not repeated), any Android build, emulator or device. Not covered: `ask` calls from two different `CommsClient` instances (the gate is static, so [Likely] the same result, not tested).
+
 ## CommsFollowUp concurrent asks (tests only) — 2026-12-16
 
 New `tests/jvm/CommsFollowUpConcurrentTest.java` (12 checks) closing the gap noted under the CommsFollowUp entry below. Two threads ask through one `CommsFollowUp` while the first exchange is blocked in a fake transport. No app source changed.
 
 * Ran: `bash scripts/test-jvm.sh` with the system JDK, full suite (rc 0, 5525 passed, 0 failed across the 62 suites that print a summary line) and `CommsFollowUpConcurrentTest` alone (12 passed). Mutation check: replacing the `IN_FLIGHT` compare-and-set in `CommsClient.run` with an unconditional set made the new test hang (the run was killed by a timeout, so no FAIL lines were read); the source was then restored with `git checkout`.
 * Covered: while one ask is outstanding the second is refused as `not_sent` with no second exchange, leaves the waiting state untouched, and the first ask's request id is the one remembered; the gate is released afterwards and the next tap re-sends the same id.
-* Not run: no Android build, emulator or device. Not covered: more than two threads, and `ask` calls from two different `CommsClient` instances (the gate is static, so [Likely] the same result, not tested).
+* Not run: no Android build, emulator or device. Not covered: `ask` calls from two different `CommsClient` instances (the gate is static, so [Likely] the same result, not tested).
 
 ## Certificate pinning (tests only) — 2026-12-15
 
