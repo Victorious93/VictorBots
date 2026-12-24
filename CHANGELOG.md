@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (Cerebras provider preset; no schema change)
+- **One more preset in More → Providers → Add a cloud provider → Preset:** Cerebras. It fills only the base URL (`https://api.cerebras.ai/v1`, checked against Cerebras's own documentation on 24 December 2026) with two example model IDs as hints. Tests: `tests/jvm/ProviderPresetTest.java`. *Unit-tested only; no live provider or device run.*
+
 ### Added (VictorLaunch Island app requests; no schema change)
 - **Bots can ask for app changes inside VictorLaunch's Island through DroidCommand** (droidcommand-AI Island app control; VictorLaunch #200). `island.apps.list` (no arguments), `island.app.set` (exactly `package` and `action`: freeze, unfreeze, hide or unhide) and `island.app.permission` (exactly `package`, a `permission` in `ActionGate.RUNTIME_PERMISSIONS` and `state`: granted, denied or default). A new optional tier, **VictorLaunch Island** (More → Capability tiers), is off by default and a discover report never turns it on; per-bot App & task access applies too (app `island`). DroidCommand asks for Allow and VictorLaunch asks again for every change. Only apps inside Island are reached. The Send confirmation says which app and what change. Tests: `tests/jvm/IslandExecTest.java` (new, 22 checks). *JVM-tested; never run on a phone.*
 

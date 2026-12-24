@@ -34,6 +34,7 @@ public final class ProviderPresetTest {
     {"xai", "https://api.x.ai/v1/chat/completions", "docs.x.ai"},
     {"anthropic", "https://api.anthropic.com/v1/chat/completions", "platform.claude.com"},
     {"gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "ai.google.dev"},
+    {"cerebras", "https://api.cerebras.ai/v1/chat/completions", "inference-docs.cerebras.ai"},
   };
 
   public static void main(String[] a) throws Exception {
@@ -45,7 +46,7 @@ public final class ProviderPresetTest {
     String comments = cb.toString();
 
     // ---- the list
-    List<String> want = Arrays.asList("openai", "openrouter", "groq", "mistral", "together", "deepseek", "xai", "anthropic", "gemini", "custom");
+    List<String> want = Arrays.asList("openai", "openrouter", "groq", "mistral", "together", "deepseek", "xai", "anthropic", "gemini", "cerebras", "custom");
     List<String> got = new ArrayList<>();
     for (Preset p : all) got.add(p.id);
     T.eq("the preset list, in order, Custom last", want, got);
@@ -98,7 +99,7 @@ public final class ProviderPresetTest {
         T.check(n + ": model '" + m + "' looks nothing like a key", !m.matches("(?i).*(sk-|key|token|secret|bearer).*"));
       }
     }
-    T.eq("nine documented providers plus Custom", DOCUMENTED.length + 1, all.size());
+    T.eq("ten documented providers plus Custom", DOCUMENTED.length + 1, all.size());
 
     // ---- special notes are present where the docs say something users must know
     T.check("xAI says Chat Completions is deprecated there", ProviderPresets.byId("xai").note.toLowerCase(Locale.ROOT).contains("deprecated"));
