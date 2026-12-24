@@ -14,8 +14,8 @@ import org.json.JSONObject;
  * tied to a bot must also pass that bot's per-bot {@link BotAppAccess} app and task switches (OFF by
  * default), which only narrow access. Named read-only Shizuku capabilities ({@link #SHIZUKU_READ_ONLY},
  * Victorious's pick on 22 Dec 2026) are sent only when the owner's Shizuku switch is on AND DroidCommand
- * reports the Shizuku tier as available, with only the arguments {@link #validateShizukuArgs} allows. The one changing action,
- * APK install ({@link #SHIZUKU_CHANGING}), goes out under the same conditions. Anything else is treated as privileged or
+ * reports the Shizuku tier as available, with only the arguments {@link #validateShizukuArgs} allows. The changing actions,
+ * APK install and runtime permission grant or revoke ({@link #SHIZUKU_CHANGING}), go out under the same conditions. Anything else is treated as privileged or
  * unknown and is NEVER sent by this version: with the tier switch off it is refused, and with the switch
  * on it is "unavailable". Privileged execution is DroidCommand's job (its own Allow screen, plus its own
  * approval for the tool); VictorBots has no Shizuku API, no su and no root code.
@@ -64,8 +64,33 @@ public final class ActionGate {
    * Shizuku actions that change the phone, in the owner's order (diagnostics first, then APK install, then permissions).
    * {@code shizuku.apk.install} takes exactly {@code package} and {@code sha256}; DroidCommand then asks the owner to pick
    * the APK and turns Allow on only when the file's SHA-256 and package match. VictorBots never sends a file or a path.
+   * {@code shizuku.permission.grant} and {@code shizuku.permission.revoke} take exactly {@code package} and
+   * {@code permission}, and the permission must be in {@link #RUNTIME_PERMISSIONS}.
    */
-  static final Set<String> SHIZUKU_CHANGING = new HashSet<>(Collections.singletonList("shizuku.apk.install"));
+  static final Set<String> SHIZUKU_CHANGING = new HashSet<>(Arrays.asList("shizuku.apk.install", "shizuku.permission.grant", "shizuku.permission.revoke"));
+
+  /**
+   * The runtime ("dangerous") permissions DroidCommand will grant or revoke, the ones Android itself shows an Allow dialog
+   * for. Must match droidcommand-AI's {@code RuntimePermissions.ALLOWED}; DroidCommand checks again before it runs anything.
+   * Development permissions such as WRITE_SECURE_SETTINGS are never sent.
+   */
+  static final Set<String> RUNTIME_PERMISSIONS;
+
+  static {
+    Set<String> p = new HashSet<>();
+    for (String name : new String[] {
+        "READ_CALENDAR", "WRITE_CALENDAR", "CAMERA", "READ_CONTACTS", "WRITE_CONTACTS", "GET_ACCOUNTS",
+        "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "ACCESS_MEDIA_LOCATION",
+        "RECORD_AUDIO", "READ_PHONE_STATE", "READ_PHONE_NUMBERS", "CALL_PHONE", "ANSWER_PHONE_CALLS", "USE_SIP",
+        "ACCEPT_HANDOVER", "READ_CALL_LOG", "WRITE_CALL_LOG", "BODY_SENSORS", "BODY_SENSORS_BACKGROUND",
+        "ACTIVITY_RECOGNITION", "SEND_SMS", "RECEIVE_SMS", "READ_SMS", "RECEIVE_WAP_PUSH", "RECEIVE_MMS",
+        "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO",
+        "READ_MEDIA_VISUAL_USER_SELECTED", "POST_NOTIFICATIONS", "NEARBY_WIFI_DEVICES", "BLUETOOTH_SCAN",
+        "BLUETOOTH_CONNECT", "BLUETOOTH_ADVERTISE", "UWB_RANGING"}) {
+      p.add("android.permission." + name);
+    }
+    RUNTIME_PERMISSIONS = Collections.unmodifiableSet(p);
+  }
 
   private static final java.util.regex.Pattern SHA256_HEX = java.util.regex.Pattern.compile("^[0-9a-f]{64}$");
 
@@ -87,6 +112,15 @@ public final class ActionGate {
       if (!(pkg instanceof String) || ((String) pkg).length() < 3 || ((String) pkg).length() > 256 || !ANDROID_NAME.matcher((String) pkg).matches()
           || !(sha instanceof String) || !SHA256_HEX.matcher((String) sha).matches())
         throw new IllegalArgumentException("“" + capability + "” takes two arguments: package (such as com.example.app) and sha256 (64 lower-case hex characters). Nothing was sent.");
+      return;
+    }
+    if ("shizuku.permission.grant".equals(capability) || "shizuku.permission.revoke".equals(capability)) {
+      Object pkg = n == 2 ? args.opt("package") : null;
+      Object perm = n == 2 ? args.opt("permission") : null;
+      if (!(pkg instanceof String) || ((String) pkg).length() < 3 || ((String) pkg).length() > 256 || !ANDROID_NAME.matcher((String) pkg).matches()
+          || !(perm instanceof String) || !RUNTIME_PERMISSIONS.contains(perm))
+        throw new IllegalArgumentException("“" + capability + "” takes two arguments: package (such as com.example.app) and permission, "
+            + "a runtime permission such as android.permission.CAMERA. Other permissions are never sent. Nothing was sent.");
       return;
     }
     if (n > 0) throw new IllegalArgumentException("“" + capability + "” takes no arguments. Nothing was sent.");

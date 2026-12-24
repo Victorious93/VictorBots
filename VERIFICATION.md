@@ -6,6 +6,12 @@ New `MessengerCommsTest` source-scans `MessengerComms` (the COMPANION_COMMS tran
 * Ran: `bash scripts/test-jvm.sh MessengerCommsTest` with JDK 17 (16 passed, 0 failed). The full suite was not re-run (it exceeded this session's time limit); CI runs it.
 * Not run: Android compile, instrumentation tests, a device, a real droidcommand-AI. This guards structure only; it does not prove the transport works.
 
+## Shizuku runtime permission grant and revoke requests — 2026-12-24
+
+`ActionGate.SHIZUKU_CHANGING` adds `shizuku.permission.grant` and `shizuku.permission.revoke` (droidcommand-AI #553). They are sent under the same conditions as the APK install request and only with exactly `package` and a `permission` in `ActionGate.RUNTIME_PERMISSIONS` (Android's runtime permissions; it must match droidcommand-AI's `RuntimePermissions.ALLOWED`, and DroidCommand checks again).
+
+**Verified (this container):** `tests/jvm/ActionGateTest.java` compiled with `javac` against `json-20240303.jar` and the app sources, and run: 154 passed, 0 failed. With the runtime-permission check removed from `validateShizukuArgs`, 2 checks fail (a development permission gets sent), so the test guards it. **Not verified:** the Jobs screen text was not compiled or shown on a device; nothing has been sent to a real DroidCommand.
+
 ## First changing Shizuku action: APK install request — 2026-12-23
 
 `ActionGate.SHIZUKU_CHANGING` holds `shizuku.apk.install` (droidcommand-AI #543). It is sent under the same conditions as the read-only checks (Shizuku switch on, a fresh `available` report) and only with exactly `package` and a 64-character lower-case `sha256`; VictorBots never sends a file or path. The job's OK text says it installs the named app, gives the SHA-256, and that DroidCommand asks for the file and checks it.
