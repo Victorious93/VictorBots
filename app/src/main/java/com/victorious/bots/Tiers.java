@@ -32,6 +32,8 @@ public final class Tiers {
     public final Status shizuku, root;
     /** Known {@code browser.*} capabilities listed by DroidCommand in its last discover reply. */
     public final List<String> browserCapabilities;
+    /** True when DroidCommand's last discover reply listed VictorLaunch Island app capabilities ({@link IslandExec}). */
+    public final boolean islandListed;
     /** 0 when DroidCommand has never been asked. */
     public final long checkedAt;
     /** Short owner-facing note on where the status came from. */
@@ -42,6 +44,11 @@ public final class Tiers {
     }
 
     Report(Status s, Status r, List<String> browserCaps, long t, String src) {
+      this(s, r, browserCaps, false, t, src);
+    }
+
+    Report(Status s, Status r, List<String> browserCaps, boolean island, long t, String src) {
+      islandListed = island;
       shizuku = s;
       root = r;
       browserCapabilities = Collections.unmodifiableList(new ArrayList<>(browserCaps));
@@ -54,6 +61,7 @@ public final class Tiers {
       if (t == Policy.Tier.NON_ROOT) return Status.AVAILABLE;
       Status s;
       if (t == Policy.Tier.BROWSER) s = browserCapabilities.isEmpty() ? Status.UNAVAILABLE : Status.AVAILABLE;
+      else if (t == Policy.Tier.ISLAND) s = islandListed ? Status.AVAILABLE : Status.UNAVAILABLE;
       else s = t == Policy.Tier.SHIZUKU ? shizuku : root;
       if (checkedAt > 0 && (now - checkedAt > FRESH_MS || now < checkedAt - 60_000) && s != Status.UNAVAILABLE) return Status.UNKNOWN;
       return s;
@@ -74,9 +82,11 @@ public final class Tiers {
     if (r == null || !r.ok) return null;
     List<String> browserCaps = new ArrayList<>();
     for (String cap : r.capabilities) if (BrowserExec.isKnown(cap) && !browserCaps.contains(cap)) browserCaps.add(cap);
-    if (!r.hasTiers) return new Report(Status.UNAVAILABLE, Status.UNAVAILABLE, browserCaps, now,
+    boolean island = false;
+    for (String cap : r.capabilities) if (IslandExec.isKnown(cap)) island = true;
+    if (!r.hasTiers) return new Report(Status.UNAVAILABLE, Status.UNAVAILABLE, browserCaps, island, now,
         browserCaps.isEmpty() ? "This DroidCommand does not report tiers yet." : "Reported " + browserCaps.size() + " Victorious Browser capabilities; no privileged tiers reported.");
-    return new Report(status(r.tiers.get("shizuku")), status(r.tiers.get("root")), browserCaps, now, "Reported by DroidCommand.");
+    return new Report(status(r.tiers.get("shizuku")), status(r.tiers.get("root")), browserCaps, island, now, "Reported by DroidCommand.");
   }
 
   static Status status(String s) {
@@ -105,6 +115,7 @@ public final class Tiers {
     try {
       JSONObject o = new JSONObject().put("t", r.checkedAt).put("shizuku", r.shizuku.name()).put("root", r.root.name()).put("src", Redact.snippet(r.source, 120));
       if (!r.browserCapabilities.isEmpty()) o.put("browser_caps", new JSONArray(r.browserCapabilities));
+      if (r.islandListed) o.put("island", true);
       kv.put(KEY, o.toString());
     } catch (JSONException e) {
       // cannot happen for these value types
@@ -123,7 +134,7 @@ public final class Tiers {
           String cap = bc.optString(i);
           if (BrowserExec.isKnown(cap) && !browserCaps.contains(cap)) browserCaps.add(cap);
         }
-      return new Report(parse(o.optString("shizuku")), parse(o.optString("root")), browserCaps, Math.max(0, o.optLong("t")), o.optString("src", ""));
+      return new Report(parse(o.optString("shizuku")), parse(o.optString("root")), browserCaps, o.optBoolean("island", false), Math.max(0, o.optLong("t")), o.optString("src", ""));
     } catch (JSONException e) {
       return none();
     }

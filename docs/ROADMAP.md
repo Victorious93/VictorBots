@@ -278,6 +278,8 @@ All tiers are opt-in, detected at runtime and degrade gracefully: if a tier disa
 * Grant or revoke a runtime permission for a named package.
 * Each is a **named capability with an argument allow-list** in DroidCommand's catalogue. The model never supplies a raw command line.
 
+**VictorLaunch Island (DroidCommand sends, VictorLaunch acts; Victorious's pick on 24 Dec 2026):** apps inside VictorLaunch's Island work profile only, through VictorLaunch's profile-owner powers, so no Shizuku or root is needed. **Built:** `island.apps.list`, `island.app.set` (freeze, unfreeze, hide, unhide) and `island.app.permission` (granted, denied, default) under their own optional tier, off by default, with exact argument checks in `IslandExec`. DroidCommand asks for Allow, then VictorLaunch asks again with the exact change. [Likely, not checked on a phone] Android 12 and later may ignore a grant of a sensor permission in a work profile.
+
 **Tier 2, root (DroidCommand executes):** the same named capabilities plus things Shizuku cannot do, only after an explicit grant and per-action approval. No arbitrary `su -c` from model text. **[Guessing]** a short initial list; Victorious should pick it.
 
 ### Per-action OK, audit and the policy gateway
