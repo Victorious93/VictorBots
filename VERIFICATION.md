@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Runtime permission allow-list pin (test only) — 2026-12-24
+
+New `RuntimePermissionListTest` pins the 39 `android.permission.*` names `ActionGate` will send for `shizuku.permission.grant` and `shizuku.permission.revoke` (read by reflection from `ActionGate.RUNTIME_PERMISSIONS`), checks that 17 development, signature or special-access permissions (for example `WRITE_SECURE_SETTINGS`, `READ_LOGS`, `DUMP`, `MANAGE_EXTERNAL_STORAGE`) are absent, and that the set cannot be changed at run time. The list is a copy of droidcommand-AI's `RuntimePermissions.ALLOWED`; on 2026-12-24 the two were compared by script and are identical. The test does not read that repo, so it cannot notice a later change there; a change must be made in both places. No behaviour change.
+* Ran: `bash scripts/test-jvm.sh` (whole suite, JDK 17; 92 classes, 7363 checks passed, 0 failed), with `build/libs` jars fetched from Google's Maven Central mirror because Maven Central answered 429. `RuntimePermissionListTest` alone: 21 passed. A temporary mutation that added `READ_LOGS` to the list made 2 of its checks fail (restored).
+* Not run: Android compile, instrumentation tests, a device, a real droidcommand-AI, CI.
+
 ## MessengerComms structure guard (test only) — 2026-12-23
 
 New `MessengerCommsTest` source-scans `MessengerComms` (the COMPANION_COMMS transport, which uses `android.*` and so cannot run in the JVM suite) and the manifest against the AGENTS.md 0.4.0 rules: `DcaBridge.verify` runs before the single `bindService`, the bind is restricted to droidcommand-AI's package, the reply handler accepts only that package's `sendingUid` and the result type, no main-thread use, unbind after any bind call, no broadcast/startService path, no COMPANION_COMMS component in the manifest, the only exported service is the Quick Settings tile, and the transport is constructed in exactly two places. No behaviour change.
