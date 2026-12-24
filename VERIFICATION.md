@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Cerebras provider preset — 2026-12-24
+
+New `cerebras` entry in `ProviderPresets` (base URL `https://api.cerebras.ai/v1`, example IDs `gpt-oss-120b` and `qwen-3.8-27b`). The address and IDs were read on 24 December 2026 from Cerebras's own pages (inference-docs.cerebras.ai `resources/openai` and `models/overview`). The preset fills only the base URL and hints; no key, no schema change. `ProviderPresetTest` now expects ten documented providers plus Custom and the Cerebras chat endpoint.
+* Ran: `bash scripts/test-jvm.sh` (JDK 17, rc 0, 0 FAIL lines; the slf4j test jar was fetched from Google's Maven Central mirror because Maven Central answered 429, checksum-verified against the pinned SHA-256).
+* Not run: Android compile, a device, any live Cerebras request (no key used), CI.
+
 ## VictorLaunch Island app requests — 2026-12-24
 
 `IslandExec` names `island.apps.list`, `island.app.set` and `island.app.permission`; `ActionGate.tierFor` puts them in the new `Policy.Tier.ISLAND` (optional, off by default) and `ActionGate.execute` checks their arguments with `IslandExec.validateArgs` before anything is built. `Tiers.Report.islandListed` records whether DroidCommand's last discover listed them; it changes the shown status only. `scripts/test-jvm.sh` includes `IslandExec.java` explicitly for the same reason as `ActionGate.java`.
