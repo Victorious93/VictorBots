@@ -1,5 +1,13 @@
 # Victorious Framework — VictorBots verification
 
+## VictorLaunch Island app requests — 2026-12-24
+
+`IslandExec` names `island.apps.list`, `island.app.set` and `island.app.permission`; `ActionGate.tierFor` puts them in the new `Policy.Tier.ISLAND` (optional, off by default) and `ActionGate.execute` checks their arguments with `IslandExec.validateArgs` before anything is built. `Tiers.Report.islandListed` records whether DroidCommand's last discover listed them; it changes the shown status only. `scripts/test-jvm.sh` includes `IslandExec.java` explicitly for the same reason as `ActionGate.java`.
+
+**Verified (this container):** `scripts/test-jvm.sh` (with its pinned, checksum-checked libraries) passed every test class, exit 0; the new `IslandExecTest` has 22 passing checks (switch off refuses; a discover report never turns it on; exact arguments; VictorLaunch's own package, unknown actions, development permissions, short names and extra arguments are refused before sending; per-bot switches narrow it).
+
+**Not verified:** the Capability tiers card, the per-bot card text and the Jobs confirmation were not compiled for Android or shown on a device; nothing has been sent to a real DroidCommand or VictorLaunch.
+
 ## Runtime permission allow-list pin (test only) — 2026-12-24
 
 New `RuntimePermissionListTest` pins the 39 `android.permission.*` names `ActionGate` will send for `shizuku.permission.grant` and `shizuku.permission.revoke` (read by reflection from `ActionGate.RUNTIME_PERMISSIONS`), checks that 17 development, signature or special-access permissions (for example `WRITE_SECURE_SETTINGS`, `READ_LOGS`, `DUMP`, `MANAGE_EXTERNAL_STORAGE`) are absent, and that the set cannot be changed at run time. The list is a copy of droidcommand-AI's `RuntimePermissions.ALLOWED`; on 2026-12-24 the two were compared by script and are identical. The test does not read that repo, so it cannot notice a later change there; a change must be made in both places. No behaviour change.

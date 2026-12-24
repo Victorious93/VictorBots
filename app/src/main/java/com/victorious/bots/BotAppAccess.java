@@ -62,6 +62,7 @@ public final class BotAppAccess {
     if (appId == null || appId.isEmpty()) return "Unknown app";
     switch (appId) {
       case "browser": return "Victorious Browser";
+      case "island": return "VictorLaunch Island";
       case "victorsms": return "VictorSMS";
       case "sms": return "SMS";
       case "email": return "Email";
