@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (Shizuku runtime permission grant and revoke requests; no schema change)
+- **`shizuku.permission.grant` and `shizuku.permission.revoke` can now be sent through DroidCommand** (droidcommand-AI #553). Each takes exactly `package` and `permission`, and the permission must be one of Android's runtime permissions (the ones Android itself asks about, such as camera, microphone, location or notifications; `ActionGate.RUNTIME_PERMISSIONS`, the same list DroidCommand checks). Development permissions such as `WRITE_SECURE_SETTINGS` and `READ_LOGS` are never sent. Same conditions as the other Shizuku actions: the Shizuku switch on, a fresh `available` report, then DroidCommand's Allow and its own approval. The job's OK text says which permission goes to or from which app, and that Android stops an app when a permission is taken away. Tests: `tests/jvm/ActionGateTest.java` (+8 checks). *JVM-tested; never run on a phone.*
+
 ### Tests (pin check guard for text chat requests; no behaviour change)
 - New `tests/jvm/AssistPinCheckTest.java` source-scans that every `DcaBridge.request(` / `DcaBridge.modelsRequest(` (COMPANION_ASSIST) is preceded by `DcaBridge.verify(` in its method. All three current sites already comply. *JVM source scan only.*
 
