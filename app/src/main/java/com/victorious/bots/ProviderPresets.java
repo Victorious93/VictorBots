@@ -108,6 +108,12 @@ public final class ProviderPresets {
     l.add(new Preset("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "https://ai.google.dev/gemini-api/docs/openai",
         "Use a Gemini API key from Google AI Studio. Google documents this as its OpenAI compatibility endpoint (in beta).",
         "gemini-3.8-flash"));
+    // Base URL: https://inference-docs.cerebras.ai/resources/openai (base_url https://api.cerebras.ai/v1, key as a
+    // bearer API key; checked 24 Dec 2026). Models: https://inference-docs.cerebras.ai/models/overview (Shared Inference
+    // IDs gpt-oss-120b, qwen-3.8-27b). With Dedicated Inference the model field is your own endpoint ID instead.
+    l.add(new Preset("cerebras", "Cerebras", "https://api.cerebras.ai/v1", "https://inference-docs.cerebras.ai/resources/openai",
+        "Use an exact Shared Inference model ID. With Dedicated Inference, type your own endpoint ID as the model.",
+        "gpt-oss-120b", "qwen-3.8-27b"));
     l.add(new Preset(CUSTOM, "Custom", "", "", "Type the base URL of any HTTPS, OpenAI-compatible server yourself."));
     ALL = Collections.unmodifiableList(l);
   }
