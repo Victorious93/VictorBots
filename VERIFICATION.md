@@ -10,7 +10,9 @@ New `MessengerCommsTest` source-scans `MessengerComms` (the COMPANION_COMMS tran
 
 `ActionGate.SHIZUKU_CHANGING` adds `shizuku.permission.grant` and `shizuku.permission.revoke` (droidcommand-AI #553). They are sent under the same conditions as the APK install request and only with exactly `package` and a `permission` in `ActionGate.RUNTIME_PERMISSIONS` (Android's runtime permissions; it must match droidcommand-AI's `RuntimePermissions.ALLOWED`, and DroidCommand checks again).
 
-**Verified (this container):** `tests/jvm/ActionGateTest.java` compiled with `javac` against `json-20240303.jar` and the app sources, and run: 154 passed, 0 failed. With the runtime-permission check removed from `validateShizukuArgs`, 2 checks fail (a development permission gets sent), so the test guards it. **Not verified:** the Jobs screen text was not compiled or shown on a device; nothing has been sent to a real DroidCommand.
+**Verified (this container):** `tests/jvm/ActionGateTest.java` compiled with `javac` against `json-20240303.jar` and the app sources, and run: 154 passed, 0 failed. With the runtime-permission check removed from `validateShizukuArgs`, 2 checks fail (a development permission gets sent), so the test guards it. `scripts/test-jvm.sh` now includes `ActionGate.java` explicitly, like `CommsCodec.java`: its runtime permission names (`android.permission.CAMERA` and so on) made the source scanner treat it as Android code, so CI's first run left it out and 71 test lines failed to compile. Reproduced here with the script's own scan and `javac` line: 71 errors before, 0 after.
+
+**Not verified:** the Jobs screen text was not compiled or shown on a device; nothing has been sent to a real DroidCommand.
 
 ## First changing Shizuku action: APK install request — 2026-12-23
 
