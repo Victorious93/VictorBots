@@ -100,6 +100,7 @@ These are real, unmodified screenshots taken by the non-blocking [Emulator smoke
 - Enforced in `ActionGate.preview/execute(..., botId)` for jobs tied to a bot (`JobsScreen` passes the job's bot). Jobs not tied to a bot use only the global switches. `device.apps.list` is not per-bot gated.
 - Screens: bot editor → **App & task access**; More → Capability tiers → **App & task access for one bot** (bot picker).
 - Apps: Victorious Browser (8 tasks, read/navigate vs interactive) always; other apps grouped by prefix from capabilities DroidCommand listed in `discover` (e.g. future `victorsms.*`), display only.
+- VictorLaunch Island (`island.*`, listed once DroidCommand reports it) is sent, not display only: its own global tier switch (off by default) and the bot's app and task switches must all be on.
 - Never enabled by discover, backup import, character cards, packs or starter bots. Deleted bots' switches are cleared. Not exported in backups.
 
 ## Resource-aware job scheduling

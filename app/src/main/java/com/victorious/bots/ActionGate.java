@@ -10,7 +10,8 @@ import org.json.JSONObject;
  *
  * <p>Non-privileged capabilities (the allow-list below) are sent exactly as before. Known Victorious
  * Browser capabilities ({@link BrowserExec}) are gated by the owner's {@link Policy.Tier#BROWSER}
- * switch (OFF by default; never enabled by a discover report) and validated before sending. A request
+ * switch (OFF by default; never enabled by a discover report) and validated before sending; VictorLaunch Island
+ * app control ({@link IslandExec}) works the same way under the {@link Policy.Tier#ISLAND} switch. A request
  * tied to a bot must also pass that bot's per-bot {@link BotAppAccess} app and task switches (OFF by
  * default), which only narrow access. Named read-only Shizuku capabilities ({@link #SHIZUKU_READ_ONLY},
  * Victorious's pick on 22 Dec 2026) are sent only when the owner's Shizuku switch is on AND DroidCommand
@@ -159,6 +160,7 @@ public final class ActionGate {
     if (capability == null) return null;
     if (NON_PRIVILEGED.contains(capability)) return Policy.Tier.NON_ROOT;
     if (BrowserExec.isKnown(capability)) return Policy.Tier.BROWSER;
+    if (IslandExec.isKnown(capability)) return Policy.Tier.ISLAND;
     if (capability.startsWith("shizuku.")) return Policy.Tier.SHIZUKU;
     if (capability.startsWith("root.")) return Policy.Tier.ROOT;
     return null;
@@ -192,6 +194,11 @@ public final class ActionGate {
         return new Result(Verdict.REFUSED, t, "Victorious Browser actions are switched off in VictorBots. Turn on the Victorious Browser switch under More → Capability tiers first. Nothing was sent.");
       return new Result(Verdict.SENT, t, "");
     }
+    if (t == Policy.Tier.ISLAND) {
+      if (!Policy.tierSwitchOn(kv, Policy.Tier.ISLAND))
+        return new Result(Verdict.REFUSED, t, "VictorLaunch Island app control is switched off in VictorBots. Turn on the VictorLaunch Island switch under More → Capability tiers first. Nothing was sent.");
+      return new Result(Verdict.SENT, t, "");
+    }
     if (t == null || !Policy.tierSwitchOn(kv, t))
       return new Result(Verdict.REFUSED, t, t == null
           ? "VictorBots does not recognise this capability as non-privileged, so it is not sent."
@@ -220,6 +227,7 @@ public final class ActionGate {
     String json;
     try {
       if (r.tier == Policy.Tier.BROWSER) BrowserExec.validateArgs(capability, args);
+      if (r.tier == Policy.Tier.ISLAND) IslandExec.validateArgs(capability, args);
       if (r.tier == Policy.Tier.SHIZUKU) validateShizukuArgs(capability, args);
       json = DcaExecCodec.execute(requestId, capability, args, clock.getAsLong(), reason);
     } catch (IllegalArgumentException e) {
