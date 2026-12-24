@@ -185,6 +185,39 @@ public final class ActionGateTest {
     }
     T.eq("  missing, malformed, extra or path arguments are refused before sending", badApkArgs.length, apkRefused);
     T.eq("  still four requests", 4, rec.sent.size());
+    // Runtime permission grant and revoke take exactly a package and a runtime permission.
+    r = gate.execute(rec, "req-0005-pgrant", "shizuku.permission.grant", new JSONObject().put("package", "com.example.app").put("permission", "android.permission.CAMERA"), "grant");
+    T.eq("permission grant is sent with a package and a runtime permission", ActionGate.Verdict.SENT, r.verdict);
+    r = gate.execute(rec, "req-0005-prevoke", "shizuku.permission.revoke", new JSONObject().put("package", "com.example.app").put("permission", "android.permission.POST_NOTIFICATIONS"), "revoke");
+    T.eq("permission revoke is sent with a package and a runtime permission", ActionGate.Verdict.SENT, r.verdict);
+    T.eq("  now six requests", 6, rec.sent.size());
+    JSONObject revokeReq = new JSONObject(rec.sent.get(5));
+    T.eq("  revoke capability", "shizuku.permission.revoke", revokeReq.getString("capability"));
+    T.eq("  exactly two arguments", 2, revokeReq.getJSONObject("args").length());
+    T.check("  grant and revoke are changing actions", ActionGate.isChangingPrivileged("shizuku.permission.grant") && ActionGate.isChangingPrivileged("shizuku.permission.revoke")
+        && !ActionGate.isSendablePrivileged("shizuku.permission.grant"));
+    JSONObject[] badPermArgs = {
+        new JSONObject().put("package", "com.example.app"),
+        new JSONObject().put("permission", "android.permission.CAMERA"),
+        new JSONObject().put("package", "com.example.app").put("permission", "android.permission.WRITE_SECURE_SETTINGS"),
+        new JSONObject().put("package", "com.example.app").put("permission", "android.permission.READ_LOGS"),
+        new JSONObject().put("package", "com.example.app").put("permission", "CAMERA"),
+        new JSONObject().put("package", "com.example.app; id").put("permission", "android.permission.CAMERA"),
+        new JSONObject().put("package", "com.example.app").put("permission", "android.permission.CAMERA").put("user", "10"),
+        new JSONObject().put("package", "com.example.app").put("permission", 7),
+    };
+    int permRefused = 0;
+    for (String cap : new String[] {"shizuku.permission.grant", "shizuku.permission.revoke"}) {
+      for (JSONObject bad : badPermArgs) {
+        try {
+          gate.execute(rec, "req-0005-permbad" + permRefused, cap, bad, "x");
+        } catch (IllegalArgumentException e) {
+          permRefused++;
+        }
+      }
+    }
+    T.eq("  missing, development, short-name, unsafe or extra arguments are refused before sending", badPermArgs.length * 2, permRefused);
+    T.eq("  still six requests", 6, rec.sent.size());
     rec.sent.clear();
     T.eq("a stale report makes the diagnostic unavailable again", ActionGate.Verdict.UNAVAILABLE,
         new ActionGate(kv, new AuditLog(kv, () -> now), () -> now + Tiers.FRESH_MS + 1).execute(rec, "req-0005-old", "shizuku.device.state", noArgs, "x").verdict);

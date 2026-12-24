@@ -427,6 +427,11 @@ final class JobsScreen {
       String pkg = jobArgs.optString("package", "");
       String needs = ActionGate.isSendablePrivileged(j.tool) && pre.tier != null
           ? (pkg.isEmpty() ? "" : " It reads app “" + pkg + "”.") + " It needs the " + pre.tier.label + " tier and only reads; it changes nothing on your phone."
+          : ("shizuku.permission.grant".equals(j.tool) || "shizuku.permission.revoke".equals(j.tool)) && pre.tier != null
+              ? " This " + ("shizuku.permission.grant".equals(j.tool) ? "grants" : "takes away") + " permission “" + jobArgs.optString("permission", "")
+                  + "” " + ("shizuku.permission.grant".equals(j.tool) ? "to" : "from") + " app “" + pkg + "”"
+                  + ("shizuku.permission.revoke".equals(j.tool) ? ", and Android stops that app if it is open" : "") + ". It needs the "
+                  + pre.tier.label + " tier."
           : ActionGate.isChangingPrivileged(j.tool) && pre.tier != null
               ? " This installs app “" + pkg + "” on your phone (SHA-256 " + jobArgs.optString("sha256", "") + "). It needs the " + pre.tier.label
                   + " tier. DroidCommand asks you to pick the APK file and turns Allow on only if the file matches." : "";
