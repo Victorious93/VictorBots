@@ -363,3 +363,13 @@ Test low battery, cooling down, expired approval, cancellation and disconnect af
 ## Markdown / redacted chat export (built)
 
 **Built [Certain]** (JVM-tested and SDK-built only; never run on a device). A conversation, direct or team, can be exported as readable Markdown that hides recognised secrets by default: chat ⋮ → *Export as Markdown (redacted)…* with *Copy Markdown*, *Share Markdown as text*, or *Save .md to the bot folder* (bot chats only). This replaces the earlier unredacted *Export this conversation to the bot folder* and *Share this conversation…*. The header records redaction status; messages are grouped by role with timestamps and stored route/model receipts. Outside-content chats (#143) confirm every copy, share or save with Deny as the default. Text only, no schema change (v13). Code: `ChatExport`; tests: `ChatExportTest`.
+
+## DroidCommand action results for teams (2026-12-24, planned)
+
+Extend the phone action plan in section 4 after DroidCommand defines its result format. [OpenUltron review](https://github.com/codeWithNitish01/OpenUltron/tree/81de965a08a1bfbfb7838745d6d1d7ab04ad233a) informed this follow-up.
+
+- [ ] P1. Bind a delegated step to one bot, paired device, run and owner approval. Show which agent is waiting. Stop cancels queued turns and requests cancellation of active work. Keep the status pending until acknowledged.
+- [ ] P1. Display a minimal result with action type and status. Distinguish attempted, executed, verified, unverified, failed and cancelled. A model summary cannot prove success. Ignore stale or duplicate replies. Never repeat a send or device action to recover a missing receipt.
+- [ ] P2. Use VictorRoute recommendations only within Gateway policy. Preserve explicit model selection and keep background turns off cloud. Keep raw screens and messages out of training data.
+
+Check denial, disconnect after dispatch, late success after cancellation, duplicate results and an unavailable pinned model with fake peers. Require one dispatch at most per approval, no direct device control here and no cloud traffic from background turns.
