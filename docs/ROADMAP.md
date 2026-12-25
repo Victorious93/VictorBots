@@ -373,3 +373,10 @@ Extend the phone action plan in section 4 after DroidCommand defines its result 
 - [ ] P2. Use VictorRoute recommendations only within Gateway policy. Preserve explicit model selection and keep background turns off cloud. Keep raw screens and messages out of training data.
 
 Check denial, disconnect after dispatch, late success after cancellation, duplicate results and an unavailable pinned model with fake peers. Require one dispatch at most per approval, no direct device control here and no cloud traffic from background turns.
+
+## Victorious Continuity
+
+Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-manifest/blob/main/ROADMAP.md#victorious-continuity). Phase numbers follow the fleet plan.
+
+- [ ] **Phase 5.** Preview the selected turns, task state and model needs before handing a conversation to one approved worker. Exclude provider keys, unrelated memory and tool grants. Keep model requests behind Gateway and execution behind ActionGate and DroidCommand. VictorRoute may recommend a model, subject to user choice and destination policy.
+- [ ] Test a synthetic conversation with a missing model, expired grant and dropped receipt. Preserve the source chat, prevent duplicate work and show success only for a confirmed execution receipt.
