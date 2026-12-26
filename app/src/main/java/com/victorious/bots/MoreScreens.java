@@ -24,6 +24,7 @@ final class MoreScreens {
   private final CardScreen cards;
   private final SearchScreen search;
   private final CompareScreen compare;
+  private final CapabilityBrowserScreen capabilities;
   private String memTab = "active", memSearch = "";
   private long pcRunsFor;
   private java.util.List<org.json.JSONObject> pcRuns;
@@ -38,6 +39,7 @@ final class MoreScreens {
     this.cards = new CardScreen(h);
     this.search = new SearchScreen(h);
     this.compare = new CompareScreen(h);
+    this.capabilities = new CapabilityBrowserScreen(h);
   }
 
   void render(LinearLayout body, String sub, long id) {
@@ -62,6 +64,7 @@ final class MoreScreens {
       case "search": back(body); search.render(body, id); return;
       case "compare": back(body); compare.render(body); return;
       case "tiers": back(body); tiers(body); return;
+      case "capabilities": back(body); capabilities.render(body); return;
       case "botaccess": back(body); botAccess(body, id); return;
       case "folders": back(body); folders(body); return;
       case "voice": back(body); voice(body); return;
@@ -115,6 +118,7 @@ final class MoreScreens {
         {"cards", "Import a character card", "Character Card V1, V2 or V3 from a .json or .png file, or pasted. You review every field before the bot is created."},
         {"packs", "Bot packs", "Install bots from the official store or a public GitHub repository, after you review the source and instructions."},
         {"dca", "DroidCommand link", "Pairing, pinned certificate, text chat vs execution."},
+        {"capabilities", "Capability browser", "Read-only list of what VictorBots can and cannot ask for right now: DroidCommand capabilities, tier and per-bot switches, PC runner, providers and MCP servers."},
         {"tiers", "Capability tiers", "Non-root, Shizuku and root: what DroidCommand reports, your switches and the audit log. VictorBots never runs privileged actions."},
     };
     for (String[] it : items) {
@@ -1044,6 +1048,7 @@ final class MoreScreens {
     perBot.addView(ui.text("PER-BOT APP & TASK ACCESS", 10, Ui.ACCENT));
     perBot.addView(ui.text("Each bot also has its own switches for which apps it may use and which tasks inside each app. They are all off by default and can only narrow what the switches above allow.", 12, Ui.MUTED));
     perBot.addView(ui.button("App & task access for one bot", () -> h.go("More", "botaccess", 0), false));
+    perBot.addView(ui.button("Capability browser (read-only)", () -> h.go("More", "capabilities", 0), false));
     body.addView(ui.text("AUDIT LOG", 11, Ui.ACCENT));
     body.addView(ui.text("Every decision about sending an action to DroidCommand, newest first. It keeps the last " + AuditLog.MAX_ENTRIES + " entries on this phone, stores a short hash instead of arguments, and is not part of backups. Only a receipt marked executed counts as success.", 12, Ui.MUTED));
     List<AuditLog.Entry> entries = app.audit.list();
