@@ -364,6 +364,10 @@ Test low battery, cooling down, expired approval, cancellation and disconnect af
 
 **Built [Certain]** (JVM-tested and SDK-built only; never run on a device). A conversation, direct or team, can be exported as readable Markdown that hides recognised secrets by default: chat ⋮ → *Export as Markdown (redacted)…* with *Copy Markdown*, *Share Markdown as text*, or *Save .md to the bot folder* (bot chats only). This replaces the earlier unredacted *Export this conversation to the bot folder* and *Share this conversation…*. The header records redaction status; messages are grouped by role with timestamps and stored route/model receipts. Outside-content chats (#143) confirm every copy, share or save with Deny as the default. Text only, no schema change (v13). Code: `ChatExport`; tests: `ChatExportTest`.
 
+
+## Compare mode (built)
+
+**Built** (`CompareMode`, `CompareScreen`, `CompareModeTest`; no schema change, stays v13). Send one prompt to 2–3 selected bots via **More → Compare bots** or a chat's ⋮ → **Compare with another bot…**, with per-bot PC/Cloud/DroidCommand receipts, `Gateway` policy, per-reply `CloudBudget` enforcement, `OutsideContent` taint propagation, serialized one-at-a-time DroidCommand requests, **Continue in chat** into a fresh conversation, and redacted Markdown export (text-only share). *Unit-tested only; not run on a device or against a live provider.*
 ## DroidCommand action results for teams (2026-12-24, planned)
 
 Extend the phone action plan in section 4 after DroidCommand defines its result format. [OpenUltron review](https://github.com/codeWithNitish01/OpenUltron/tree/81de965a08a1bfbfb7838745d6d1d7ab04ad233a) informed this follow-up.
@@ -380,3 +384,7 @@ Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-m
 
 - [ ] **Phase 5.** Preview the selected turns, task state and model needs before handing a conversation to one approved worker. Exclude provider keys, unrelated memory and tool grants. Keep model requests behind Gateway and execution behind ActionGate and DroidCommand. VictorRoute may recommend a model, subject to user choice and destination policy.
 - [ ] Test a synthetic conversation with a missing model, expired grant and dropped receipt. Preserve the source chat, prevent duplicate work and show success only for a confirmed execution receipt. *Progress (2026-12-26): the receipt side is pinned by `ContinuityHandoffReceiptTest` (test only): a refused, expired or dropped step never completes, nothing is duplicated, the source chat and message are untouched. The hand-off preview and a real unavailable-pinned-model fake peer are not built.*
+
+## Capability browser (built)
+
+**Built** (`CapabilityBrowser`, `CapabilityBrowserScreen`, `CapabilityBrowserTest`; no schema change, stays v13). **More → Capability browser** (also linked from More → Capability tiers) is a read-only, searchable and filterable inventory of DroidCommand companion capabilities (wired ops and capabilities reported by `discover`, grouped by app), global tier switches, per-bot effective access (global tier AND bot app switch AND bot task switch, via `ActionGate.preview`), and the paired PC runner, provider profiles and MCP servers, distinguishing configured, discovered / tested and not yet verified. It never enables a tier or bot switch and never sends a request. *Unit-tested only; not run on a device or against live DroidCommand, a PC runner or an MCP server.*
