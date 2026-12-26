@@ -1,0 +1,36 @@
+# F-Droid build recipe TEMPLATE for VictorBots (com.victorious.bots).
+#
+# This file is a template kept in the VictorBots repository. It is NOT an entry in the
+# official F-Droid data repository (fdroiddata), and VictorBots has NOT been submitted to
+# or listed on F-Droid. See docs/FDROID.md.
+#
+# Before this can be used upstream, VictorBots needs a signed release tag. The repository
+# has no tags yet, so "commit" below is a placeholder, not a real tag.
+
+Categories:
+  - Internet
+License: MIT
+AuthorName: Victorious Framework
+SourceCode: https://github.com/Victorious93/VictorBots
+IssueTracker: https://github.com/Victorious93/VictorBots/issues
+Changelog: https://github.com/Victorious93/VictorBots/blob/HEAD/CHANGELOG.md
+
+AutoName: VictorBots
+
+RepoType: git
+Repo: https://github.com/Victorious93/VictorBots.git
+
+Builds:
+  - versionName: 0.2.0
+    versionCode: 2
+    commit: v0.2.0
+    subdir: app
+    gradle:
+      - yes
+
+# No AntiFeatures. VictorBots has no tracking, ads or analytics. It only contacts
+# destinations the owner configures: DroidCommand AI on the same phone, or an optional
+# HTTPS provider / PC that the owner adds. Nothing is contacted by default.
+
+AutoUpdateMode: None
+UpdateCheckMode: None
