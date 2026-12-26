@@ -186,6 +186,22 @@ public final class ActionGate {
     return r;
   }
 
+  /**
+   * As {@link #preview(String, long)}, for a request whose arguments are known. When {@code botId > 0} and the
+   * bot has a non-empty account / profile list for the capability's app, the request must name one of those
+   * accounts ({@link BotAppAccess#accountDenial}); otherwise it is refused. The account scope only narrows.
+   * {@link #preview(String, long)} has no arguments, so it answers for the switches only; callers that know the
+   * arguments (job screens) use this overload, and {@link #execute} always applies the account scope.
+   */
+  public Result preview(String capability, long botId, JSONObject args) {
+    Result r = preview(capability, botId);
+    if (botId > 0 && r.allowed()) {
+      String why = BotAppAccess.accountDenial(db, kv, botId, capability, args);
+      if (why != null) return new Result(Verdict.REFUSED, r.tier, why);
+    }
+    return r;
+  }
+
   private Result globalPreview(String capability) {
     Policy.Tier t = tierFor(capability);
     if (t == Policy.Tier.NON_ROOT) return new Result(Verdict.SENT, t, "");
@@ -217,7 +233,7 @@ public final class ActionGate {
 
   /** As above, for a job tied to a bot ({@code botId > 0}): the bot's per-bot app and task switches also apply. */
   public Result execute(Sender sender, String requestId, String capability, JSONObject args, String reason, long botId) throws Exception {
-    Result r = preview(capability, botId);
+    Result r = preview(capability, botId, args);
     String tier = r.tier == null ? "unknown" : r.tier.id;
     String hash = AuditLog.argsHash(args);
     if (!r.allowed()) {
@@ -226,10 +242,17 @@ public final class ActionGate {
     }
     String json;
     try {
-      if (r.tier == Policy.Tier.BROWSER) BrowserExec.validateArgs(capability, args);
-      if (r.tier == Policy.Tier.ISLAND) IslandExec.validateArgs(capability, args);
-      if (r.tier == Policy.Tier.SHIZUKU) validateShizukuArgs(capability, args);
-      json = DcaExecCodec.execute(requestId, capability, args, clock.getAsLong(), reason);
+      // A restricted bot's request passed the account check above. The account / profile keys are VictorBots' own
+      // scope check and are not part of this version's capability contracts, which reject unknown keys, so they are
+      // removed from the request that is validated and sent. Unrestricted requests are passed through unchanged.
+      JSONObject outArgs = args;
+      if (botId > 0 && BotAppAccess.isAppCapability(capability)
+          && BotAppAccess.accountRestricted(kv, botId, BotAppAccess.appIdFor(capability)))
+        outArgs = BotAppAccess.withoutAccountKeys(args);
+      if (r.tier == Policy.Tier.BROWSER) BrowserExec.validateArgs(capability, outArgs);
+      if (r.tier == Policy.Tier.ISLAND) IslandExec.validateArgs(capability, outArgs);
+      if (r.tier == Policy.Tier.SHIZUKU) validateShizukuArgs(capability, outArgs);
+      json = DcaExecCodec.execute(requestId, capability, outArgs, clock.getAsLong(), reason);
     } catch (IllegalArgumentException e) {
       audit.add(capability, hash, tier, AuditLog.REFUSED, "not sent", e.getMessage() == null ? "Invalid request." : e.getMessage());
       throw e;
