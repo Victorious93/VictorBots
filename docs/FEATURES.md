@@ -124,3 +124,10 @@ These are real, unmodified screenshots taken by the non-blocking [Emulator smoke
 - Each row shows the source, operation, risk / approval note, global tier state, discovery state and status (Ready, Off, Unavailable, Not sent by this version, Info). **Show access for a bot…** shows effective access for that bot from `ActionGate.preview(capability, botId)`, so it matches enforcement.
 - Search by text, filter by source, and filter by status (All / Ready / Off). PC runner, provider and MCP rows keep configured, discovered / tested and not yet verified apart.
 - Strictly read-only: no switch is changed, nothing is sent, and nothing is contacted. Schema stays v13. Code: `CapabilityBrowser`, `CapabilityBrowserScreen`; tests: `CapabilityBrowserTest`.
+
+## TalkBack accessibility and tablet / wide-screen layout (built; unit-tested only, never run on a device)
+
+- Width classes from `LayoutMetrics`: Compact (under 600 dp) is the unchanged single full-width column; Medium (600–839 dp) centres a readable column up to 640 dp; Expanded (840 dp and up) centres single-pane screens up to 760 dp and shows the Bots or Teams list beside the open chat.
+- Chat bubbles on wide panes are capped at a readable width (at most 560 dp); your messages align right, bot replies left.
+- Compare mode reply cards: stacked on Compact, 2 columns on Medium, up to 3 on Expanded.
+- TalkBack: headings are accessibility headings, buttons and chips are at least 48 dp tall, status and result lines are polite live regions, and list rows (bots, teams, jobs, More menu, capability browser) are read as one summary. Schema stays v13. Tests: `LayoutMetricsTest`, `A11yTest`.

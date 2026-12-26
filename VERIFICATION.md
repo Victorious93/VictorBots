@@ -1,6 +1,13 @@
 # Victorious Framework — VictorBots verification
 
 
+## TalkBack accessibility and tablet / wide-screen layout — 2026-12-25
+
+`LayoutMetrics` (pure Java, no android imports) computes width classes, centred side padding, chat-bubble max width, compare column counts, two-pane list/detail widths, the 48 dp touch floor and combined row summaries. `Ui` marks headings, adds polite live regions, raises button and chip minimum heights to 48 dp and combines rows into one screen-reader stop. `MainActivity` centres wide single-pane screens and shows a two-pane list + chat on Expanded widths for Bots and Teams. `CompareScreen` lays reply cards out in 1, 2 or 3 columns by width class. Database schema stays `v13`.
+* Ran locally (JDK 17, Android SDK): full `bash scripts/test-jvm.sh` (104 test classes, exit 0, 9,932 checks passed across the 101 classes that print a summary, 0 failed), including `LayoutMetricsTest` (2039 passed, 0 failed), `A11yTest` (180), `ActionGateTest` (154), `ArtifactShareTest` (678) and `ThemeTest` (178); `pc-runner` Python tests (`test_runner.py` 18 run, OK, 1 skipped; `test_runner_guards.py` 41, OK; `test_comfyui_preset` 4, OK) and `tests/test_verify_comms_apks.py` (27, OK); and `bash scripts/build-sdk.sh` (debug APK built and verified with the VictorBots debug certificate, SHA-256 `23:CE:FC:35:…:5B:82`).
+* Not verified: physical Android phone or tablet, emulator layout at tablet widths, live TalkBack session, keyboard or D-pad navigation on a device.
+
+
 ## Capability browser — 2026-12-25
 
 `CapabilityBrowser` (pure Java) and `CapabilityBrowserScreen` (dark neon UI, **More → Capability browser** and **More → Capability tiers → Capability browser (read-only)**) show a read-only inventory without changing the database schema (stays `v13`).
