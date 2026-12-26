@@ -23,6 +23,7 @@ final class MoreScreens {
   private final ConnectScreen connect;
   private final CardScreen cards;
   private final SearchScreen search;
+  private final CompareScreen compare;
   private String memTab = "active", memSearch = "";
   private long pcRunsFor;
   private java.util.List<org.json.JSONObject> pcRuns;
@@ -36,6 +37,7 @@ final class MoreScreens {
     this.connect = new ConnectScreen(h);
     this.cards = new CardScreen(h);
     this.search = new SearchScreen(h);
+    this.compare = new CompareScreen(h);
   }
 
   void render(LinearLayout body, String sub, long id) {
@@ -58,6 +60,7 @@ final class MoreScreens {
       case "connect": back(body); connect.render(body); return;
       case "cards": back(body); cards.render(body); return;
       case "search": back(body); search.render(body, id); return;
+      case "compare": back(body); compare.render(body); return;
       case "tiers": back(body); tiers(body); return;
       case "botaccess": back(body); botAccess(body, id); return;
       case "folders": back(body); folders(body); return;
@@ -75,6 +78,15 @@ final class MoreScreens {
   void cardReadFailed(String why) {
     cards.onReadFailed(why);
     h.go("More", "cards", 0);
+  }
+
+  void openCompareFromChat(long botId, long chatId) {
+    compare.seed(botId, chatId);
+    h.go("More", "compare", 0);
+  }
+
+  void onCompareDcaResult(boolean ok, String text, String modelUsed, String errorMsg) {
+    compare.onDcaResult(ok, text, modelUsed, errorMsg);
   }
 
   private void back(LinearLayout body) {
@@ -99,6 +111,7 @@ final class MoreScreens {
         {"folders", "Bot folders", "One folder you choose; each bot saves files and chat exports only in its own subfolder."},
         {"voice", "Voice", "Dictation into the message box and read-aloud of a reply. Both off until you turn them on."},
         {"search", "Search chats", "Find words in every bot and team chat, and jump to the message."},
+        {"compare", "Compare bots", "Send one prompt to 2–3 bots side by side with per-bot receipts, budget and policy checks."},
         {"cards", "Import a character card", "Character Card V1, V2 or V3 from a .json or .png file, or pasted. You review every field before the bot is created."},
         {"packs", "Bot packs", "Install bots from the official store or a public GitHub repository, after you review the source and instructions."},
         {"dca", "DroidCommand link", "Pairing, pinned certificate, text chat vs execution."},

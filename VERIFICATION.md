@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+
+## Compare mode — 2026-12-25
+
+`CompareMode` (pure Java) and `CompareScreen` (dark neon UI, accessible from **More → Compare bots** and direct-chat ⋮ → **Compare with another bot…**) let the owner compare 2–3 bots on one prompt without changing the database schema (stays `v13`).
+* Ran locally (JDK 17, Android SDK): `CompareModeTest` (61 passed, 0 failed), `ChatDraftsTest` (108 passed, 0 failed), `GatewayTest`, `AssistPinCheckTest`, `ThemeTest`, `ArtifactShareTest`, `A11yTest`, `OutsideContentGuardTest`, `CloudBudgetTest`, `ChatExportTest`, and `bash scripts/build-sdk.sh` (debug APK built and verified with the VictorBots debug certificate). CI runs the full JVM suite, PC runner Python tests, Gradle `assembleDebug`, and Emulator smoke test.
+* Not verified: physical Android phone, live provider call, or live paired DroidCommand reply.
 ## Cerebras provider preset — 2026-12-24
 
 New `cerebras` entry in `ProviderPresets` (base URL `https://api.cerebras.ai/v1`, example IDs `gpt-oss-120b` and `qwen-3.8-27b`). The address and IDs were read on 24 December 2026 from Cerebras's own pages (inference-docs.cerebras.ai `resources/openai` and `models/overview`). The preset fills only the base URL and hints; no key, no schema change. `ProviderPresetTest` now expects ten documented providers plus Custom and the Cerebras chat endpoint.
