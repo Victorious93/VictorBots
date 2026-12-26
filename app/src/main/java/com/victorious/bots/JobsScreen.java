@@ -420,7 +420,7 @@ final class JobsScreen {
   private void runDca(Jobs.Job j) {
     try {
       DcaBridge.verify(h.act(), h.act().getSharedPreferences("settings", 0).getString("pin", DcaBridge.DEBUG_PIN));
-      ActionGate.Result pre = app.gate.preview(j.tool, j.bot);
+      ActionGate.Result pre = app.gate.preview(j.tool, j.bot, new JSONObject(j.args == null || j.args.isEmpty() ? "{}" : j.args));
       if (!pre.allowed()) {
         // Records the refusal in the audit log; nothing is sent.
         app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title, j.bot);
@@ -469,7 +469,7 @@ final class JobsScreen {
   private void retryDcaConfirm(Jobs.Job j, DcaExecCodec.Confirm conf) {
     try {
       DcaBridge.verify(h.act(), h.act().getSharedPreferences("settings", 0).getString("pin", DcaBridge.DEBUG_PIN));
-      ActionGate.Result pre = app.gate.preview(j.tool, j.bot);
+      ActionGate.Result pre = app.gate.preview(j.tool, j.bot, new JSONObject(j.args == null || j.args.isEmpty() ? "{}" : j.args));
       if (!pre.allowed()) {
         app.gate.execute(new DcaExecSender(h), j.requestId, j.tool, new JSONObject(j.args), "VictorBots job: " + j.title, j.bot);
         ui.info("Not sent", pre.reason);

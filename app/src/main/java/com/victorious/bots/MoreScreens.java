@@ -1122,7 +1122,46 @@ final class MoreScreens {
         ts.setOnCheckedChangeListener((b, on) -> BotAppAccess.setTaskAllowed(app.kv, id, cap, on));
       }
       if (a.capabilities.isEmpty()) c.addView(ui.text("No tasks listed for this app.", 12, Ui.MUTED));
+      final String appId = a.id;
+      final String appLabel = a.label;
+      TextView scope = ui.text(BotAppAccess.accountScopeSummary(app.kv, id, appId), 12, Ui.FG);
+      scope.setContentDescription(appLabel + " " + BotAppAccess.accountScopeSummary(app.kv, id, appId));
+      c.addView(scope);
+      Button accounts = ui.button("Allowed accounts…", () -> editAllowedAccounts(id, botName, appId, appLabel), false);
+      accounts.setContentDescription("Allowed accounts for " + botName + " in " + appLabel);
+      c.addView(accounts);
     }
+  }
+
+  /**
+   * Owner editor for one bot's allowed accounts / profiles in one app. Blank clears the list, which means no
+   * account restriction beyond the app and task switches. Saving never turns an app or task switch on.
+   */
+  private void editAllowedAccounts(long botId, String botName, String appId, String appLabel) {
+    LinearLayout f = ui.column();
+    f.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+    f.addView(ui.text("Limit " + botName + " to specific accounts, profiles or SIM slots in " + appLabel
+        + ". Leave this empty to allow any account (the app and task switches still apply). When the list is not empty, a request from this bot for "
+        + appLabel + " is sent only if it names one of these ids in account_id, profile_id, account, profile or sim_slot. Ids are matched ignoring upper and lower case.", 12, Ui.MUTED));
+    EditText in = ui.field(f, "Allowed accounts or profiles (separate with commas or new lines)",
+        String.join(", ", BotAppAccess.allowedAccounts(app.kv, botId, appId)), true);
+    in.setContentDescription("Allowed accounts or profiles for " + botName + " in " + appLabel);
+    final android.app.AlertDialog[] dlg = new android.app.AlertDialog[1];
+    f.addView(ui.button("Clear allowed accounts", () -> {
+      BotAppAccess.setAllowedAccounts(app.kv, botId, appId, "");
+      ui.toast("Allowed accounts cleared for " + appLabel + ". Any account is allowed again; the app and task switches still apply.");
+      if (dlg[0] != null) dlg[0].dismiss();
+      h.refresh();
+    }, false));
+    dlg[0] = ui.form("Allowed accounts · " + appLabel, f, "Save", () -> {
+      String err = BotAppAccess.setAllowedAccounts(app.kv, botId, appId, in.getText().toString());
+      if (err != null) {
+        ui.info("Not saved", err);
+        return false;
+      }
+      h.refresh();
+      return true;
+    }, null);
   }
 
   private void askTiers() {
