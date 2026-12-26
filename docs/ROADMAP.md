@@ -384,3 +384,7 @@ Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-m
 
 - [ ] **Phase 5.** Preview the selected turns, task state and model needs before handing a conversation to one approved worker. Exclude provider keys, unrelated memory and tool grants. Keep model requests behind Gateway and execution behind ActionGate and DroidCommand. VictorRoute may recommend a model, subject to user choice and destination policy.
 - [ ] Test a synthetic conversation with a missing model, expired grant and dropped receipt. Preserve the source chat, prevent duplicate work and show success only for a confirmed execution receipt.
+
+## Capability browser (built)
+
+**Built** (`CapabilityBrowser`, `CapabilityBrowserScreen`, `CapabilityBrowserTest`; no schema change, stays v13). **More → Capability browser** (also linked from More → Capability tiers) is a read-only, searchable and filterable inventory of DroidCommand companion capabilities (wired ops and capabilities reported by `discover`, grouped by app), global tier switches, per-bot effective access (global tier AND bot app switch AND bot task switch, via `ActionGate.preview`), and the paired PC runner, provider profiles and MCP servers, distinguishing configured, discovered / tested and not yet verified. It never enables a tier or bot switch and never sends a request. *Unit-tested only; not run on a device or against live DroidCommand, a PC runner or an MCP server.*
