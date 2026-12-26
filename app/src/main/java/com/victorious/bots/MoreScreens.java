@@ -93,7 +93,9 @@ final class MoreScreens {
   }
 
   private void back(LinearLayout body) {
-    body.addView(ui.button("‹ More", () -> h.go("More", "", 0), false));
+    Button backButton = ui.button("‹ More", () -> h.go("More", "", 0), false);
+    backButton.setContentDescription("Back to More");
+    body.addView(backButton);
   }
 
   private void menu(LinearLayout body) {
@@ -126,6 +128,8 @@ final class MoreScreens {
       c.addView(ui.heading(it[1], 17));
       c.addView(ui.text(it[2], 12, Ui.MUTED));
       c.addView(ui.button("Open", () -> h.go("More", it[0], 0), false));
+      final String target = it[0];
+      ui.combineRow(c, LayoutMetrics.rowSummary(it[1], it[2], "Opens this section"), () -> h.go("More", target, 0));
     }
     body.addView(ui.text("VictorBots 0.2.0 · development build signed with a public development key. See MANUAL.md for setup, security and troubleshooting.", 11, Ui.MUTED));
   }

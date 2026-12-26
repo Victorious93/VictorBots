@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
 import java.util.concurrent.Callable;
 
@@ -62,7 +63,62 @@ public final class Ui {
   public TextView heading(String s, int size) {
     TextView t = text(s, size, FG);
     t.setTypeface(null, Typeface.BOLD);
+    t.setAccessibilityHeading(true); // TalkBack can jump between headings (API 28+)
     return t;
+  }
+
+  /** Marks a status, reply, waiting or error line so TalkBack announces changes without interrupting. */
+  public <T extends View> T live(T v) {
+    v.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    return v;
+  }
+
+  /** Raises a control's minimum size to the 48 dp touch-target floor. */
+  public void minTouchTarget(View v) {
+    v.setMinimumWidth(dp(LayoutMetrics.MIN_TOUCH_DP));
+    v.setMinimumHeight(dp(LayoutMetrics.MIN_TOUCH_DP));
+  }
+
+  /** Current window width in dp (Configuration.screenWidthDp). */
+  public int widthDp() {
+    return c.getResources().getConfiguration().screenWidthDp;
+  }
+
+  /**
+   * Makes a row or card one screen-reader stop with a single spoken summary. Descendants are hidden from
+   * accessibility so TalkBack does not read the same labels again one by one. Pass a click action when the
+   * whole row opens something; otherwise the row is only focusable for reading and keyboard focus.
+   */
+  public void combineRow(ViewGroup group, String summary, Runnable onClick) {
+    group.setFocusable(true);
+    group.setContentDescription(summary);
+    if (onClick != null) {
+      group.setClickable(true);
+      group.setOnClickListener(v -> onClick.run());
+    }
+    for (int i = 0; i < group.getChildCount(); i++) hideFromReader(group.getChildAt(i));
+  }
+
+  private void hideFromReader(View v) {
+    v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+  }
+
+  /** Visible text inside a view, in drawing order, joined by newlines (buttons excluded). */
+  public static String visibleText(View v) {
+    StringBuilder sb = new StringBuilder();
+    collectText(v, sb);
+    return sb.toString();
+  }
+
+  private static void collectText(View v, StringBuilder sb) {
+    if (v instanceof TextView && !(v instanceof Button)) {
+      CharSequence t = ((TextView) v).getText();
+      if (t != null && t.toString().trim().length() > 0) sb.append(t).append('\n');
+    }
+    if (v instanceof ViewGroup) {
+      ViewGroup g = (ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) collectText(g.getChildAt(i), sb);
+    }
   }
 
   public void gap(LinearLayout l, int h) {
@@ -76,7 +132,7 @@ public final class Ui {
     b.setTextSize(14);
     b.setTextColor(primary ? BG : FG);
     b.setBackground(primary ? bg(ACCENT, 16) : bg(SURFACE_HI, 16, ACCENT2));
-    b.setMinHeight(dp(46));
+    b.setMinHeight(dp(LayoutMetrics.MIN_TOUCH_DP));
     b.setPadding(dp(14), dp(8), dp(14), dp(8));
     b.setOnClickListener(v -> run.run());
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
@@ -131,7 +187,7 @@ public final class Ui {
     b.setTextColor(FG);
     b.setBackground(bg(SURFACE_HI, 12, ACCENT2));
     b.setMinHeight(0);
-    b.setMinimumHeight(dp(36));
+    b.setMinimumHeight(dp(LayoutMetrics.MIN_TOUCH_DP));
     b.setMinWidth(0);
     b.setMinimumWidth(dp(56));
     b.setPadding(dp(12), dp(4), dp(12), dp(4));

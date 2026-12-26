@@ -63,8 +63,10 @@ final class CapabilityBrowserScreen {
     f.addView(ui.button(source.isEmpty() ? "Source: all sources" : "Source: " + source, () -> pickSource(all), false));
 
     List<CapabilityBrowser.Entry> shown = CapabilityBrowser.filter(all, query, source, filter);
-    body.addView(ui.text(shown.size() + " of " + all.size() + " shown · " + CapabilityBrowser.count(all, CapabilityBrowser.Status.READY) + " ready · "
-        + CapabilityBrowser.count(all, CapabilityBrowser.Status.OFF) + " off", 12, Ui.MUTED));
+    TextView counts = ui.text(shown.size() + " of " + all.size() + " shown · " + CapabilityBrowser.count(all, CapabilityBrowser.Status.READY) + " ready · "
+        + CapabilityBrowser.count(all, CapabilityBrowser.Status.OFF) + " off", 12, Ui.MUTED);
+    ui.live(counts); // announces the new result count after a search or filter change
+    body.addView(counts);
     if (shown.isEmpty()) body.addView(ui.text("Nothing matches. Try another search, source or filter.", 13, Ui.MUTED));
 
     String group = null;
@@ -84,6 +86,7 @@ final class CapabilityBrowserScreen {
       c.addView(ui.text(e.tierState, 12, Ui.MUTED));
       c.addView(ui.text(e.verification, 12, Ui.MUTED));
       c.addView(ui.text(e.why, 12, Ui.FG));
+      ui.combineRow(c, LayoutMetrics.rowSummary(e.name, e.source, e.name.equals(e.id) ? "" : e.id, "Status: " + e.status.label, "Risk: " + e.risk, e.tierState, e.verification, e.why), null);
     }
     body.addView(ui.text("To change anything, use More → Capability tiers or a bot's editor → App & task access. This screen only shows.", 11, Ui.MUTED));
   }

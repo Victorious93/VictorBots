@@ -66,6 +66,7 @@ final class TeamScreen {
       final long id = c.optLong("id");
       card.addView(ui.button("Open", () -> h.go("Teams", "", 0), false));
       ((Button) card.getChildAt(card.getChildCount() - 1)).setOnClickListener(v -> openChat(id));
+      ui.combineRow(card, LayoutMetrics.rowSummary(c.optString("title"), names.toString(), "Reply mode: " + cfg.mode.label, "Opens the team chat"), () -> openChat(id));
     }
     body.addView(ui.button("＋  New team chat", this::create, true));
   }
@@ -143,7 +144,7 @@ final class TeamScreen {
     Teams.Config cfg = Teams.Config.parse(chat.optString("config"));
     List<Mentions.Member> members = Teams.members(app.db, chatId);
     LinearLayout head = ui.row();
-    head.addView(ui.iconButton("‹", "Back to conversations", () -> ((MainActivity) h.act()).closeChats()), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
+    head.addView(ui.iconButton("‹", "Back to conversations", () -> ((MainActivity) h.act()).closeChats()), new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
     LinearLayout t = ui.column();
     t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
     t.addView(ui.heading(chat.optString("title"), 18));
@@ -151,7 +152,7 @@ final class TeamScreen {
     String outsideLine = OutsideContent.indicator(OutsideContent.of(app.db, app.kv, chatId));
     if (!outsideLine.isEmpty()) t.addView(ui.text(outsideLine, 10, Ui.WARN));
     head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-    head.addView(ui.iconButton("⋮", "Team conversation menu", () -> menu(chat, cfg, members)), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
+    head.addView(ui.iconButton("⋮", "Team conversation menu", () -> menu(chat, cfg, members)), new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
     page.addView(head);
     StringBuilder who = new StringBuilder("Members: ");
     for (Mentions.Member m : members) who.append(m.name).append(m.muted ? " (muted)" : "").append("  ");

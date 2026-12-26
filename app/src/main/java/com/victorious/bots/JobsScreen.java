@@ -42,7 +42,7 @@ final class JobsScreen {
     body.addView(ui.text("JOBS", 11, Ui.ACCENT));
     body.addView(ui.heading("Real work, real status.", 30));
     body.addView(ui.text("A job is only “Completed” when its backend (your PC runner or DroidCommand) says so. A drafted, copied, sent or queued job is not done, and a bot saying “done” changes nothing here.", 14, Ui.MUTED));
-    if (!app.monitorNote.isEmpty()) body.addView(ui.text("⚠ " + app.monitorNote, 12, Ui.WARN));
+    if (!app.monitorNote.isEmpty()) body.addView(ui.live(ui.text("⚠ " + app.monitorNote, 12, Ui.WARN)));
     body.addView(ui.button("＋  New job", () -> newJob(0, 0, 0, ""), true));
     List<Jobs.Job> jobs = app.jobs.list(80);
     if (jobs.isEmpty()) {
@@ -55,6 +55,8 @@ final class JobsScreen {
       c.addView(ui.heading(j.title, 17));
       c.addView(ui.text(j.tool + " · " + new java.text.SimpleDateFormat("MMM d HH:mm", Locale.ROOT).format(new Date(j.created)), 12, Ui.MUTED));
       c.addView(ui.button("Open", () -> h.go("Jobs", "job", j.id), false));
+      final long jobId = j.id;
+      ui.combineRow(c, LayoutMetrics.rowSummary(j.title, "Status: " + j.state.label, j.backend.equals("PC") ? "PC runner" : j.backend.equals("DCA") ? "DroidCommand" : "manual", "Opens the job"), () -> h.go("Jobs", "job", jobId));
     }
   }
 
@@ -232,7 +234,9 @@ final class JobsScreen {
     body.addView(ui.button("‹ Jobs", () -> h.go("Jobs", "", 0), false));
     body.addView(ui.heading(j.title, 24));
     LinearLayout c = ui.card(body);
-    c.addView(ui.text(j.state.label.toUpperCase(Locale.ROOT), 12, j.state == Jobs.State.COMPLETED ? Ui.ACCENT : Ui.WARN));
+    TextView stateLine = ui.text(j.state.label.toUpperCase(Locale.ROOT), 12, j.state == Jobs.State.COMPLETED ? Ui.ACCENT : Ui.WARN);
+    ui.live(stateLine);
+    c.addView(stateLine);
     c.addView(ui.text(j.statusLine(), 13, Ui.FG));
     c.addView(ui.text("Runs on: " + (j.backend.equals("PC") ? "your PC runner (continues if the phone goes offline; the app shows the last reported state until it reconnects)" : j.backend.equals("DCA") ? "this phone, in DroidCommand, after you tap Allow there" : "nowhere: manual draft") + "\nTool: " + j.tool + "\nCorrelation id: " + j.requestId + "\nCreated: " + new Date(j.created), 12, Ui.MUTED));
     // Visible job routing preview and receipt (#139). Read-only: showing these sends nothing and starts no job.
