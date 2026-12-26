@@ -1,6 +1,14 @@
 # Victorious Framework — VictorBots verification
 
 
+## Per-bot account / profile scoping — 2026-12-26
+
+`BotAppAccess` stores per-bot, per-app allowed account / profile ids in the same KV record as the app and task switches (database schema stays `v13`). An empty list adds no restriction. A non-empty list is fail-closed: `ActionGate.execute(..., botId)` and the new `ActionGate.preview(capability, botId, args)` refuse the request unless it names a listed id in `account_id`, `profile_id`, `account`, `profile` or `sim_slot` (trimmed, case-insensitive). Missing, unlisted, blank, non-scalar and conflicting ids are refused, including a `confirmId` retry. `JobsScreen` previews pass the job arguments. After a restricted request passes, those keys are removed before argument validation and sending, because the Victorious Browser and VictorLaunch Island contracts reject unknown keys. The **App & task access** screen shows each app's account summary and an **Allowed accounts…** editor. The capability browser's per-bot view shows the same summary. Bot deletion clears the lists; backup export does not include them.
+
+* Ran locally (JDK 17, Android SDK): the full pure-Java suite, 105 test classes, 10,238 checks passed, 0 failed (`BotAppAccessTest` 282, `CapabilityBrowserTest` 200, `ActionGateTest` 154, `ArtifactShareTest` 678, `ThemeTest` 178, `A11yTest` 180, `FdroidReadinessTest` 115).
+* `bash scripts/build-sdk.sh`: debug APK built and verified (APK Signature Scheme v3) with the VictorBots debug certificate, SHA-256 `23:CE:FC:35:…:5B:82`.
+* Not verified: any physical Android phone, live VictorSMS, or live droidcommand-AI. VictorSMS does not yet expose account-aware ops through DroidCommand.
+
 ## F-Droid readiness and Gradle-first build polish — 2026-12-25
 
 Adds Fastlane-style store metadata (`fastlane/metadata/android/en-US/title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/2.txt`), a template F-Droid recipe (`fdroid/com.victorious.bots.yml`), `docs/FDROID.md`, and `gradle.properties`. `app/build.gradle` turns off `dependenciesInfo` for APKs and bundles, and the release build type is no longer signed with the public development debug key. New `tests/jvm/FdroidReadinessTest.java` checks the metadata limits, the Gradle settings, the recipe template and that no release key or private key is tracked. Database schema stays `v13`. No app behaviour changed.

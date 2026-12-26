@@ -210,7 +210,10 @@ public final class CapabilityBrowser {
           String app = BotAppAccess.appIdFor(cap);
           scope = "For " + botName(db, botId) + ": app switch “" + BotAppAccess.appLabel(app) + "” "
               + (BotAppAccess.isAppAllowed(kv, botId, app) ? "ON" : "OFF") + ", task switch " + (BotAppAccess.taskSwitchOn(kv, botId, cap) ? "ON" : "OFF")
-              + " (both off by default). ";
+              + " (both off by default). " + BotAppAccess.accountScopeSummary(kv, botId, app)
+              + (BotAppAccess.accountRestricted(kv, botId, app)
+                  ? ". A request from this bot must name one of these accounts or profiles (account_id, profile_id, account, profile or sim_slot); a missing or unlisted one is blocked. "
+                  : ". ");
         } else {
           scope = "For " + botName(db, botId) + ": per-bot app switches do not apply to this capability; only the global rules decide. ";
         }
