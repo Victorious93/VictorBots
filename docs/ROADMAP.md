@@ -400,3 +400,11 @@ Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-m
 ## Per-bot account / profile scoping (built)
 
 **Built** (`BotAppAccess`, `ActionGate`, `JobsScreen`, `MoreScreens`, `CapabilityBrowser`; `BotAppAccessTest`, `CapabilityBrowserTest`; no schema change, stays v13). One VictorBots per phone stays the model. On one phone, a bot can be limited to specific accounts, profiles or SIM slots of one app: **Allowed accounts…** in the bot's **App & task access**. An empty list changes nothing; a non-empty list allows a request only when it names a listed id (`account_id`, `profile_id`, `account`, `profile`, `sim_slot`), otherwise it is blocked, including on a `confirmId` retry. *Unit-tested only; not run on a phone and not tested against live VictorSMS, which does not yet expose account-aware ops through DroidCommand.*
+
+## Mobile AI · per-bot evaluation
+
+Planned · 26 December 2026 · [Fleet comparison protocol](https://github.com/Victorious93/fleet-manifest/blob/main/docs/specs/MOBILE_AI.md)
+
+- [ ] Import only reviewed persona fields from a versioned character card. Show example text before saving. Reject provider keys, permissions, active routines and executable extensions. Start in Approval mode.
+- [ ] Run a two-bot isolation test with distinct fictional facts and model pins. Confirm that switching bots, restoring a backup and rolling back a persona do not reveal the other bot’s facts.
+- [ ] Compare task success, latency and memory independently. Pass a VictorRoute suggestion through Gateway and simulate an unavailable pinned model. Keep background cloud fallback disabled and never retry uncertain sends.
