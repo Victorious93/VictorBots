@@ -109,6 +109,7 @@ Report a security problem privately; see [SECURITY.md](SECURITY.md).
 | [docs/PACK_FORMAT.md](docs/PACK_FORMAT.md) | Bot pack format |
 | [docs/VICTORLINUX.md](docs/VICTORLINUX.md) | Optional VictorLinux PC preset |
 | [docs/PROVIDER_PRESETS.md](docs/PROVIDER_PRESETS.md) | Provider presets: verified base URLs and example model IDs |
+| [docs/FDROID.md](docs/FDROID.md) | F-Droid readiness: store metadata, recipe template and Gradle build notes (not submitted) |
 | [pc-runner/README.md](pc-runner/README.md) | Optional PC runner |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test and send a pull request |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability |
@@ -193,7 +194,7 @@ adb install -r app/build/sdk/VictorBots-0.2.0-debug.apk && adb install -r build/
 adb shell am instrument -w com.victorious.bots.test/com.victorious.bots.test.SmokeInstrumentation
 ```
 
-`./gradlew :app:assembleDebug` also exists. It could not be resolved in the original build environments; CI now runs it as a non-blocking job (it passed on `main` at commit `ceeb08c`). The SDK script is the supported path.
+`./gradlew :app:assembleDebug` also exists (`app/build/outputs/apk/debug/app-debug.apk`). CI runs it as a non-blocking job. The SDK script is the supported path. `./gradlew :app:assembleRelease` builds an unsigned release APK; release builds are not signed with the public development debug key. Gradle builds turn off Google's dependency-metadata block in the APK. Store metadata for a possible future F-Droid submission is in `fastlane/metadata/android/en-US/`, with notes in [docs/FDROID.md](docs/FDROID.md). VictorBots is **not** submitted to or listed on F-Droid.
 
 ⚠ Run the instrumentation tests only on an **isolated emulator**: they create and delete their own fixtures in the app database.
 

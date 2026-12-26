@@ -1,6 +1,15 @@
 # Victorious Framework — VictorBots verification
 
 
+## F-Droid readiness and Gradle-first build polish — 2026-12-25
+
+Adds Fastlane-style store metadata (`fastlane/metadata/android/en-US/title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/2.txt`), a template F-Droid recipe (`fdroid/com.victorious.bots.yml`), `docs/FDROID.md`, and `gradle.properties`. `app/build.gradle` turns off `dependenciesInfo` for APKs and bundles, and the release build type is no longer signed with the public development debug key. New `tests/jvm/FdroidReadinessTest.java` checks the metadata limits, the Gradle settings, the recipe template and that no release key or private key is tracked. Database schema stays `v13`. No app behaviour changed.
+* Ran locally (JDK 17, Android SDK): the full pure-Java suite, 105 test classes, 10,162 checks passed, 0 failed. The box ran out of memory partway through one `scripts/test-jvm.sh` run, so the remaining classes, plus `JobResendGuardTest` and `FdroidReadinessTest`, were rerun one class at a time with a 384 MB heap; every class printed its summary with 0 failed. Included: `FdroidReadinessTest` (115), `ActionGateTest` (154), `ArtifactShareTest` (678), `ThemeTest` (178), `A11yTest` (180), `LayoutMetricsTest` (2039). Mutation check: setting `includeInApk = true` made `FdroidReadinessTest` fail 1 check; the file was restored.
+* `ANDROID_HOME=/workspace/android-sdk ANDROID_SDK_ROOT=/workspace/android-sdk ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease`: BUILD SUCCESSFUL. The debug APK verified with the VictorBots debug certificate, SHA-256 `23:CE:FC:35:…:5B:82`. The release output is `app-release-unsigned.apk`, and `apksigner verify` reports it is not signed. The debug APK signing block has no Google dependency-metadata block (id `0x504b4453`).
+* `bash scripts/build-sdk.sh`: debug APK built and verified with the same debug certificate.
+* Python: `pc-runner/test_runner.py` 18 run, OK, 1 skipped; `test_runner_guards.py` 41, OK; `test_comfyui_preset` 4, OK; `tests/test_verify_comms_apks.py` 27, OK.
+* Not verified: submission to or listing on F-Droid (not done), an F-Droid build-server build, byte-for-byte reproducible builds, a signed release, and any physical Android phone.
+
 ## TalkBack accessibility and tablet / wide-screen layout — 2026-12-25
 
 `LayoutMetrics` (pure Java, no android imports) computes width classes, centred side padding, chat-bubble max width, compare column counts, two-pane list/detail widths, the 48 dp touch floor and combined row summaries. `Ui` marks headings, adds polite live regions, raises button and chip minimum heights to 48 dp and combines rows into one screen-reader stop. `MainActivity` centres wide single-pane screens and shows a two-pane list + chat on Expanded widths for Bots and Teams. `CompareScreen` lays reply cards out in 1, 2 or 3 columns by width class. Database schema stays `v13`.

@@ -1,0 +1,6 @@
+VictorBots 0.2.0 (development build)
+
+* Custom bots with separate, persistent chats, teams and memory.
+* Optional same-phone DroidCommand AI text replies, or an optional OpenAI-compatible HTTPS provider.
+* Compare mode, read-only capability browser and per-bot app and task access.
+* TalkBack improvements and tablet / wide-screen layout.

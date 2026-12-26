@@ -392,3 +392,7 @@ Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-m
 ## TalkBack accessibility and tablet / wide-screen layout (built)
 
 **Built** (`LayoutMetrics`, `Ui`, `MainActivity`, `CompareScreen`, `CapabilityBrowserScreen`, `JobsScreen`, `MoreScreens`, `TeamScreen`; `LayoutMetricsTest`, `A11yTest`; no schema change, stays v13). Width classes Compact / Medium / Expanded, centred readable columns on wide screens, two-pane list + chat on Expanded widths, side-by-side compare cards, accessibility headings, polite live regions, 48 dp touch targets and combined row summaries. *Unit-tested and SDK-compiled only; not run on a physical phone or tablet and not reviewed with TalkBack.*
+
+## F-Droid readiness and Gradle-first build polish (built)
+
+**Built** (preparation only; `fastlane/metadata/android/en-US/`, `fdroid/com.victorious.bots.yml`, `docs/FDROID.md`, `gradle.properties`, `app/build.gradle`; `FdroidReadinessTest`; no schema change, stays v13). Fastlane-style store metadata (title, short and full description, changelog for `versionCode` 2), a template F-Droid build recipe that is not an fdroiddata entry, and Gradle polish: `dependenciesInfo` disabled for APKs and bundles, release builds no longer signed with the public development debug key, and shared `gradle.properties` (UTF-8, no build cache). *Not submitted to F-Droid and not listed there.* A signed release tag, a decision on submission, store graphics and a physical-device test are still open. See [docs/FDROID.md](FDROID.md).
