@@ -2,6 +2,12 @@
 
 ## Unreleased (schema v13)
 
+### Added (Capability browser; no schema change)
+- **Read-only capability browser (**More → Capability browser**, also linked from More → Capability tiers).** `CapabilityBrowser` + `CapabilityBrowserScreen` show one searchable inventory of DroidCommand companion capabilities (the read-only app list, Victorious Browser's 8 ops, VictorLaunch Island ops, named Shizuku ops, and capabilities listed by `discover`, grouped by app), global tier switches, per-bot effective access decided by `ActionGate.preview`, and the paired PC runner, provider profiles and MCP servers, keeping configured, discovered / tested and not yet verified apart. Filters: text search, source, and All / Ready / Off. It never turns a switch on, sends a request or contacts anything. Tests: `tests/jvm/CapabilityBrowserTest.java`. *JVM-tested and SDK-APK-compiled; never run on a physical Android phone.*
+
+### Added (Compare mode; no schema change)
+- **Compare 2–3 bots on one prompt (**More → Compare bots** or chat ⋮ → **Compare with another bot…**).** `CompareMode` + `CompareScreen` preview every selected bot's destination, model, policy mode, daily cloud budget, DroidCommand one-at-a-time serialization, and outside-content taint before sending. HTTPS (PC/cloud) bots go through `Gateway.run` with per-reply `CloudBudget` checks and usage logging; partial failures stay isolated per bot. DroidCommand `COMPANION_ASSIST` bots are queued one at a time via `CompareMode.DcaQueue` through `MainActivity`'s pin-verified `DcaBridge.request` helper. **Continue in chat** creates a fresh conversation for the chosen bot without editing existing chats, and **Export Markdown (redacted)…** copies or shares text-only Markdown with `Redact` on by default. Tests: `tests/jvm/CompareModeTest.java` (61 checks). *JVM-tested and SDK-APK-compiled; never run on a physical Android phone.*
+
 ### Added (Cerebras provider preset; no schema change)
 - **One more preset in More → Providers → Add a cloud provider → Preset:** Cerebras. It fills only the base URL (`https://api.cerebras.ai/v1`, checked against Cerebras's own documentation on 24 December 2026) with two example model IDs as hints. Tests: `tests/jvm/ProviderPresetTest.java`. *Unit-tested only; no live provider or device run.*
 

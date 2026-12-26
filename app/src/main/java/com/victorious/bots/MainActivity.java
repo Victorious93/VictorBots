@@ -24,13 +24,14 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity implements Host {
-  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47, DCA_MODELS = 48, VOICE = 49, DCA_TEST = 50, CARD = 51;
+  static final int DCA = 40, EXPORT = 41, IMAGE = 42, ATTACH = 43, IMPORT = 44, DCA_EXEC = 45, SAVE_ARTIFACT = 46, BOT_FOLDER = 47, DCA_MODELS = 48, VOICE = 49, DCA_TEST = 50, CARD = 51, DCA_COMPARE = 52;
   private BotApp app;
   private Ui ui;
   private SharedPreferences prefs;
   private LinearLayout page, body;
   private EditText composer;
-  private long botId = 0, chatId = 0, imageBot = 0, subId = 0;
+  private long botId = 0, chatId = 0, imageBot = 0, subId = 0, dcaCompareBot = 0;
+  private String dcaCompareAsked = "";
   private String tab = "Bots", sub = "", draft = "";
   private boolean foreground = false;
   /** Set by quick-ask: focus the composer (and show the keyboard) the next time the chat is drawn. */
@@ -686,7 +687,7 @@ public final class MainActivity extends Activity implements Host {
 
   /** True while a chat reply, a job request, a model-list request or a setup test ask to DroidCommand is waiting. */
   private boolean dcaBusy() {
-    return ConnectWizard.busy(prefs.getLong("dca_reply", 0), prefs.getLong("dca_exec_job", 0), prefs.getLong("dca_models_pending", 0), MODELS_PENDING_MS, prefs.getLong(ConnectWizard.PREF_PENDING, 0), System.currentTimeMillis());
+    return dcaCompareBot != 0 || ConnectWizard.busy(prefs.getLong("dca_reply", 0), prefs.getLong("dca_exec_job", 0), prefs.getLong("dca_models_pending", 0), MODELS_PENDING_MS, prefs.getLong(ConnectWizard.PREF_PENDING, 0), System.currentTimeMillis());
   }
 
   /** The bot editor's "DroidCommand model" section: a picker over the cached list and an owner-initiated load. */
@@ -1180,7 +1181,7 @@ public final class MainActivity extends Activity implements Host {
   }
 
   private void botMenu() {
-    ui.choose("Bot & conversations", new String[] {"New conversation", "Conversation history", "Search this conversation", "Provider for this chat only", "Edit bot (provider, model, policy)", "Memory for this bot", "Suggest memories from this chat", "Summarise older turns", "Export as Markdown (redacted)…", "Change avatar image", "Delete this conversation", "Delete bot"}, which -> {
+    ui.choose("Bot & conversations", new String[] {"New conversation", "Conversation history", "Search this conversation", "Provider for this chat only", "Edit bot (provider, model, policy)", "Memory for this bot", "Suggest memories from this chat", "Summarise older turns", "Export as Markdown (redacted)…", "Compare with another bot…", "Change avatar image", "Delete this conversation", "Delete bot"}, which -> {
       switch (which) {
         case 0: leaveConversation(); chatId = app.store.newChat(botId); editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); break;
         case 1: chooseChat(); break;
@@ -1191,11 +1192,12 @@ public final class MainActivity extends Activity implements Host {
         case 6: suggestMemories(); break;
         case 7: summarise(); break;
         case 8: exportMarkdownMenu(); break;
-        case 9:
+        case 9: long cb = botId, cc = chatId; leaveConversation(); botId = chatId = 0; more.openCompareFromChat(cb, cc); break;
+        case 10:
           imageBot = botId;
           startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), IMAGE);
           break;
-        case 10: confirmDelete(false); break;
+        case 11: confirmDelete(false); break;
         default: confirmDelete(true);
       }
     });
@@ -1498,12 +1500,32 @@ public final class MainActivity extends Activity implements Host {
   }
 
   /** DroidCommand answers only after its own consent screen; it is never used for unattended work. */
+  /** Verifies DroidCommand's pinned certificate immediately before building any COMPANION_ASSIST intent. */
+  private Intent verifiedDcaRequest(List<Rules.Turn> turns, String asked) throws Exception {
+    DcaBridge.verify(this, prefs.getString("pin", DcaBridge.DEBUG_PIN));
+    return DcaBridge.request(turns, asked);
+  }
+
+  /** Launches one queued Compare mode request through DroidCommand (never two at once). */
+  void launchCompareDca(long botIdForCompare, List<Rules.Turn> turns, String asked) throws Exception {
+    if (dcaBusy()) throw new IllegalStateException("A DroidCommand request is already pending. Finish it first.");
+    Intent request = verifiedDcaRequest(turns, asked == null ? "" : asked);
+    dcaCompareBot = botIdForCompare;
+    dcaCompareAsked = asked == null ? "" : asked;
+    try {
+      startActivityForResult(request, DCA_COMPARE);
+    } catch (Exception e) {
+      dcaCompareBot = 0;
+      dcaCompareAsked = "";
+      throw new IllegalStateException("DroidCommand companion interface could not be opened. Install a compatible build.");
+    }
+  }
+
   private void sendViaDroidCommand(JSONObject bot, JSONObject chatRow, String text, String input, Gateway.Plan plan, ChatHistory.Replacement replace) throws Exception {
     if (dcaBusy()) throw new IllegalStateException("A DroidCommand request is already pending. Finish it or stop waiting in its conversation first.");
-    DcaBridge.verify(this, prefs.getString("pin", DcaBridge.DEBUG_PIN));
     final String asked = bot.optString("dca_model");
     List<Rules.Turn> turns = Rules.context(app.store.history(chatId, replace == null ? null : replace.ids), PromptVars.expand(bot.optString("instructions"), bot.optString("name"), asked) + Memory.block(app.memory.retrieve(botId, bot.optString("project"), text, app.memory.budgetTokens(), 3.0)), text);
-    Intent request = DcaBridge.request(turns, asked);
+    Intent request = verifiedDcaRequest(turns, asked);
     String modelLine = asked.isEmpty() ? "DroidCommand decides which model and where text goes." : "This bot asks DroidCommand for the model “" + dcaCache().labelOrId(asked) + "”; DroidCommand decides where text goes and may refuse.";
     OutsideContent.Taint outsideDca = OutsideContent.of(app.db, app.kv, chatId, input);
     String dcaRoute = "\n\nRoute preview (nothing is sent by showing this):\n" + String.join("\n", JobRoutePreview.preview(app.db, app.gateway, app.kv, botId, ChatProvider.route(app.db, chatId, botId), null).lines());
@@ -1603,6 +1625,32 @@ public final class MainActivity extends Activity implements Host {
           } else {
             app.store.finish(reply, "DroidCommand cancelled or refused this request. Check VictorBots registration, signing pin, and consent (More → Connect DroidCommand walks through each). No action was executed by this chat.", false);
             app.gateway.logDroidCommand(botId, Policy.Purpose.CHAT, false, "cancelled");
+          }
+        }
+      } else if (request == DCA_COMPARE) {
+        long cb = dcaCompareBot;
+        dcaCompareBot = 0;
+        dcaCompareAsked = "";
+        if (cb != 0) {
+          if (result == RESULT_OK) {
+            try {
+              DcaBridge.verify(this, prefs.getString("pin", DcaBridge.DEBUG_PIN));
+              DcaModels.Assist a = DcaBridge.reply(data);
+              if (a.kind == DcaModels.Kind.OK) {
+                app.gateway.logDroidCommand(cb, Policy.Purpose.CHAT, true, "");
+                prefs.edit().putBoolean("dca_verified", true).apply();
+                more.onCompareDcaResult(true, a.text, a.modelUsed, "");
+              } else {
+                app.gateway.logDroidCommand(cb, Policy.Purpose.CHAT, false, a.kind == DcaModels.Kind.UNKNOWN_MODEL ? "unknown model" : a.kind == DcaModels.Kind.POLICY ? "model choice off by policy" : "bad reply");
+                more.onCompareDcaResult(false, "", "", a.message);
+              }
+            } catch (Exception e) {
+              app.gateway.logDroidCommand(cb, Policy.Purpose.CHAT, false, "bad reply");
+              more.onCompareDcaResult(false, "", "", e.getMessage());
+            }
+          } else {
+            app.gateway.logDroidCommand(cb, Policy.Purpose.CHAT, false, "cancelled");
+            more.onCompareDcaResult(false, "", "", "DroidCommand cancelled or refused this request.");
           }
         }
       } else if (request == DCA_MODELS) onDcaModels(result, data);

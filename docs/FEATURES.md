@@ -111,3 +111,16 @@ These are real, unmodified screenshots taken by the non-blocking [Emulator smoke
 - Disconnect after dispatch keeps the job in `UNKNOWN` pending reconciliation so neither this phone nor a second phone can repeat the work.
 - `pc-runner` `GET /capabilities` optionally reports read-only host `resources` (memory, battery/charging/mains, thermal, timestamp) without inventing missing sensors.
 - Scheduling is strictly a narrowing gate: it never grants shell access, never bypasses `ActionGate`, and never grants permission to send a message.
+
+## Compare mode (built; unit-tested only, never run on a device)
+
+- **More → Compare bots** and direct-chat ⋮ → **Compare with another bot…** let you send one prompt to 2–3 selected bots and compare replies with honest per-bot receipts (PC, Cloud, or DroidCommand).
+- Enforces `Gateway` policy, per-reply `CloudBudget` caps, `OutsideContent` send/copy/share guards, and DroidCommand's one-outstanding-request serialization.
+- **Continue in chat** seeds a new conversation for the chosen bot without modifying existing chats; **Export Markdown (redacted)…** copies or shares text-only Markdown with `Redact` on by default. Schema stays v13.
+
+## Capability browser (built; unit-tested only, never run on a device)
+
+- **More → Capability browser** (also **More → Capability tiers → Capability browser (read-only)**) lists, read-only, the DroidCommand companion capabilities (read-only app list, Victorious Browser's 8 ops, VictorLaunch Island ops, named Shizuku read-only / APK install / permission ops, and capabilities DroidCommand listed in `discover`, grouped by app prefix such as future `victorsms.*`), the global tier switches, the paired PC runner, provider profiles and MCP servers on this phone.
+- Each row shows the source, operation, risk / approval note, global tier state, discovery state and status (Ready, Off, Unavailable, Not sent by this version, Info). **Show access for a bot…** shows effective access for that bot from `ActionGate.preview(capability, botId)`, so it matches enforcement.
+- Search by text, filter by source, and filter by status (All / Ready / Off). PC runner, provider and MCP rows keep configured, discovered / tested and not yet verified apart.
+- Strictly read-only: no switch is changed, nothing is sent, and nothing is contacted. Schema stays v13. Code: `CapabilityBrowser`, `CapabilityBrowserScreen`; tests: `CapabilityBrowserTest`.
