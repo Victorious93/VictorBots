@@ -1,3 +1,4 @@
+import com.victorious.bots.*;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -84,6 +85,50 @@ public final class A11yTest {
     String widget = read("app/src/main/res/layout/widget_ask.xml");
     T.check("widget actions keep their descriptions", widget.contains("Choose which bot to ask") && widget.contains("Open a chat to ask this bot"));
     T.check("tile and widget have descriptions in strings", read("app/src/main/res/values/strings.xml").contains("tile_ask_description") && read("app/src/main/res/values/strings.xml").contains("widget_description"));
+
+    // TalkBack and tablet layout slice: headings, live regions, 48 dp touch targets, combined rows.
+    T.check("headings are accessibility headings", ui.contains("t.setAccessibilityHeading(true)"));
+    T.check("Ui.live marks a polite live region", ui.contains("ACCESSIBILITY_LIVE_REGION_POLITE") && ui.contains("public <T extends View> T live("));
+    T.check("buttons have a 48 dp minimum height", ui.contains("b.setMinHeight(dp(LayoutMetrics.MIN_TOUCH_DP))"));
+    T.check("chips have a 48 dp minimum height", ui.contains("b.setMinimumHeight(dp(LayoutMetrics.MIN_TOUCH_DP))"));
+    T.eq("touch floor is 48 dp", 48, LayoutMetrics.MIN_TOUCH_DP);
+    T.check("combined rows hide descendants and carry one summary", ui.contains("IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS") && ui.contains("group.setContentDescription(summary)"));
+
+    String compare = code(read(SRC + "CompareScreen.java"));
+    T.check("compare results progress is a live region", compare.contains("ui.live(progress)"));
+    T.check("compare waiting and error lines are live regions", compare.contains("ui.live(ui.text(\"Waiting for reply"));
+    T.check("compare lays replies out by width class", compare.contains("LayoutMetrics.compareColumns(ui.widthDp(), run.slots.size())"));
+    T.check("compare bot picker buttons are described", compare.contains("toggle.setContentDescription("));
+
+    String caps = code(read(SRC + "CapabilityBrowserScreen.java"));
+    T.check("capability result count is a live region", caps.contains("ui.live(counts)"));
+    T.check("capability cards are one screen-reader stop", caps.contains("ui.combineRow(c,"));
+
+    String jobs = code(read(SRC + "JobsScreen.java"));
+    T.check("job rows are one screen-reader stop", jobs.contains("ui.combineRow(c,"));
+    T.check("job state is a live region", jobs.contains("ui.live(stateLine)"));
+
+    String more = code(read(SRC + "MoreScreens.java"));
+    T.check("More menu cards are one screen-reader stop", more.contains("ui.combineRow(c,"));
+    T.check("More back button is described", more.contains("backButton.setContentDescription(\"Back to More\")"));
+
+    String mainSrc = code(read(SRC + "MainActivity.java"));
+    T.check("bot rows are one screen-reader stop", mainSrc.contains("ui.combineRow(c,"));
+    T.check("main hub uses the two-pane split on expanded widths", mainSrc.contains("LayoutMetrics.twoPane(widthDp)"));
+    T.check("main side padding follows LayoutMetrics", mainSrc.contains("LayoutMetrics.sidePaddingDp(ui.widthDp())"));
+    T.check("tab buttons say which tab is selected", mainSrc.contains("\" tab\" + (shown.equals(name) ? \", selected\" : \"\")"));
+    Pattern small = Pattern.compile("iconButton\\([^;]*?new LinearLayout\\.LayoutParams\\(ui\\.dp\\((\\d+)\\), ui\\.dp\\((\\d+)\\)\\)");
+    int sized = 0;
+    for (String f : new String[] {"MainActivity.java", "TeamScreen.java"}) {
+      Matcher sm = small.matcher(code(read(SRC + f)));
+      while (sm.find()) {
+        sized++;
+        int w = Integer.parseInt(sm.group(1)), hh = Integer.parseInt(sm.group(2));
+        T.check(f + ": icon button " + w + "x" + hh + " dp is at least 48 dp", w >= 48 && hh >= 48);
+      }
+    }
+    T.check("sized icon buttons were scanned", sized >= 5);
+
     T.done();
   }
 }

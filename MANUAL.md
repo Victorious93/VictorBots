@@ -153,6 +153,12 @@ More → Usage & requests → **PC session status by bot (read-only)**. Pick a b
 
 Off until you turn it on, each part separately, after a screen that explains the privacy trade-off. **Dictation** shows a 🎤 button beside the paperclip; it opens your phone's own speech recognizer, and the words it returns appear in the message box for you to correct. VictorBots has no microphone permission and never records you. Nothing is sent until you press Send, and then your usual policy and confirmations apply. **Read aloud** adds a button to each finished reply and speaks it when you tap it. If the button reports no recognizer or no voice, install or enable one in Android settings. Team chats have the same two buttons.
 
+### Screen readers and wide screens
+
+VictorBots marks screen and section titles as headings, so TalkBack can jump between them. Buttons and chips are at least 48 dp tall. Status lines such as a waiting reply, a compare result count or a job state are announced politely when they change. Bot, team, job, More-menu and capability rows are read as one summary instead of several separate labels.
+
+On a wide screen or tablet, content stays in a centred readable column instead of stretching edge to edge. On a tablet-width window (840 dp or wider), the Bots and Teams tabs show the list on the left and the open conversation on the right. Compare mode shows replies side by side on wide screens. Portrait phones keep the single-column layout. *Not yet checked with TalkBack or on a physical tablet.*
+
 ## 9. Troubleshooting
 
 | Symptom | Likely cause / action |

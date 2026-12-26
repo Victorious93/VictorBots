@@ -388,3 +388,7 @@ Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-m
 ## Capability browser (built)
 
 **Built** (`CapabilityBrowser`, `CapabilityBrowserScreen`, `CapabilityBrowserTest`; no schema change, stays v13). **More → Capability browser** (also linked from More → Capability tiers) is a read-only, searchable and filterable inventory of DroidCommand companion capabilities (wired ops and capabilities reported by `discover`, grouped by app), global tier switches, per-bot effective access (global tier AND bot app switch AND bot task switch, via `ActionGate.preview`), and the paired PC runner, provider profiles and MCP servers, distinguishing configured, discovered / tested and not yet verified. It never enables a tier or bot switch and never sends a request. *Unit-tested only; not run on a device or against live DroidCommand, a PC runner or an MCP server.*
+
+## TalkBack accessibility and tablet / wide-screen layout (built)
+
+**Built** (`LayoutMetrics`, `Ui`, `MainActivity`, `CompareScreen`, `CapabilityBrowserScreen`, `JobsScreen`, `MoreScreens`, `TeamScreen`; `LayoutMetricsTest`, `A11yTest`; no schema change, stays v13). Width classes Compact / Medium / Expanded, centred readable columns on wide screens, two-pane list + chat on Expanded widths, side-by-side compare cards, accessibility headings, polite live regions, 48 dp touch targets and combined row summaries. *Unit-tested and SDK-compiled only; not run on a physical phone or tablet and not reviewed with TalkBack.*
