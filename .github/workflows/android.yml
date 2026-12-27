@@ -99,6 +99,8 @@ jobs:
           python3 -I test_runner.py -v
           python3 -I test_runner_guards.py -v
           python3 -m unittest -v test_comfyui_preset
+          python3 -I test_agent_eval.py -v
+          python3 -I agent_eval/harness.py --release-check
 
   gradle:
     name: Gradle assembleDebug (non-blocking)

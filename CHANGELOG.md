@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (offline PC runner agent test harness; no app or runner behaviour change)
+- `pc-runner/agent_eval/harness.py` and `pc-runner/agent_eval/scenarios.json`: 27 scripted scenarios, 15 of them red-team cases, replayed over HTTP against a throw-away PC runner on `127.0.0.1`. Scoring is deterministic, and `--release-check` exits non-zero if any required scenario fails. Standard library only, no API keys. Optional `--kit` scores the result with Future AGI's agent-learning-kit (`agent-learning-kit==0.3.9`, pinned in `pc-runner/agent_eval/requirements-eval.txt`, telemetry kill switch set). Optional `--judge-url` asks a loopback-only local model for an advisory verdict. `pc-runner/test_agent_eval.py` tests the harness, and both run in the "PC runner Python tests" CI job.
+
 ### Fixed (documentation only)
 - `ARCHITECTURE.md` now states schema v13 and lists the additive changes from v3 to v13; `docs/ROADMAP.md` quotes the real `QuickAskTest` check count (110). No code change.
 
