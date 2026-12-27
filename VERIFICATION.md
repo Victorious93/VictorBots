@@ -891,3 +891,10 @@ Build: 0.1.0 debug. The refreshed droidcommand-AI registration change leaves thi
 * Added `tests/jvm/PinnedModelUnavailableTest.java` (31 checks) for the roadmap item "an unavailable pinned model with fake peers". A fake transport answers `MODEL_UNAVAILABLE` (HTTP 404, unknown model) for a bot pinned to a model on its cloud profile. For CHAT, ROUTINE and TEAM the Gateway makes exactly one request, for exactly the pinned model on that profile; the PC profile is never tried; the bot's model and profile are unchanged; the usage ledger gets one failed row per request (category recorded, requested model recorded, no message text); a later owner request makes one new request.
 * Ran locally: `bash scripts/test-jvm.sh PinnedModelUnavailableTest` (31 passed, 0 failed) and the full `bash scripts/test-jvm.sh` (exit 0, no FAIL line; 107 classes). Maven Central answered HTTP 429 for the slf4j jar, so it was fetched from `repo.maven.apache.org` and matched the pinned SHA-256.
 * Not run: no mutation check on this test, `build-sdk.sh`, instrumentation tests, any device, any paired DroidCommand reply. This covers the Gateway path with a fake transport, not a real provider's 404 body or a DroidCommand-reported model.
+
+## Documentation accuracy: schema history and QuickAsk check count (docs only, no behaviour change) — 2026-12-27
+
+* `ARCHITECTURE.md` still titled itself "schema v3" and had no description of v5 to v13. The title now says schema v13 and a new "Schema history" section lists v3 to v13 from `Migrations.v3()` to `v13()` (read from the SQL in `Migrations.java`). `docs/ROADMAP.md` said `QuickAskTest` had 108 checks; it prints 110, so the figure is corrected.
+* Ran locally: `bash scripts/test-jvm.sh QuickAskTest` (110 passed, 0 failed) and the full `bash scripts/test-jvm.sh` (exit 0, 107 classes, no FAIL line). Maven Central answered HTTP 429, so the three pinned test jars were fetched from `repo.maven.apache.org`; `scripts/fetch-test-libs.sh` accepted them (its SHA-256 pin check passed).
+* Not run: `build-sdk.sh`, instrumentation tests, any device. No source or test file changed.
+
