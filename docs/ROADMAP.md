@@ -401,6 +401,10 @@ Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-m
 
 **Built** (`BotAppAccess`, `ActionGate`, `JobsScreen`, `MoreScreens`, `CapabilityBrowser`; `BotAppAccessTest`, `CapabilityBrowserTest`; no schema change, stays v13). One VictorBots per phone stays the model. On one phone, a bot can be limited to specific accounts, profiles or SIM slots of one app: **Allowed accounts…** in the bot's **App & task access**. An empty list changes nothing; a non-empty list allows a request only when it names a listed id (`account_id`, `profile_id`, `account`, `profile`, `sim_slot`), otherwise it is blocked, including on a `confirmId` retry. *Unit-tested only; not run on a phone and not tested against live VictorSMS, which does not yet expose account-aware ops through DroidCommand.*
 
+## First phone-run verification checklist (built; device run still pending)
+
+**Built** (documentation and a JVM doc test only; `docs/FIRST_PHONE_RUN.md`, `FirstPhoneRunDocTest`; no schema change, stays v13). An ordered checklist Don can follow on a real Android 9+ phone, and optionally a tablet, with the 0.2.0 debug APK. Each step has an action, an expected result, and a pass / fail / notes slot, and the page ends with how to report results without secrets. *The checklist is written. It has not been run on a physical phone or tablet.*
+
 ## Mobile AI · per-bot evaluation
 
 Planned · 26 December 2026 · [Fleet comparison protocol](https://github.com/Victorious93/fleet-manifest/blob/main/docs/specs/MOBILE_AI.md)

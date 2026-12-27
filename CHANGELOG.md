@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v13)
 
+### Added (First phone-run verification checklist; no schema change)
+- `docs/FIRST_PHONE_RUN.md`: an ordered checklist for the first run of the 0.2.0 debug APK on a real Android 9+ phone, with an optional tablet pass. Steps cover prerequisites, install and signer verification, first launch, starter bots, chats, DroidCommand `COMPANION_ASSIST`, the optional HTTPS provider, outside-content and sharing paths, compare mode, the capability browser, per-bot access and allowed accounts, jobs, packs, TalkBack, wide screens, and the workspace export. Linked from `README.md`, `VERIFICATION.md` and `docs/ROADMAP.md`. `tests/jvm/FirstPhoneRunDocTest.java` pins both signer fingerprints and the major sections. The checklist has not been run on a device.
+
+
 ### Fixed (documentation only)
 - `ARCHITECTURE.md` now states schema v13 and lists the additive changes from v3 to v13; `docs/ROADMAP.md` quotes the real `QuickAskTest` check count (110). No code change.
 
