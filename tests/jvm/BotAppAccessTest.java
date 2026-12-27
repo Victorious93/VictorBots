@@ -37,6 +37,19 @@ public final class BotAppAccessTest {
     return Collections.emptyList();
   }
 
+
+  static String repeat(String s, int n) {
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < n; i++) b.append(s);
+    return b.toString();
+  }
+
+  interface Thrower { void run() throws Exception; }
+
+  static boolean throwsIae(Thrower t) {
+    try { t.run(); return false; } catch (IllegalArgumentException e) { return true; } catch (Exception e) { return false; }
+  }
+
   public static void main(String[] a) throws Exception {
     Fakes.Env e = Fakes.env();
     Fakes.MemKV kv = new Fakes.MemKV();
@@ -228,7 +241,151 @@ public final class BotAppAccessTest {
     T.check("pack uninstall clears per-bot access", packs.contains("avatarFiles, app.kv)"));
     String jobs = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/java/com/victorious/bots/JobsScreen.java")));
     T.eq("every job send passes the job's bot", 4, jobs.split("VictorBots job: \" \\+ j.title, j.bot\\)", -1).length - 1);
-    T.eq("every job preview passes the job's bot", 2, jobs.split("app.gate.preview\\(j.tool, j.bot\\)", -1).length - 1);
+    // (preview call shape is checked in section 15, which passes the job args for the account scope)
+
+
+    // 15. Per-bot, per-app account / profile scope.
+    {
+      Fakes.MemKV ak = new Fakes.MemKV();
+      AuditLog aa = new AuditLog(ak, () -> now);
+      ActionGate ag = new ActionGate(ak, aa, () -> now).withDb(e.db);
+      Rec ar = new Rec();
+      Policy.setTierSwitch(ak, Policy.Tier.BROWSER, true);
+      allowAll(ak, botA, "browser", BrowserExec.ALL);
+      allowAll(ak, botB, "browser", BrowserExec.ALL);
+
+      T.eq("no account list by default", 0, BotAppAccess.allowedAccounts(ak, botA, "browser").size());
+      T.eq("not restricted by default", false, BotAppAccess.accountRestricted(ak, botA, "browser"));
+      T.eq("default summary", "Accounts: any allowed account", BotAppAccess.accountScopeSummary(ak, botA, "browser"));
+      T.eq("empty list keeps existing behaviour", ActionGate.Verdict.SENT,
+          ag.execute(ar, "req-acct-0001", BrowserExec.TAB_LIST, new JSONObject(), "t", botA).verdict);
+      T.eq("empty list: unknown account key still rejected by the browser contract", true, throwsIae(() ->
+          ag.execute(ar, "req-acct-0002", BrowserExec.TAB_LIST, new JSONObject().put("account_id", "work"), "t", botA)));
+
+      T.eq("save list ok", null, BotAppAccess.setAllowedAccounts(ak, botA, "browser", " Work , sim1\nWORK,, personal@example.com "));
+      T.eq("normalized, trimmed, deduplicated", Arrays.asList("work", "sim1", "personal@example.com"), BotAppAccess.allowedAccounts(ak, botA, "browser"));
+      T.eq("restricted now", true, BotAppAccess.accountRestricted(ak, botA, "browser"));
+      T.eq("summary lists ids", "Accounts: personal@example.com, sim1, work (3 allowed)", BotAppAccess.accountScopeSummary(ak, botA, "browser"));
+      T.eq("other bot unaffected", false, BotAppAccess.accountRestricted(ak, botB, "browser"));
+      T.eq("other app of same bot unaffected", false, BotAppAccess.accountRestricted(ak, botA, "victorsms"));
+      T.eq("switches unchanged by saving accounts", true, BotAppAccess.isTaskAllowed(ak, botA, "browser", BrowserExec.TAB_LIST));
+
+      for (String bad : new String[] {"ok\u0001bad", "tab\there", "semi;colon", "a<b", repeat("x", 65)}) {
+        T.check("invalid id rejected", BotAppAccess.setAllowedAccounts(ak, botA, "browser", bad) != null);
+      }
+      T.eq("rejected input leaves list unchanged", 3, BotAppAccess.allowedAccounts(ak, botA, "browser").size());
+      StringBuilder many = new StringBuilder();
+      for (int i = 0; i < 33; i++) many.append("acct").append(i).append(',');
+      T.check("more than 32 ids rejected", BotAppAccess.setAllowedAccounts(ak, botA, "browser", many.toString()) != null);
+      T.eq("too many leaves list unchanged", 3, BotAppAccess.allowedAccounts(ak, botA, "browser").size());
+      T.check("bot id 0 cannot store accounts", BotAppAccess.setAllowedAccounts(ak, 0, "browser", "work") != null);
+      T.check("unknown app id rejected", BotAppAccess.setAllowedAccounts(ak, botA, "Bad App", "work") != null);
+      T.check("privileged prefix is not an app", BotAppAccess.setAllowedAccounts(ak, botA, "shizuku", "work") != null);
+      T.eq("64-char id accepted", repeat("a", 64), BotAppAccess.normalizeAccount(repeat("a", 64)));
+      T.eq("normalize trims and lower-cases", "sim 1", BotAppAccess.normalizeAccount("  SIM 1 "));
+      T.eq("normalize rejects newline", null, BotAppAccess.normalizeAccount("a\nb"));
+      T.eq("normalize rejects blank", null, BotAppAccess.normalizeAccount("   "));
+
+      T.eq("account_id read", "work", BotAppAccess.accountFromArgs(new JSONObject().put("account_id", "Work")).id);
+      T.eq("profile key read", "work", BotAppAccess.accountFromArgs(new JSONObject().put("profile", "work")).id);
+      T.eq("sim_slot number read", "1", BotAppAccess.accountFromArgs(new JSONObject().put("sim_slot", 1)).id);
+      T.eq("same value in two keys is not a conflict", BotAppAccess.AccountProblem.NONE,
+          BotAppAccess.accountFromArgs(new JSONObject().put("account_id", "Work").put("profile", "work")).problem);
+      T.eq("conflicting keys", BotAppAccess.AccountProblem.CONFLICT,
+          BotAppAccess.accountFromArgs(new JSONObject().put("account_id", "work").put("sim_slot", "sim1")).problem);
+      T.eq("blank value invalid", BotAppAccess.AccountProblem.INVALID, BotAppAccess.accountFromArgs(new JSONObject().put("account", "  ")).problem);
+      T.eq("object value invalid", BotAppAccess.AccountProblem.INVALID, BotAppAccess.accountFromArgs(new JSONObject().put("account", new JSONObject())).problem);
+      T.eq("array value invalid", BotAppAccess.AccountProblem.INVALID, BotAppAccess.accountFromArgs(new JSONObject().put("profile_id", new JSONArray())).problem);
+      T.eq("boolean value invalid", BotAppAccess.AccountProblem.INVALID, BotAppAccess.accountFromArgs(new JSONObject().put("profile_id", true)).problem);
+      T.eq("null value invalid", BotAppAccess.AccountProblem.INVALID, BotAppAccess.accountFromArgs(new JSONObject().put("profile_id", JSONObject.NULL)).problem);
+      T.eq("no key missing", BotAppAccess.AccountProblem.MISSING, BotAppAccess.accountFromArgs(new JSONObject().put("limit", 3)).problem);
+      T.eq("null args missing", BotAppAccess.AccountProblem.MISSING, BotAppAccess.accountFromArgs(null).problem);
+      T.eq("valid key plus blank key invalid", BotAppAccess.AccountProblem.INVALID,
+          BotAppAccess.accountFromArgs(new JSONObject().put("account_id", "work").put("profile", "")).problem);
+
+      int n0 = ar.sent.size();
+      ActionGate.Result rr = ag.execute(ar, "req-acct-0003", BrowserExec.TAB_LIST, new JSONObject(), "t", botA);
+      T.eq("missing account denied", ActionGate.Verdict.REFUSED, rr.verdict);
+      T.check("missing reason", rr.reason.startsWith("Blocked: this bot is limited to specific accounts for Victorious Browser"));
+      T.eq("missing preview with args denied", ActionGate.Verdict.REFUSED, ag.preview(BrowserExec.TAB_LIST, botA, new JSONObject()).verdict);
+      rr = ag.execute(ar, "req-acct-0004", BrowserExec.TAB_LIST, new JSONObject().put("account_id", "other"), "t", botA);
+      T.eq("unlisted account denied", ActionGate.Verdict.REFUSED, rr.verdict);
+      T.check("unlisted reason names the account", rr.reason.contains("Blocked: account other is not allowed for this bot"));
+      rr = ag.execute(ar, "req-acct-0005", BrowserExec.TAB_LIST, new JSONObject().put("account_id", "work").put("profile_id", "sim9"), "t", botA);
+      T.eq("conflicting keys denied", ActionGate.Verdict.REFUSED, rr.verdict);
+      T.check("conflict reason", rr.reason.contains("do not match"));
+      rr = ag.execute(ar, "req-acct-0006", BrowserExec.TAB_LIST, new JSONObject().put("account_id", new JSONArray()), "t", botA);
+      T.eq("non-scalar account denied", ActionGate.Verdict.REFUSED, rr.verdict);
+      T.eq("nothing sent by denied account requests", n0, ar.sent.size());
+
+      rr = ag.execute(ar, "req-acct-0007", BrowserExec.TAB_LIST, new JSONObject().put("account_id", " WORK "), "t", botA);
+      T.eq("listed account allowed (case-insensitive)", ActionGate.Verdict.SENT, rr.verdict);
+      T.eq("listed account sent once", n0 + 1, ar.sent.size());
+      T.check("account key not forwarded on the browser contract", !ar.sent.get(ar.sent.size() - 1).contains("account_id"));
+      rr = ag.execute(ar, "req-acct-0008", BrowserExec.TAB_LIST, new JSONObject().put("sim_slot", "sim1").put("limit", 3), "t", botA);
+      T.eq("listed via sim_slot, other args kept", ActionGate.Verdict.SENT, rr.verdict);
+      T.check("limit kept", ar.sent.get(ar.sent.size() - 1).contains("\"limit\":3"));
+      T.eq("preview with listed account allowed", ActionGate.Verdict.SENT, ag.preview(BrowserExec.TAB_LIST, botA, new JSONObject().put("profile", "Sim1")).verdict);
+
+      T.eq("bot B unrestricted still sent", ActionGate.Verdict.SENT, ag.execute(ar, "req-acct-0009", BrowserExec.TAB_LIST, new JSONObject(), "t", botB).verdict);
+      T.eq("untied request unaffected by bot lists", ActionGate.Verdict.SENT, ag.execute(ar, "req-acct-0010", BrowserExec.TAB_LIST, new JSONObject(), "t", 0).verdict);
+
+      BotAppAccess.setTaskAllowed(ak, botA, BrowserExec.PAGE_READ, false);
+      rr = ag.execute(ar, "req-acct-0011", BrowserExec.PAGE_READ, new JSONObject().put("account_id", "work"), "t", botA);
+      T.eq("task off still refused even with listed account", ActionGate.Verdict.REFUSED, rr.verdict);
+      T.check("task-off reason kept", rr.reason.contains("is off for this bot"));
+      BotAppAccess.setTaskAllowed(ak, botA, BrowserExec.PAGE_READ, true);
+      Policy.setTierSwitch(ak, Policy.Tier.BROWSER, false);
+      rr = ag.execute(ar, "req-acct-0012", BrowserExec.TAB_LIST, new JSONObject().put("account_id", "work"), "t", botA);
+      T.eq("global off still refused with listed account", ActionGate.Verdict.REFUSED, rr.verdict);
+      Policy.setTierSwitch(ak, Policy.Tier.BROWSER, true);
+
+      int n1 = ar.sent.size();
+      rr = ag.execute(ar, "req-acct-retry1", BrowserExec.PAGE_SUBMIT, new JSONObject().put("ref", "el-2").put("confirmId", "c-123"), "retry", botA);
+      T.eq("confirm retry without account denied", ActionGate.Verdict.REFUSED, rr.verdict);
+      rr = ag.execute(ar, "req-acct-retry2", BrowserExec.PAGE_SUBMIT, new JSONObject().put("ref", "el-2").put("confirmId", "c-123").put("account_id", "other"), "retry", botA);
+      T.eq("confirm retry with unlisted account denied", ActionGate.Verdict.REFUSED, rr.verdict);
+      T.eq("confirm retries sent nothing", n1, ar.sent.size());
+      rr = ag.execute(ar, "req-acct-retry3", BrowserExec.PAGE_SUBMIT, new JSONObject().put("ref", "el-2").put("confirmId", "c-123").put("account_id", "work"), "retry", botA);
+      T.eq("confirm retry with listed account sent", ActionGate.Verdict.SENT, rr.verdict);
+      T.check("retry keeps confirmId", ar.sent.get(ar.sent.size() - 1).contains("c-123"));
+      T.check("retry drops account key", !ar.sent.get(ar.sent.size() - 1).contains("account_id"));
+
+      String saved = ak.get("bot_app_access_" + botA, "");
+      JSONObject corrupt = new JSONObject(saved);
+      corrupt.put("accounts", new JSONObject().put("browser", "work"));
+      ak.put("bot_app_access_" + botA, corrupt.toString());
+      T.eq("corrupt list is restricted", true, BotAppAccess.accountRestricted(ak, botA, "browser"));
+      rr = ag.execute(ar, "req-acct-0014", BrowserExec.TAB_LIST, new JSONObject().put("account_id", "work"), "t", botA);
+      T.eq("corrupt list blocks", ActionGate.Verdict.REFUSED, rr.verdict);
+      T.check("corrupt reason", rr.reason.contains("could not be read"));
+      ak.put("bot_app_access_" + botA, saved);
+
+      T.eq("clear ok", null, BotAppAccess.setAllowedAccounts(ak, botA, "browser", "  "));
+      T.eq("cleared list unrestricted", false, BotAppAccess.accountRestricted(ak, botA, "browser"));
+      T.eq("cleared: sent without account", ActionGate.Verdict.SENT, ag.execute(ar, "req-acct-0013", BrowserExec.TAB_LIST, new JSONObject(), "t", botA).verdict);
+      T.eq("cleared: switches still on", true, BotAppAccess.isTaskAllowed(ak, botA, "browser", BrowserExec.TAB_LIST));
+
+      BotAppAccess.setAllowedAccounts(ak, botA, "browser", "work");
+      BotAppAccess.setAllowedAccounts(ak, botA, "victorsms", "sim1");
+      BotAppAccess.botDeleted(ak, botA);
+      T.eq("bot deletion clears browser accounts", 0, BotAppAccess.allowedAccounts(ak, botA, "browser").size());
+      T.eq("bot deletion clears victorsms accounts", 0, BotAppAccess.allowedAccounts(ak, botA, "victorsms").size());
+
+      BotAppAccess.setAllowedAccounts(ak, botB, "browser", "secretacct");
+      JSONObject bk = Backup.export(e.db);
+      T.check("backup export carries no account scopes", !bk.toString().contains("secretacct") && !bk.toString().contains("bot_app_access"));
+      for (String f : new String[] {"Backup.java", "CharacterCard.java", "CardScreen.java", "PackInstall.java", "PackLineage.java", "Seeds.java", "Store.java"}) {
+        String src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/java/com/victorious/bots/" + f)));
+        T.check(f + " never writes account scopes", !src.contains("setAllowedAccounts"));
+      }
+      String gateSrc = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/java/com/victorious/bots/ActionGate.java")));
+      T.check("execute applies account scope through preview with args", gateSrc.contains("Result r = preview(capability, botId, args);"));
+      String jobsSrc = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/java/com/victorious/bots/JobsScreen.java")));
+      T.eq("every job preview passes the job's bot and args", 2, jobsSrc.split("app\\.gate\\.preview\\(j\\.tool, j\\.bot, new JSONObject", -1).length - 1);
+      String moreSrc = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/java/com/victorious/bots/MoreScreens.java")));
+      T.check("settings screen offers Allowed accounts", moreSrc.contains("Allowed accounts") && moreSrc.contains("BotAppAccess.setAllowedAccounts"));
+    }
 
     T.eq("schema stays v13", 13, Migrations.VERSION);
     T.done();

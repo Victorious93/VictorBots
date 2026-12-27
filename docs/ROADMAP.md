@@ -388,3 +388,23 @@ Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-m
 ## Capability browser (built)
 
 **Built** (`CapabilityBrowser`, `CapabilityBrowserScreen`, `CapabilityBrowserTest`; no schema change, stays v13). **More → Capability browser** (also linked from More → Capability tiers) is a read-only, searchable and filterable inventory of DroidCommand companion capabilities (wired ops and capabilities reported by `discover`, grouped by app), global tier switches, per-bot effective access (global tier AND bot app switch AND bot task switch, via `ActionGate.preview`), and the paired PC runner, provider profiles and MCP servers, distinguishing configured, discovered / tested and not yet verified. It never enables a tier or bot switch and never sends a request. *Unit-tested only; not run on a device or against live DroidCommand, a PC runner or an MCP server.*
+
+## TalkBack accessibility and tablet / wide-screen layout (built)
+
+**Built** (`LayoutMetrics`, `Ui`, `MainActivity`, `CompareScreen`, `CapabilityBrowserScreen`, `JobsScreen`, `MoreScreens`, `TeamScreen`; `LayoutMetricsTest`, `A11yTest`; no schema change, stays v13). Width classes Compact / Medium / Expanded, centred readable columns on wide screens, two-pane list + chat on Expanded widths, side-by-side compare cards, accessibility headings, polite live regions, 48 dp touch targets and combined row summaries. *Unit-tested and SDK-compiled only; not run on a physical phone or tablet and not reviewed with TalkBack.*
+
+## F-Droid readiness and Gradle-first build polish (built)
+
+**Built** (preparation only; `fastlane/metadata/android/en-US/`, `fdroid/com.victorious.bots.yml`, `docs/FDROID.md`, `gradle.properties`, `app/build.gradle`; `FdroidReadinessTest`; no schema change, stays v13). Fastlane-style store metadata (title, short and full description, changelog for `versionCode` 2), a template F-Droid build recipe that is not an fdroiddata entry, and Gradle polish: `dependenciesInfo` disabled for APKs and bundles, release builds no longer signed with the public development debug key, and shared `gradle.properties` (UTF-8, no build cache). *Not submitted to F-Droid and not listed there.* A signed release tag, a decision on submission, store graphics and a physical-device test are still open. See [docs/FDROID.md](FDROID.md).
+
+## Per-bot account / profile scoping (built)
+
+**Built** (`BotAppAccess`, `ActionGate`, `JobsScreen`, `MoreScreens`, `CapabilityBrowser`; `BotAppAccessTest`, `CapabilityBrowserTest`; no schema change, stays v13). One VictorBots per phone stays the model. On one phone, a bot can be limited to specific accounts, profiles or SIM slots of one app: **Allowed accounts…** in the bot's **App & task access**. An empty list changes nothing; a non-empty list allows a request only when it names a listed id (`account_id`, `profile_id`, `account`, `profile`, `sim_slot`), otherwise it is blocked, including on a `confirmId` retry. *Unit-tested only; not run on a phone and not tested against live VictorSMS, which does not yet expose account-aware ops through DroidCommand.*
+
+## Mobile AI · per-bot evaluation
+
+Planned · 26 December 2026 · [Fleet comparison protocol](https://github.com/Victorious93/fleet-manifest/blob/main/docs/specs/MOBILE_AI.md)
+
+- [ ] Import only reviewed persona fields from a versioned character card. Show example text before saving. Reject provider keys, permissions, active routines and executable extensions. Start in Approval mode.
+- [ ] Run a two-bot isolation test with distinct fictional facts and model pins. Confirm that switching bots, restoring a backup and rolling back a persona do not reveal the other bot’s facts.
+- [ ] Compare task success, latency and memory independently. Pass a VictorRoute suggestion through Gateway and simulate an unavailable pinned model. Keep background cloud fallback disabled and never retry uncertain sends.

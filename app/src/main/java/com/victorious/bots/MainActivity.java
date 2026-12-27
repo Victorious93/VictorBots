@@ -29,6 +29,9 @@ public final class MainActivity extends Activity implements Host {
   private Ui ui;
   private SharedPreferences prefs;
   private LinearLayout page, body;
+  /** Where chat() and the team chat draw: the page, or the right pane on a wide screen. */
+  private LinearLayout chatHost;
+  private boolean split = false;
   private EditText composer;
   private long botId = 0, chatId = 0, imageBot = 0, subId = 0, dcaCompareBot = 0;
   private String dcaCompareAsked = "";
@@ -421,9 +424,12 @@ public final class MainActivity extends Activity implements Host {
 
   private void render() {
     composer = null;
+    int sideDp = LayoutMetrics.sidePaddingDp(ui.widthDp());
+    if (LayoutMetrics.twoPane(ui.widthDp()) && (botId != 0 || chatId != 0 || tab.equals("Bots") || tab.equals("Teams"))) sideDp = LayoutMetrics.BASE_SIDE_DP;
+    final int sidePadDp = sideDp;
     page = ui.column();
     page.setBackgroundColor(Ui.BG);
-    page.setPadding(ui.dp(20), 0, ui.dp(20), 0);
+    page.setPadding(ui.dp(sidePadDp), 0, ui.dp(sidePadDp), 0);
     page.setOnApplyWindowInsetsListener((v, insets) -> {
       int top, bottom;
       if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -434,47 +440,102 @@ public final class MainActivity extends Activity implements Host {
         top = insets.getSystemWindowInsetTop();
         bottom = insets.getSystemWindowInsetBottom();
       }
-      v.setPadding(ui.dp(20), top + ui.dp(10), ui.dp(20), bottom + ui.dp(8));
+      v.setPadding(ui.dp(sidePadDp), top + ui.dp(10), ui.dp(sidePadDp), bottom + ui.dp(8));
       return insets;
     });
     setContentView(page);
     page.requestApplyInsets();
+    chatHost = page;
+    split = false;
     try {
-      if (botId != 0) {
+      int widthDp = ui.widthDp();
+      boolean direct = botId != 0;
+      boolean team = !direct && chatId != 0;
+      boolean hub = direct || team || tab.equals("Bots") || tab.equals("Teams");
+      if (LayoutMetrics.twoPane(widthDp) && hub) {
+        // Tablet / wide window: list on the left, the open chat (or a hint) on the right.
+        split = true;
+        LinearLayout panes = ui.row();
+        panes.setGravity(Gravity.TOP);
+        LinearLayout left = ui.column();
+        LinearLayout right = ui.column();
+        int listW = ui.dp(LayoutMetrics.listPaneWidthDp(widthDp));
+        panes.addView(left, new LinearLayout.LayoutParams(listW, -1));
+        View divider = new View(this);
+        divider.setBackgroundColor(Ui.SURFACE_HI);
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(ui.dp(1), -1);
+        dp.setMargins(ui.dp(10), 0, ui.dp(10), 0);
+        panes.addView(divider, dp);
+        panes.addView(right, new LinearLayout.LayoutParams(0, -1, 1));
+        page.addView(panes, new LinearLayout.LayoutParams(-1, -1));
+        hubColumn(left, team || (!direct && tab.equals("Teams")));
+        chatHost = right;
+        if (direct) {
+          chat();
+        } else if (team) {
+          teamScreen.chat(right, chatId);
+        } else {
+          right.addView(ui.heading(tab.equals("Teams") ? "Choose a team chat" : "Choose a bot", 22));
+          right.addView(ui.text("Open a conversation from the list on the left. It stays open here beside the list.", 14, Ui.MUTED));
+        }
+        return;
+      }
+      if (direct) {
         chat();
         return;
       }
-      if (chatId != 0) {
+      if (team) {
         teamScreen.chat(page, chatId);
         return;
       }
-      LinearLayout top = ui.row();
-      top.addView(ui.heading("victor / bots", 22), new LinearLayout.LayoutParams(0, -2, 1));
-      top.addView(ui.text("VF", 14, Ui.ACCENT));
-      page.addView(top);
-      ui.gap(page, 14);
-      body = ui.column();
-      page.addView(ui.scroll(body), new LinearLayout.LayoutParams(-1, 0, 1));
-      switch (tab) {
-        case "Teams": teamScreen.list(body); break;
-        case "Jobs": jobsScreen.render(body, sub, subId); break;
-        case "More": more.render(body, sub, subId); break;
-        default: bots();
-      }
-      LinearLayout nav = ui.row();
-      for (String name : new String[] {"Bots", "Teams", "Jobs", "More"}) {
-        Button b = ui.navButton(name, () -> { tab = name; sub = ""; subId = 0; render(); }, tab.equals(name));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ui.dp(48), 1);
-        p.setMargins(ui.dp(3), ui.dp(10), ui.dp(3), 0);
-        nav.addView(b, p);
-      }
-      page.addView(nav);
+      hubColumn(page, tab.equals("Teams"));
     } catch (RuntimeException e) {
       body = ui.column();
       page.removeAllViews();
       page.addView(ui.text("This screen could not be drawn: " + Ui.clip(String.valueOf(e.getMessage()), 200), 14, Ui.BAD));
       page.addView(ui.button("Back to bots", () -> go("Bots", "", 0), true));
     }
+  }
+
+  /** The list column: app title, the current tab's list, and the bottom tab bar. */
+  private void hubColumn(LinearLayout col, boolean teamsList) {
+      LinearLayout top = ui.row();
+      top.addView(ui.heading("victor / bots", 22), new LinearLayout.LayoutParams(0, -2, 1));
+      top.addView(ui.text("VF", 14, Ui.ACCENT));
+      col.addView(top);
+      ui.gap(col, 14);
+      body = ui.column();
+      col.addView(ui.scroll(body), new LinearLayout.LayoutParams(-1, 0, 1));
+      if (split && (botId != 0 || chatId != 0)) {
+        if (teamsList) teamScreen.list(body); else bots();
+      } else {
+        switch (tab) {
+          case "Teams": teamScreen.list(body); break;
+          case "Jobs": jobsScreen.render(body, sub, subId); break;
+          case "More": more.render(body, sub, subId); break;
+          default: bots();
+        }
+      }
+      LinearLayout nav = ui.row();
+      String shown = split && botId != 0 ? "Bots" : split && chatId != 0 ? "Teams" : tab;
+      for (String name : new String[] {"Bots", "Teams", "Jobs", "More"}) {
+        Button b = ui.navButton(name, () -> {
+          if (split && (botId != 0 || chatId != 0)) {
+            leaveConversation();
+            botId = chatId = 0;
+            editUserId = 0;
+            draft = "";
+            pending.clear();
+            pendingMeta.clear();
+          }
+          tab = name; sub = ""; subId = 0; render();
+        }, shown.equals(name));
+        b.setContentDescription(name + " tab" + (shown.equals(name) ? ", selected" : ""));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ui.dp(48), 1);
+        p.setMargins(ui.dp(3), ui.dp(10), ui.dp(3), 0);
+        nav.addView(b, p);
+      }
+      col.addView(nav);
   }
 
   // ---------------------------------------------------------------- bots
@@ -502,6 +563,8 @@ public final class MainActivity extends Activity implements Host {
       ui.gap(c, 8);
       c.addView(ui.text(b.optString("description"), 14, Ui.MUTED));
       c.addView(ui.button("Open conversation  →", () -> openBot(id), false));
+      String providerLine = (plan.profile == null ? "no provider" : plan.profile.name) + ", " + (plan.model.isEmpty() ? "model not set" : plan.model);
+      ui.combineRow(c, LayoutMetrics.rowSummary(b.optString("name"), providerLine, b.optString("description"), "Opens the conversation"), () -> openBot(id));
     }
     body.addView(ui.button("＋  Create a bot", () -> editBot(0), true));
     body.addView(ui.button("Import character card…", () -> go("More", "cards", 0), false));
@@ -810,7 +873,7 @@ public final class MainActivity extends Activity implements Host {
     Gateway.Plan plan = app.gateway.plan(botId, ChatProvider.route(app.db, chatId, botId), Policy.Purpose.CHAT, false, "");
     ChatProvider.Effective eff = ChatProvider.effective(app.db, app.profiles, chatId, botId);
     LinearLayout head = ui.row();
-    head.addView(ui.iconButton("‹", "Back to bots", () -> { leaveConversation(); botId = chatId = 0; editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); }), new LinearLayout.LayoutParams(ui.dp(46), ui.dp(46)));
+    head.addView(ui.iconButton("‹", "Back to bots", () -> { leaveConversation(); botId = chatId = 0; editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); }), new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
     LinearLayout title = ui.column();
     title.setPadding(ui.dp(12), 0, ui.dp(8), 0);
     title.addView(ui.heading(bot.optString("name"), 18));
@@ -822,10 +885,10 @@ public final class MainActivity extends Activity implements Host {
     String outsideLine = OutsideContent.indicator(outsideTaint());
     if (!outsideLine.isEmpty()) title.addView(ui.text(outsideLine, 10, Ui.WARN));
     head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-    head.addView(ui.iconButton("⇄", "Choose a provider for this chat", this::chatProviderMenu), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
-    head.addView(ui.iconButton("⋮", "Bot and conversation menu", this::botMenu), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(46)));
-    page.addView(head);
-    ui.gap(page, 8);
+    head.addView(ui.iconButton("⇄", "Choose a provider for this chat", this::chatProviderMenu), new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+    head.addView(ui.iconButton("⋮", "Bot and conversation menu", this::botMenu), new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+    chatHost.addView(head);
+    ui.gap(chatHost, 8);
     LinearLayout messages = ui.column();
     List<JSONObject> items = app.db.rows("SELECT * FROM messages WHERE chat=? AND status!=? ORDER BY id", chatId, ChatHistory.REPLACED);
     List<ChatHistory.Msg> tail = ChatHistory.from(items);
@@ -847,7 +910,7 @@ public final class MainActivity extends Activity implements Host {
       if (focusMessage != 0 && m.optLong("id") == focusMessage && messages.getChildCount() > at) focus = messages.getChildAt(at);
     }
     ScrollView history = ui.scroll(messages);
-    page.addView(history, new LinearLayout.LayoutParams(-1, 0, 1));
+    chatHost.addView(history, new LinearLayout.LayoutParams(-1, 0, 1));
     if (focusMessage != 0 && focus == null) ui.toast("That message is no longer shown in this chat");
     focusMessage = 0;
     if (focus != null) {
@@ -860,7 +923,7 @@ public final class MainActivity extends Activity implements Host {
     JSONObject pend = app.db.one("SELECT id FROM messages WHERE chat=? AND status='pending'", chatId);
     if (pend != null) {
       long pid = pend.optLong("id");
-      page.addView(ui.button(app.isInflight(pid) ? "■  Stop" : "Stop waiting locally", () -> {
+      chatHost.addView(ui.button(app.isInflight(pid) ? "■  Stop" : "Stop waiting locally", () -> {
         if (app.isInflight(pid)) app.stop(pid);
         else ui.confirm("Stop waiting?", "This does not cancel a request already accepted by the provider. A late response will be ignored.", "Stop waiting", () -> {
           app.db.update("UPDATE messages SET status='error',role='system',body='Stopped waiting locally. Remote completion is unknown.' WHERE chat=? AND status='pending'", chatId);
@@ -872,12 +935,12 @@ public final class MainActivity extends Activity implements Host {
     if (!pending.isEmpty()) {
       StringBuilder sb = new StringBuilder("Attached: ");
       for (int i = 0; i < pendingMeta.size(); i++) sb.append(i == 0 ? "" : ", ").append(pendingMeta.get(i).name).append(pendingMeta.get(i).truncated ? " (shortened)" : "").append(pendingMeta.get(i).note.isEmpty() ? "" : " (" + pendingMeta.get(i).note + ")");
-      page.addView(ui.text(sb.toString(), 12, Ui.ACCENT));
+      chatHost.addView(ui.text(sb.toString(), 12, Ui.ACCENT));
     }
-    if (attachReading > 0) page.addView(ui.text("Reading " + attachReading + " file(s)…", 12, Ui.MUTED));
+    if (attachReading > 0) chatHost.addView(ui.text("Reading " + attachReading + " file(s)…", 12, Ui.MUTED));
     if (editUserId != 0) {
-      page.addView(ui.text("Editing your last message. Sending replaces it and the reply after it. The old version is kept hidden on this phone, not sent anywhere.", 12, Ui.ACCENT));
-      page.addView(ui.chip("Cancel edit", "Cancel editing", () -> { editUserId = 0; draft = storedDraft(chatId); pending.clear(); pendingMeta.clear(); render(); }));
+      chatHost.addView(ui.text("Editing your last message. Sending replaces it and the reply after it. The old version is kept hidden on this phone, not sent anywhere.", 12, Ui.ACCENT));
+      chatHost.addView(ui.chip("Cancel edit", "Cancel editing", () -> { editUserId = 0; draft = storedDraft(chatId); pending.clear(); pendingMeta.clear(); render(); }));
     }
     composer = new EditText(this);
     composer.setText(draft);
@@ -889,7 +952,7 @@ public final class MainActivity extends Activity implements Host {
     composer.setMaxLines(5);
     composer.setBackground(ui.bg(Ui.CARD, 16));
     composer.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-    page.addView(composer, new LinearLayout.LayoutParams(-1, -2));
+    chatHost.addView(composer, new LinearLayout.LayoutParams(-1, -2));
     if (focusComposer) {
       composer.requestFocus();
       composer.post(() -> {
@@ -898,13 +961,13 @@ public final class MainActivity extends Activity implements Host {
       });
     }
     LinearLayout actions = ui.row();
-    actions.addView(ui.iconButton("📎", "Attach a file or image", this::attachMenu), new LinearLayout.LayoutParams(ui.dp(60), -2));
-    if (Voice.dictationOn(app.kv)) actions.addView(ui.iconButton("🎤", "Dictate a message", this::dictate), new LinearLayout.LayoutParams(ui.dp(60), -2));
+    actions.addView(ui.iconButton("📎", "Attach a file or image", this::attachMenu), new LinearLayout.LayoutParams(ui.dp(60), ui.dp(48)));
+    if (Voice.dictationOn(app.kv)) actions.addView(ui.iconButton("🎤", "Dictate a message", this::dictate), new LinearLayout.LayoutParams(ui.dp(60), ui.dp(48)));
     Button send = ui.button("Send  ↑", this::send, true);
     send.setEnabled(pend == null);
     actions.addView(send, new LinearLayout.LayoutParams(0, -2, 1));
-    page.addView(actions);
-    page.addView(ui.text(footer(plan, items), 10, Ui.MUTED));
+    chatHost.addView(actions);
+    chatHost.addView(ui.text(footer(plan, items), 10, Ui.MUTED));
   }
 
   private String footer(Gateway.Plan plan, List<JSONObject> items) {
@@ -947,7 +1010,10 @@ public final class MainActivity extends Activity implements Host {
     long id = m.optLong("id");
     LinearLayout bubble = ui.card(messages);
     bubble.setBackground((user ? ui.bg(Ui.USER_BUBBLE, 18, Ui.ACCENT2) : ui.bg(Ui.CARD, 18)));
-    bubble.addView(ui.text(user ? "YOU" : status.equals("error") ? "NOTICE" : status.equals("pending") ? "WAITING" : bot.optString("name").toUpperCase(Locale.ROOT), 10, status.equals("error") ? Ui.WARN : Ui.ACCENT));
+    limitBubbleWidth(bubble, user);
+    TextView roleLine = ui.text(user ? "YOU" : status.equals("error") ? "NOTICE" : status.equals("pending") ? "WAITING" : bot.optString("name").toUpperCase(Locale.ROOT), 10, status.equals("error") ? Ui.WARN : Ui.ACCENT);
+    if (!user && (status.equals("pending") || status.equals("error"))) ui.live(roleLine);
+    bubble.addView(roleLine);
     boolean rendered = Markdown.renderable(m.optString("role"), status, m.optString("kind", "text"));
     if (rendered) {
       markdown.render(bubble, raw, new MarkdownView.Actions() {
@@ -989,9 +1055,9 @@ public final class MainActivity extends Activity implements Host {
       if (id == retryId) row.addView(ui.chip(status.equals("error") ? "Retry" : "Regenerate", status.equals("error") ? "Retry the last message" : "Regenerate this reply", this::retryLast));
       if (id == retryId && tailVersions != null) {
         final ChatHistory.Versions v = tailVersions;
-        if (v.current > 0) row.addView(ui.iconButton("‹", "Show the earlier reply", () -> switchVersion(v, v.current - 1)), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+        if (v.current > 0) row.addView(ui.iconButton("‹", "Show the earlier reply", () -> switchVersion(v, v.current - 1)), new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         row.addView(ui.text(v.label(), 11, Ui.MUTED));
-        if (v.current < v.count() - 1) row.addView(ui.iconButton("›", "Show the later reply", () -> switchVersion(v, v.current + 1)), new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
+        if (v.current < v.count() - 1) row.addView(ui.iconButton("›", "Show the later reply", () -> switchVersion(v, v.current + 1)), new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
       }
       if (id == editId && editUserId != id) row.addView(ui.chip("Edit & resend", "Edit and resend your last message", () -> startEdit(m)));
       bubble.addView(row);
@@ -1006,6 +1072,22 @@ public final class MainActivity extends Activity implements Host {
       }
     } catch (JSONException ignored) {
     }
+  }
+
+  /**
+   * On a wide pane, keeps a chat bubble at a readable width (LayoutMetrics.chatBubbleMaxWidthDp): your messages
+   * align to the end, bot replies to the start. Compact phone panes are unchanged.
+   */
+  private void limitBubbleWidth(LinearLayout bubble, boolean user) {
+    int widthDp = ui.widthDp();
+    int pane = split ? LayoutMetrics.detailPaneWidthDp(widthDp) : LayoutMetrics.contentWidthDp(widthDp);
+    int max = LayoutMetrics.chatBubbleMaxWidthDp(pane);
+    if (max <= 0 || max >= pane) return;
+    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) bubble.getLayoutParams();
+    if (lp == null) return;
+    lp.width = ui.dp(max);
+    lp.gravity = user ? Gravity.END : Gravity.START;
+    bubble.setLayoutParams(lp);
   }
 
   // ---------------------------------------------------------------- voice (roadmap step 10)

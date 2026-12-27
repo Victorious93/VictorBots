@@ -1,6 +1,30 @@
 # Victorious Framework — VictorBots verification
 
 
+## Per-bot account / profile scoping — 2026-12-26
+
+`BotAppAccess` stores per-bot, per-app allowed account / profile ids in the same KV record as the app and task switches (database schema stays `v13`). An empty list adds no restriction. A non-empty list is fail-closed: `ActionGate.execute(..., botId)` and the new `ActionGate.preview(capability, botId, args)` refuse the request unless it names a listed id in `account_id`, `profile_id`, `account`, `profile` or `sim_slot` (trimmed, case-insensitive). Missing, unlisted, blank, non-scalar and conflicting ids are refused, including a `confirmId` retry. `JobsScreen` previews pass the job arguments. After a restricted request passes, those keys are removed before argument validation and sending, because the Victorious Browser and VictorLaunch Island contracts reject unknown keys. The **App & task access** screen shows each app's account summary and an **Allowed accounts…** editor. The capability browser's per-bot view shows the same summary. Bot deletion clears the lists; backup export does not include them.
+
+* Ran locally (JDK 17, Android SDK): the full pure-Java suite, 105 test classes, 10,238 checks passed, 0 failed (`BotAppAccessTest` 282, `CapabilityBrowserTest` 200, `ActionGateTest` 154, `ArtifactShareTest` 678, `ThemeTest` 178, `A11yTest` 180, `FdroidReadinessTest` 115).
+* `bash scripts/build-sdk.sh`: debug APK built and verified (APK Signature Scheme v3) with the VictorBots debug certificate, SHA-256 `23:CE:FC:35:…:5B:82`.
+* Not verified: any physical Android phone, live VictorSMS, or live droidcommand-AI. VictorSMS does not yet expose account-aware ops through DroidCommand.
+
+## F-Droid readiness and Gradle-first build polish — 2026-12-25
+
+Adds Fastlane-style store metadata (`fastlane/metadata/android/en-US/title.txt`, `short_description.txt`, `full_description.txt`, `changelogs/2.txt`), a template F-Droid recipe (`fdroid/com.victorious.bots.yml`), `docs/FDROID.md`, and `gradle.properties`. `app/build.gradle` turns off `dependenciesInfo` for APKs and bundles, and the release build type is no longer signed with the public development debug key. New `tests/jvm/FdroidReadinessTest.java` checks the metadata limits, the Gradle settings, the recipe template and that no release key or private key is tracked. Database schema stays `v13`. No app behaviour changed.
+* Ran locally (JDK 17, Android SDK): the full pure-Java suite, 105 test classes, 10,162 checks passed, 0 failed. The box ran out of memory partway through one `scripts/test-jvm.sh` run, so the remaining classes, plus `JobResendGuardTest` and `FdroidReadinessTest`, were rerun one class at a time with a 384 MB heap; every class printed its summary with 0 failed. Included: `FdroidReadinessTest` (115), `ActionGateTest` (154), `ArtifactShareTest` (678), `ThemeTest` (178), `A11yTest` (180), `LayoutMetricsTest` (2039). Mutation check: setting `includeInApk = true` made `FdroidReadinessTest` fail 1 check; the file was restored.
+* `ANDROID_HOME=/workspace/android-sdk ANDROID_SDK_ROOT=/workspace/android-sdk ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease`: BUILD SUCCESSFUL. The debug APK verified with the VictorBots debug certificate, SHA-256 `23:CE:FC:35:…:5B:82`. The release output is `app-release-unsigned.apk`, and `apksigner verify` reports it is not signed. The debug APK signing block has no Google dependency-metadata block (id `0x504b4453`).
+* `bash scripts/build-sdk.sh`: debug APK built and verified with the same debug certificate.
+* Python: `pc-runner/test_runner.py` 18 run, OK, 1 skipped; `test_runner_guards.py` 41, OK; `test_comfyui_preset` 4, OK; `tests/test_verify_comms_apks.py` 27, OK.
+* Not verified: submission to or listing on F-Droid (not done), an F-Droid build-server build, byte-for-byte reproducible builds, a signed release, and any physical Android phone.
+
+## TalkBack accessibility and tablet / wide-screen layout — 2026-12-25
+
+`LayoutMetrics` (pure Java, no android imports) computes width classes, centred side padding, chat-bubble max width, compare column counts, two-pane list/detail widths, the 48 dp touch floor and combined row summaries. `Ui` marks headings, adds polite live regions, raises button and chip minimum heights to 48 dp and combines rows into one screen-reader stop. `MainActivity` centres wide single-pane screens and shows a two-pane list + chat on Expanded widths for Bots and Teams. `CompareScreen` lays reply cards out in 1, 2 or 3 columns by width class. Database schema stays `v13`.
+* Ran locally (JDK 17, Android SDK): full `bash scripts/test-jvm.sh` (104 test classes, exit 0, 9,932 checks passed across the 101 classes that print a summary, 0 failed), including `LayoutMetricsTest` (2039 passed, 0 failed), `A11yTest` (180), `ActionGateTest` (154), `ArtifactShareTest` (678) and `ThemeTest` (178); `pc-runner` Python tests (`test_runner.py` 18 run, OK, 1 skipped; `test_runner_guards.py` 41, OK; `test_comfyui_preset` 4, OK) and `tests/test_verify_comms_apks.py` (27, OK); and `bash scripts/build-sdk.sh` (debug APK built and verified with the VictorBots debug certificate, SHA-256 `23:CE:FC:35:…:5B:82`).
+* Not verified: physical Android phone or tablet, emulator layout at tablet widths, live TalkBack session, keyboard or D-pad navigation on a device.
+
+
 ## Capability browser — 2026-12-25
 
 `CapabilityBrowser` (pure Java) and `CapabilityBrowserScreen` (dark neon UI, **More → Capability browser** and **More → Capability tiers → Capability browser (read-only)**) show a read-only inventory without changing the database schema (stays `v13`).

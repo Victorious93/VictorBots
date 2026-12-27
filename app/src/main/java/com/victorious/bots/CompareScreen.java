@@ -5,6 +5,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.text.Editable;
+import android.view.View;
 import android.text.TextWatcher;
 import android.widget.*;
 import java.util.*;
@@ -79,6 +80,7 @@ final class CompareScreen {
       String btnLabel = (isSel ? "Selected: " : "Pick: ") + b.optString("avatar", "◆") + " " + b.optString("name", "Bot");
       Button toggle = ui.button(btnLabel, () -> toggleBot(bid), isSel);
       toggle.setEnabled(!running);
+      toggle.setContentDescription((isSel ? "Selected, " : "Not selected, ") + b.optString("name", "Bot") + ". " + routeDesc + ". Double tap to " + (isSel ? "remove from" : "add to") + " the comparison");
       row.addView(toggle);
       pickCard.addView(row);
       pickCard.addView(ui.text("  " + routeDesc, 11, isSel ? Ui.ACCENT2 : Ui.MUTED));
@@ -128,7 +130,7 @@ final class CompareScreen {
     }
     body.addView(actions);
 
-    // 4. Results cards
+    // 4. Results cards: stacked on compact phones, side by side on medium and expanded widths.
     if (lastRun != null) {
       renderResults(body, lastRun);
     }
@@ -278,7 +280,9 @@ final class CompareScreen {
 
   private void renderResults(LinearLayout body, CompareMode.RunResult run) {
     LinearLayout hdr = ui.card(body);
-    hdr.addView(ui.text("RESULTS · " + run.doneCount() + "/" + run.slots.size() + " COMPLETED", 11, Ui.ACCENT));
+    TextView progress = ui.text("RESULTS · " + run.doneCount() + "/" + run.slots.size() + " COMPLETED", 11, Ui.ACCENT);
+    ui.live(progress); // TalkBack announces each completed reply without interrupting
+    hdr.addView(progress);
     hdr.addView(ui.text("Prompt: " + Ui.clip(run.prompt, 180), 13, Ui.FG));
     if (run.taint != null && run.taint.active()) {
       hdr.addView(ui.text(OutsideContent.indicator(run.taint), 11, Ui.WARN));
@@ -287,8 +291,28 @@ final class CompareScreen {
       hdr.addView(ui.button("Export Markdown (redacted)…", () -> exportMenu(run), false));
     }
 
+    int columns = LayoutMetrics.compareColumns(ui.widthDp(), run.slots.size());
+    LinearLayout rowOfCards = null;
+    int inRow = 0;
     for (CompareMode.SlotResult sr : run.slots) {
-      LinearLayout card = ui.card(body);
+      LinearLayout card;
+      if (columns <= 1) {
+        card = ui.card(body);
+      } else {
+        if (rowOfCards == null || inRow == columns) {
+          rowOfCards = ui.row();
+          rowOfCards.setGravity(android.view.Gravity.TOP);
+          body.addView(rowOfCards, new LinearLayout.LayoutParams(-1, -2));
+          inRow = 0;
+        }
+        card = ui.column();
+        card.setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(16));
+        card.setBackground(ui.bg(Ui.CARD, 22));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1);
+        cp.setMargins(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(8));
+        rowOfCards.addView(card, cp);
+        inRow++;
+      }
       card.addView(ui.heading(sr.botAvatar + " " + sr.botName, 17));
       int statusColor = sr.status == CompareMode.Status.DONE ? Ui.ACCENT
           : (sr.status == CompareMode.Status.PENDING || sr.status == CompareMode.Status.WAITING_DCA ? Ui.WARN : Ui.BAD);
@@ -306,11 +330,20 @@ final class CompareScreen {
         row.addView(ui.chip("Copy reply", "Copy reply from " + sr.botName, () -> guardedCopy(run.taint, sr.text, "Reply")));
         card.addView(row);
       } else if (sr.status == CompareMode.Status.PENDING) {
-        card.addView(ui.text("Waiting for reply…", 13, Ui.MUTED));
+        card.addView(ui.live(ui.text("Waiting for reply…", 13, Ui.MUTED)));
       } else if (sr.status == CompareMode.Status.WAITING_DCA) {
-        card.addView(ui.text("Waiting for your Allow in DroidCommand…", 13, Ui.WARN));
+        card.addView(ui.live(ui.text("Waiting for your Allow in DroidCommand…", 13, Ui.WARN)));
       } else {
-        card.addView(ui.text(sr.error.isEmpty() ? sr.status.name() : sr.error, 13, Ui.BAD));
+        card.addView(ui.live(ui.text(sr.error.isEmpty() ? sr.status.name() : sr.error, 13, Ui.BAD)));
+      }
+    }
+    // Fill the last row so cards keep equal widths.
+    if (columns > 1 && rowOfCards != null) {
+      while (inRow < columns) {
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(0, 1, 1);
+        fp.setMargins(ui.dp(4), 0, ui.dp(4), 0);
+        rowOfCards.addView(new View(ui.c), fp);
+        inRow++;
       }
     }
   }
