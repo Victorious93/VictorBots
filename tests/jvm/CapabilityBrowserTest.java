@@ -168,6 +168,21 @@ public final class CapabilityBrowserTest {
 
     // 10. Schema stays v13.
     T.eq("schema version stays 13", 13, Migrations.VERSION);
+    // Account / profile scope is shown in the per-bot view only.
+    {
+      List<CapabilityBrowser.Entry> before = CapabilityBrowser.inventory(e.db, e.kv, e.profiles, gate, bot, System.currentTimeMillis());
+      T.check("bot view says any allowed account by default", find(before, "browser.page.read").why.contains("Accounts: any allowed account"));
+      T.eq("save browser accounts", null, BotAppAccess.setAllowedAccounts(e.kv, bot, "browser", "work, sim1"));
+      List<CapabilityBrowser.Entry> scoped = CapabilityBrowser.inventory(e.db, e.kv, e.profiles, gate, bot, System.currentTimeMillis());
+      String why = find(scoped, "browser.page.read").why;
+      T.check("bot view lists allowed accounts", why.contains("Accounts: sim1, work (2 allowed)"));
+      T.check("bot view explains missing account is blocked", why.contains("missing or unlisted one is blocked"));
+      T.check("other app not restricted", find(scoped, "island.apps.list").why.contains("Accounts: any allowed account"));
+      List<CapabilityBrowser.Entry> global = CapabilityBrowser.inventory(e.db, e.kv, e.profiles, gate, 0, System.currentTimeMillis());
+      T.check("global view has no account scope", !find(global, "browser.page.read").why.contains("Accounts:"));
+      BotAppAccess.setAllowedAccounts(e.kv, bot, "browser", "");
+    }
+
     T.done();
   }
 }

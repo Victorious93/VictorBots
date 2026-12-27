@@ -257,5 +257,237 @@ public final class BotAppAccess {
     kv.put(BOT_PREFIX + botId, o.toString());
   }
 
+  // ------------------------------------------------------------------ per-app account / profile scope
+
+  /**
+   * Per-bot, per-app allowed account / profile ids, stored in the same KV record as the switches
+   * ({@code "accounts": {appId: [ids]}}), so the schema stays v13 and bot deletion clears them too.
+   *
+   * <p>Semantics: an empty or unset list for (bot, app) adds no account restriction beyond the app and
+   * task switches. A non-empty list restricts: a request for that app is allowed only when it names an
+   * account / profile id in the list. Ids are trimmed and compared case-insensitively (stored lower-case,
+   * {@link Locale#ROOT}). A list that cannot be read counts as restricted and blocks every request.
+   */
+  static final int MAX_ACCOUNTS = 32;
+  static final int MAX_ACCOUNT_CHARS = 64;
+  /** Request argument keys that may name the account / profile, checked in this fixed order. */
+  public static final List<String> ACCOUNT_KEYS =
+      Collections.unmodifiableList(Arrays.asList("account_id", "profile_id", "account", "profile", "sim_slot"));
+
+  /** Why a request's account / profile could not be read. */
+  public enum AccountProblem { NONE, MISSING, CONFLICT, INVALID }
+
+  public static final class AccountRef {
+    public final String id;
+    public final AccountProblem problem;
+
+    AccountRef(String id, AccountProblem p) {
+      this.id = id;
+      this.problem = p;
+    }
+  }
+
+  /** Characters allowed inside an account / profile id: letters, digits, space and {@code . _ - @ + : /}. */
+  static boolean accountCharOk(char ch) {
+    if (Character.isISOControl(ch)) return false;
+    if (Character.isLetterOrDigit(ch)) return true;
+    return ch == ' ' || ch == '.' || ch == '_' || ch == '-' || ch == '@' || ch == '+' || ch == ':' || ch == '/';
+  }
+
+  /**
+   * Normalised (trimmed, lower-case) account / profile id, or null when {@code raw} is not usable:
+   * blank, longer than {@link #MAX_ACCOUNT_CHARS}, or containing control characters, newlines or
+   * characters outside the allowed set.
+   */
+  public static String normalizeAccount(String raw) {
+    if (raw == null) return null;
+    for (int i = 0; i < raw.length(); i++) if (!accountCharOk(raw.charAt(i))) return null;
+    String t = raw.trim();
+    if (t.isEmpty() || t.length() > MAX_ACCOUNT_CHARS) return null;
+    return t.toLowerCase(Locale.ROOT);
+  }
+
+  static boolean validAppId(String appId) {
+    return appId != null && appId.matches("[a-z][a-z0-9_]{0,31}") && !NOT_APPS.contains(appId);
+  }
+
+  /** Stored state of one (bot, app) account list. */
+  static final class AccountList {
+    final List<String> ids = new ArrayList<>();
+    boolean corrupt;
+  }
+
+  static AccountList accountList(KV kv, long botId, String appId) {
+    AccountList out = new AccountList();
+    if (kv == null || botId <= 0 || !validAppId(appId)) return out;
+    JSONObject rec = load(kv, botId);
+    if (!rec.has("accounts")) return out;
+    Object acc = rec.opt("accounts");
+    if (!(acc instanceof JSONObject)) {
+      out.corrupt = true;
+      return out;
+    }
+    JSONObject apps = (JSONObject) acc;
+    if (!apps.has(appId)) return out;
+    Object v = apps.opt(appId);
+    if (!(v instanceof JSONArray)) {
+      out.corrupt = true;
+      return out;
+    }
+    JSONArray a = (JSONArray) v;
+    if (a.length() > MAX_ACCOUNTS) {
+      out.corrupt = true;
+      return out;
+    }
+    for (int i = 0; i < a.length(); i++) {
+      Object x = a.opt(i);
+      String n = x instanceof String ? normalizeAccount((String) x) : null;
+      if (n == null) {
+        out.corrupt = true;
+        out.ids.clear();
+        return out;
+      }
+      if (!out.ids.contains(n)) out.ids.add(n);
+    }
+    return out;
+  }
+
+  /** Allowed account / profile ids for (bot, app), normalised. Empty means no account restriction. */
+  public static List<String> allowedAccounts(KV kv, long botId, String appId) {
+    return Collections.unmodifiableList(accountList(kv, botId, appId).ids);
+  }
+
+  /** True when (bot, app) has a non-empty (or unreadable) account list, so requests must name an allowed account. */
+  public static boolean accountRestricted(KV kv, long botId, String appId) {
+    if (botId <= 0) return false;
+    AccountList l = accountList(kv, botId, appId);
+    return l.corrupt || !l.ids.isEmpty();
+  }
+
+  /**
+   * Parses owner input (ids separated by commas or new lines), validates and stores it. Blank input clears
+   * the list. Returns null on success, or a plain-English error when nothing was changed.
+   */
+  public static String setAllowedAccounts(KV kv, long botId, String appId, String input) {
+    if (kv == null || botId <= 0) return "Choose a saved bot first. Nothing was changed.";
+    if (!validAppId(appId)) return "Unknown app. Nothing was changed.";
+    LinkedHashSet<String> ids = new LinkedHashSet<>();
+    if (input != null && !input.trim().isEmpty()) {
+      // A control character other than a line break inside one id is rejected, not treated as a separator.
+      for (String part : input.split("[,\n\r]+", -1)) {
+        if (part.trim().isEmpty()) continue;
+        String n = normalizeAccount(part);
+        if (n == null)
+          return "“" + Redact.snippet(part.trim(), 40) + "” is not a usable account or profile id. Use up to " + MAX_ACCOUNT_CHARS
+              + " letters, digits, spaces or . _ - @ + : / per id, with no control characters. Nothing was changed.";
+        ids.add(n);
+      }
+    }
+    if (ids.size() > MAX_ACCOUNTS) return "At most " + MAX_ACCOUNTS + " accounts or profiles can be allowed per app. Nothing was changed.";
+    JSONObject rec = load(kv, botId);
+    try {
+      JSONObject apps = rec.optJSONObject("accounts");
+      if (apps == null) {
+        if (ids.isEmpty()) {
+          if (rec.has("accounts")) rec.remove("accounts");
+          save(kv, botId, rec);
+          return null;
+        }
+        apps = new JSONObject();
+        rec.put("accounts", apps);
+      }
+      if (ids.isEmpty()) apps.remove(appId);
+      else apps.put(appId, new JSONArray(new ArrayList<>(ids)));
+      if (apps.length() == 0) rec.remove("accounts");
+    } catch (JSONException e) {
+      return "Could not save the allowed accounts. Nothing was changed.";
+    }
+    save(kv, botId, rec);
+    return null;
+  }
+
+  /** Owner-facing summary, for example "Accounts: any allowed account" or "Accounts: sim1, work (2 allowed)". */
+  public static String accountScopeSummary(KV kv, long botId, String appId) {
+    AccountList l = accountList(kv, botId, appId);
+    if (l.corrupt) return "Accounts: the saved list could not be read, so every request for this app is blocked until you save it again";
+    if (l.ids.isEmpty()) return "Accounts: any allowed account";
+    List<String> sorted = new ArrayList<>(l.ids);
+    Collections.sort(sorted);
+    return "Accounts: " + String.join(", ", sorted) + " (" + sorted.size() + " allowed)";
+  }
+
+  /** Reads the account / profile id a request names. Whole numbers are read as their decimal text (for sim_slot). */
+  public static AccountRef accountFromArgs(JSONObject args) {
+    if (args == null) return new AccountRef(null, AccountProblem.MISSING);
+    String found = null;
+    boolean any = false;
+    for (String k : ACCOUNT_KEYS) {
+      if (!args.has(k)) continue;
+      any = true;
+      Object v = args.opt(k);
+      String raw;
+      if (v instanceof String) raw = (String) v;
+      else if (v instanceof Integer || v instanceof Long) raw = v.toString();
+      else return new AccountRef(null, AccountProblem.INVALID);
+      String n = normalizeAccount(raw);
+      if (n == null) return new AccountRef(null, AccountProblem.INVALID);
+      if (found != null && !found.equals(n)) return new AccountRef(null, AccountProblem.CONFLICT);
+      found = n;
+    }
+    if (!any) return new AccountRef(null, AccountProblem.MISSING);
+    return new AccountRef(found, AccountProblem.NONE);
+  }
+
+  /** True when {@code args} carries any account / profile key. */
+  public static boolean hasAccountKey(JSONObject args) {
+    if (args == null) return false;
+    for (String k : ACCOUNT_KEYS) if (args.has(k)) return true;
+    return false;
+  }
+
+  /**
+   * Copy of {@code args} without the account / profile keys. Used only after a restricted request passed the
+   * account check, because this version's capability contracts (Victorious Browser, VictorLaunch Island) reject
+   * unknown argument keys; the keys are VictorBots' own scope check and are not part of those contracts.
+   */
+  public static JSONObject withoutAccountKeys(JSONObject args) {
+    if (args == null || !hasAccountKey(args)) return args;
+    try {
+      JSONObject c = new JSONObject(args.toString());
+      for (String k : ACCOUNT_KEYS) c.remove(k);
+      return c;
+    } catch (JSONException e) {
+      return args;
+    }
+  }
+
+  /**
+   * Refusal when a bot's account / profile scope for {@code capability}'s app does not allow this request,
+   * or null when it does (unrestricted list, untied request, or not a per-bot app capability).
+   */
+  public static String accountDenial(Db db, KV kv, long botId, String capability, JSONObject args) {
+    if (botId <= 0 || !isAppCapability(capability)) return null;
+    String app = appIdFor(capability);
+    AccountList l = accountList(kv, botId, app);
+    if (!l.corrupt && l.ids.isEmpty()) return null;
+    String label = appLabel(app);
+    String who = botName(db, botId);
+    String tail = " Change this under that bot's editor → App & task access → Allowed accounts. Nothing was sent.";
+    if (l.corrupt)
+      return "Blocked: " + who + "'s allowed accounts for " + label + " could not be read, so requests for this app are blocked." + tail;
+    AccountRef ref = accountFromArgs(args);
+    switch (ref.problem) {
+      case MISSING:
+        return "Blocked: this bot is limited to specific accounts for " + label + ", and this request did not name an account or profile." + tail;
+      case CONFLICT:
+        return "Blocked: this request names more than one account or profile for " + label + ", and they do not match." + tail;
+      case INVALID:
+        return "Blocked: the account or profile named in this request for " + label + " is not a usable id." + tail;
+      default:
+        if (l.ids.contains(ref.id)) return null;
+        return "Blocked: account " + ref.id + " is not allowed for this bot (" + label + ")." + tail;
+    }
+  }
+
   private BotAppAccess() {}
 }
