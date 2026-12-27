@@ -25,6 +25,7 @@ final class MoreScreens {
   private final SearchScreen search;
   private final CompareScreen compare;
   private final CapabilityBrowserScreen capabilities;
+  private final SelfCheckScreen selfCheck;
   private String memTab = "active", memSearch = "";
   private long pcRunsFor;
   private java.util.List<org.json.JSONObject> pcRuns;
@@ -40,6 +41,7 @@ final class MoreScreens {
     this.search = new SearchScreen(h);
     this.compare = new CompareScreen(h);
     this.capabilities = new CapabilityBrowserScreen(h);
+    this.selfCheck = new SelfCheckScreen(h);
   }
 
   void render(LinearLayout body, String sub, long id) {
@@ -65,6 +67,7 @@ final class MoreScreens {
       case "compare": back(body); compare.render(body); return;
       case "tiers": back(body); tiers(body); return;
       case "capabilities": back(body); capabilities.render(body); return;
+      case "selfcheck": back(body); selfCheck.render(body); return;
       case "botaccess": back(body); botAccess(body, id); return;
       case "folders": back(body); folders(body); return;
       case "voice": back(body); voice(body); return;
@@ -120,6 +123,7 @@ final class MoreScreens {
         {"cards", "Import a character card", "Character Card V1, V2 or V3 from a .json or .png file, or pasted. You review every field before the bot is created."},
         {"packs", "Bot packs", "Install bots from the official store or a public GitHub repository, after you review the source and instructions."},
         {"dca", "DroidCommand link", "Pairing, pinned certificate, text chat vs execution."},
+        {"selfcheck", "Self-check", "Read-only status of this install: version, signer, DroidCommand, Keystore, schema, providers and bots. Nothing is sent."},
         {"capabilities", "Capability browser", "Read-only list of what VictorBots can and cannot ask for right now: DroidCommand capabilities, tier and per-bot switches, PC runner, providers and MCP servers."},
         {"tiers", "Capability tiers", "Non-root, Shizuku and root: what DroidCommand reports, your switches and the audit log. VictorBots never runs privileged actions."},
     };

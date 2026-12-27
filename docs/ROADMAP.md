@@ -405,6 +405,10 @@ Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-m
 
 **Built** (documentation and a JVM doc test only; `docs/FIRST_PHONE_RUN.md`, `FirstPhoneRunDocTest`; no schema change, stays v13). An ordered checklist you can follow on a real Android 9+ phone, and optionally a tablet, with the 0.2.0 debug APK. Each step has an action, an expected result, and a pass / fail / notes slot, and the page ends with how to report results without secrets. *The checklist is written. It has not been run on a physical phone or tablet.*
 
+## Self-check screen (built; device run still pending)
+
+**Built** (`SelfCheck`, `SelfCheckScreen`, **More → Self-check**; `SelfCheckTest`; no schema change, stays v13). A read-only in-app status screen. Each row has a label, a status (OK / Warning / Not set up / Failed) and one plain sentence. **Copy report** copies a redacted plain-text report to the clipboard. *Unit-tested only; not run on a physical phone.*
+
 ## Mobile AI · per-bot evaluation
 
 Planned · 26 December 2026 · [Fleet comparison protocol](https://github.com/Victorious93/fleet-manifest/blob/main/docs/specs/MOBILE_AI.md)
