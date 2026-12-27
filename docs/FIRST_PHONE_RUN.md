@@ -124,6 +124,14 @@ Skip this section if you have no provider key. Skipping is not a pass.
 | 13.1 | **More → Backup & restore** → **Export workspace (version …)**. Save the JSON somewhere private. | The file is created. | [ ] pass / [ ] fail / notes: |
 | 13.2 | Open the JSON and look for API keys and avatar image bytes. Do not paste the file into a report. | No API keys or tokens, and no avatar image bytes. Delete the file afterwards if you do not need it. | [ ] pass / [ ] fail / notes: |
 
+## 14. Self-check
+
+| # | Action | Expected result | Result |
+|---|---|---|---|
+| 14.1 | Open **More → Self-check**. | A read-only list of rows. Each row has a label, a status (OK, Warning, Not set up, or Failed), and a one-line explanation. Nothing is sent, DroidCommand is not started, and no setting changes. | [ ] pass / [ ] fail / notes: |
+| 14.2 | Read the DroidCommand rows. | If DroidCommand AI is not installed, those rows say **Not set up**. If it is installed and the signer does not match the pin, the signer row says **Failed**. | [ ] pass / [ ] fail / notes: |
+| 14.3 | Tap **Copy report** and paste the report into your results. | The clipboard has a plain-text report. It has no API keys, account ids, chat content, or bot instructions. Do not paste a provider key. | [ ] pass / [ ] fail / notes: |
+
 ## How to report results back
 
 Send a short report. Include:

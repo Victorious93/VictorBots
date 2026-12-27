@@ -88,6 +88,8 @@ public final class FirstPhoneRunDocTest {
       "TalkBack",
       "tablet",
       "workspace",
+      "Self-check",
+      "Copy report",
       "How to report results back",
       "not been run on a physical phone"
     };
