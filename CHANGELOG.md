@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Fixed (documentation only)
+- `ARCHITECTURE.md` now states schema v13 and lists the additive changes from v3 to v13; `docs/ROADMAP.md` quotes the real `QuickAskTest` check count (110). No code change.
+
 ### Added (pinned-model-unavailable test; no behaviour change)
 - `tests/jvm/PinnedModelUnavailableTest.java` (31 checks): a bot pinned to a model the provider does not know fails as MODEL_UNAVAILABLE after exactly one request for that model; no other model or profile (including the PC) is tried for chat, routine or team purposes, the bot's pin is unchanged, and the usage ledger records the failure without message text. Fake transport only; not run on a device or against a real provider.
 
