@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (pinned-model-unavailable test; no behaviour change)
+- `tests/jvm/PinnedModelUnavailableTest.java` (31 checks): a bot pinned to a model the provider does not know fails as MODEL_UNAVAILABLE after exactly one request for that model; no other model or profile (including the PC) is tried for chat, routine or team purposes, the bot's pin is unchanged, and the usage ledger records the failure without message text. Fake transport only; not run on a device or against a real provider.
+
 ### Added (Per-bot account / profile scoping; no schema change)
 - **Per-bot, per-app allowed accounts or profiles.** Each bot can be limited to specific account, profile or SIM-slot ids inside one app, stored in the same settings record as its App & task access switches (database schema stays v13). An empty list adds no restriction. A non-empty list is fail-closed: a request tied to that bot for that app is sent only when it names an allowed id in `account_id`, `profile_id`, `account`, `profile` or `sim_slot` (trimmed, case-insensitive). A missing, unlisted, blank, non-scalar or conflicting id is refused with a plain-English “Blocked: …” reason, including on a `confirmId` retry. Requests not tied to a bot are unaffected. After a restricted request passes, the account keys are removed before the Victorious Browser / VictorLaunch Island argument check, because those contracts reject unknown keys. Edit the list with **Allowed accounts…** under the bot's **App & task access**; **More → Capability browser** shows each app's account scope in the per-bot view. Deleting a bot clears its lists, backups do not include them, and discover, imports and starter bots never add any. VictorSMS does not yet expose account-aware ops through DroidCommand, so this is the VictorBots side of the scope only. Tests: `tests/jvm/BotAppAccessTest.java`, `tests/jvm/CapabilityBrowserTest.java`.
 
