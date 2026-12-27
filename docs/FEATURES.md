@@ -131,3 +131,8 @@ These are real, unmodified screenshots taken by the non-blocking [Emulator smoke
 - Chat bubbles on wide panes are capped at a readable width (at most 560 dp); your messages align right, bot replies left.
 - Compare mode reply cards: stacked on Compact, 2 columns on Medium, up to 3 on Expanded.
 - TalkBack: headings are accessibility headings, buttons and chips are at least 48 dp tall, status and result lines are polite live regions, and list rows (bots, teams, jobs, More menu, capability browser) are read as one summary. Schema stays v13. Tests: `LayoutMetricsTest`, `A11yTest`.
+
+## Self-check (built; unit-tested only, never run on a device)
+
+- **More → Self-check** shows read-only rows: app version and VictorBots signer, Android version, DroidCommand installed / signer / COMPANION_ASSIST and COMPANION_EXEC resolution, a throwaway Keystore round-trip, database schema, HTTPS provider host, daily cloud budget, bot counts, TalkBack, width class, and the outside-content guard.
+- Each row is OK, Warning, Not set up, or Failed, with one plain sentence. **Copy report** copies a redacted plain-text report to the clipboard. Nothing is sent and no setting is changed. Schema stays v13. Code: `SelfCheck`, `SelfCheckScreen`. Test: `SelfCheckTest`.
