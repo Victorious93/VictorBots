@@ -111,6 +111,7 @@ Report a security problem privately; see [SECURITY.md](SECURITY.md).
 | [docs/VICTORLINUX.md](docs/VICTORLINUX.md) | Optional VictorLinux PC preset |
 | [docs/PROVIDER_PRESETS.md](docs/PROVIDER_PRESETS.md) | Provider presets: verified base URLs and example model IDs |
 | [docs/FDROID.md](docs/FDROID.md) | F-Droid readiness: store metadata, recipe template and Gradle build notes (not submitted) |
+| [docs/FIRST_PHONE_RUN.md](docs/FIRST_PHONE_RUN.md) | First phone-run verification checklist: ordered steps for a real Android 9+ phone (checklist written; device run still pending) |
 | [pc-runner/README.md](pc-runner/README.md) | Optional PC runner |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test and send a pull request |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability |
