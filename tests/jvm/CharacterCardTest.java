@@ -118,7 +118,7 @@ public final class CharacterCardTest {
         .put("post_history_instructions", "Never break character.")
         .put("creator_notes", "A friendly sci-fi captain.")
         .put("tags", new JSONArray().put("sci-fi").put("captain").put("sci-fi"))
-        .put("creator", "Don")
+        .put("creator", "Alex")
         .put("character_version", "1.2")
         .put("alternate_greetings", new JSONArray().put("Hello again, {{user}}."))
         .put("extensions", new JSONObject());
@@ -131,7 +131,7 @@ public final class CharacterCardTest {
     T.eq("v2 name", c.name, "Captain Nova");
     T.check("v2 fields read", c.personality.equals("Brave, dry humour.") && c.scenario.startsWith("On the bridge") && c.postHistory.equals("Never break character."));
     T.eq("v2 tags de-duplicated", c.tags.size(), 2);
-    T.eq("v2 creator", c.creator, "Don");
+    T.eq("v2 creator", c.creator, "Alex");
     T.eq("v2 version", c.version, "1.2");
     T.eq("v2 alternate greetings", c.alternateGreetings.size(), 1);
     BotDraft d = CharacterCard.toBot(c);
@@ -146,7 +146,7 @@ public final class CharacterCardTest {
         op = ins.indexOf("## Opening line"), fi = ins.indexOf("## Final instructions"), ex = ins.indexOf("## Example dialogue");
     T.check("labelled sections in order", sp > 0 && sp < ch && ch < pe && pe < sc && sc < op && op < fi && fi < ex);
     T.check("instructions within app limit", ins.length() <= Rules.MAX_INSTRUCTIONS && !d.instructionsCut);
-    T.check("description from creator notes and tags", d.description.contains("A friendly sci-fi captain.") && d.description.contains("Tags: sci-fi, captain") && d.description.contains("by Don"));
+    T.check("description from creator notes and tags", d.description.contains("A friendly sci-fi captain.") && d.description.contains("Tags: sci-fi, captain") && d.description.contains("by Alex"));
     T.check("description within 240", d.description.length() <= CharacterCard.DESCRIPTION_MAX);
     T.check("alternate greeting noted", String.join(" ", d.notes).toLowerCase().contains("alternate greeting"));
     String review = CharacterCard.review(c, d);
