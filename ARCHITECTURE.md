@@ -1,4 +1,4 @@
-# Victorious Framework — VictorBots architecture (0.2.0 + tool loop, schema v3)
+# Victorious Framework — VictorBots architecture (0.2.0; database schema v13, see "Schema history")
 
 ## Layers
 
@@ -39,6 +39,9 @@ Android adapters: Store (SQLiteOpenHelper) + AndroidDb · SecretStore (Keystore)
 
 * **PC runner** (`pc-runner/`): TLS, bearer token (stored as SHA-256), explicit workspaces (ro/rw), owner-defined commands (the phone sends a *name*, never argv), approvals with TTL, process-group cancel, write-lock per workspace or git-worktree isolation, redaction and output caps, artifact checksums, restart marks running jobs failed, idempotent `request_id`, routines (replay-safe by `(uid, scheduled)`), loopback-only inference pass-through that does not forward the phone's token, read-only MCP bridge with a tool allow-list.
 * **DroidCommand**: text via `COMPANION_ASSIST` (unchanged, never executes). Execution via `COMPANION_EXEC` v1, implemented in `droidcommand-AI` (`core-security/CompanionExec.kt`, branch `feature/companion-exec-contract`): paired caller, discover/execute/receipt, request id + expiry, Allow tap in DroidCommand, existing `SecureToolExecutor`/audit, receipts. VictorBots' `DcaExecCodec` maps only `executed` to `COMPLETED`. VictorBots adds no accessibility/root/shell stack.
+
+## Schema history (v3 to v13; all additive, from `Migrations.v3()` to `v13()`)
+v3 tool-loop columns on `bot_connectors` (`auto`, `workspace`); v4 communications agents (`style_profiles`, `style_versions`, `style_prefs`, `style_examples`, `comm_bots`, `comm_assign`, `comm_activity`, `comm_state`); v5 `chats.profile` (per-chat provider pick, NULL = inherit); v6 `pack_installs` plus provenance columns on `bots` and `routines`; v7 `bots.lineage`; v8 `bots.dca_model`; v9 `messages_fts` (FTS4) with triggers; v10 `bots.sampling`; v11 `usage.bot_uid`; v12 `usage.est_in` and `usage.est_out`; v13 `chats.outside` and `bots.outside`. `Migrations.VERSION` is the source of truth; existing bots, chats and tasks are kept by every step. A dated list of what each change did lives in `CHANGELOG.md`.
 
 ## Communications agents (Victorious Framework, schema v4; JVM-tested; an outgoing messaging client and one connection check, no exported component)
 
