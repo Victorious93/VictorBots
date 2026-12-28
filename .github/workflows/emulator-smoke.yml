@@ -51,6 +51,9 @@ jobs:
       - name: Build debug APK (scripts/build-sdk.sh)
         run: bash scripts/build-sdk.sh
 
+      - name: Record debug APK before testing
+        run: sha256sum app/build/sdk/VictorBots-0.2.0-debug.apk > tested.sha256
+
       # Cached Quick Boot images can report boot_completed before system_server restores the input service.
       # Use a fresh AVD after the APK builds; this keeps the same required smoke-test commands and emulator API.
       - name: Install APK and run the smoke test
@@ -65,6 +68,13 @@ jobs:
           script: |
             adb install -r app/build/sdk/VictorBots-0.2.0-debug.apk
             python3 scripts/emulator-smoke.py
+
+      - name: Verify tested APK and save its digest
+        run: |
+          sha256sum --check --strict tested.sha256
+          mkdir -p emu-smoke
+          cp tested.sha256 emu-smoke/
+          git rev-parse HEAD > emu-smoke/tested-commit.txt
 
       - name: Upload screenshots and logcat
         if: always()
