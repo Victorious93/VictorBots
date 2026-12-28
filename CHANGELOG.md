@@ -2,6 +2,9 @@
 
 ## Unreleased (schema v13)
 
+### Added (hand-off preview logic; no UI, no schema change)
+- `HandoffPreview` (pure Java, `tests/jvm/HandoffPreviewTest.java`, 19 checks): read-only preview of what a conversation hand-off would carry: the selected turns (replaced, pending, failed and notice messages left out, credential-looking text hidden with `Redact`, long turns cut), the task state, and the model the task needs. A missing approved worker, an empty selection or an unavailable needed model blocks it, with no fallback to another model. It reads no keys, memory or tool grants, sends nothing, and is not an approval. It is not yet shown on any screen. Fleet Guide handoff: this is a tested building block only; no user-visible change yet.
+
 ### Added (offline PC runner agent test harness; no app or runner behaviour change)
 - `pc-runner/agent_eval/harness.py` and `pc-runner/agent_eval/scenarios.json`: 27 scripted scenarios, 15 of them red-team cases, replayed over HTTP against a throw-away PC runner on `127.0.0.1`. Scoring is deterministic, and `--release-check` exits non-zero if any required scenario fails. Standard library only, no API keys. Optional `--kit` scores the result with Future AGI's agent-learning-kit (`agent-learning-kit==0.3.9`, pinned in `pc-runner/agent_eval/requirements-eval.txt`, telemetry kill switch set). Optional `--judge-url` asks a loopback-only local model for an advisory verdict. `pc-runner/test_agent_eval.py` tests the harness, and both run in the "PC runner Python tests" CI job.
 
