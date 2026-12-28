@@ -186,6 +186,39 @@ public final class Memory {
     return out;
   }
 
+  /**
+   * Local review of the already-selected facts for one request. It deliberately does not query the
+   * database, expand the prompt, or log anything. The samples are abbreviated, not the sent text.
+   */
+  public static String reviewPreview(List<Item> selected) {
+    if (selected.isEmpty()) return "No approved memory selected for this request.";
+    int bot = 0, project = 0;
+    for (Item item : selected) {
+      if ("bot".equals(item.scope)) bot++;
+      else if ("project".equals(item.scope)) project++;
+    }
+    StringBuilder out = new StringBuilder("Approved memory selected: ")
+        .append(selected.size()).append(" (").append(bot).append(" bot, ").append(project)
+        .append(" project). Samples only; full selected facts are in the request.");
+    int limit = Math.min(selected.size(), 5);
+    for (int n = 0; n < limit; n++) {
+      Item item = selected.get(n);
+      String scope = "project".equals(item.scope) ? "Project memory"
+          : "bot".equals(item.scope) ? "Bot memory" : "Memory";
+      String origin = "owner".equals(item.origin) ? "owner-written"
+          : "suggested".equals(item.origin) ? "owner-accepted suggestion"
+          : CharacterCard.LORE_ORIGIN.equals(item.origin) ? "reviewed card" : "other origin";
+      String sample = item.body.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", " ")
+          .replaceAll("\\s+", " ").trim();
+      int chars = sample.codePointCount(0, sample.length());
+      if (chars > 96) sample = sample.substring(0, sample.offsetByCodePoints(0, 96)) + "…";
+      out.append("\n• ").append(scope).append(" (").append(origin)
+          .append(item.pinned ? ", pinned" : "").append("): “").append(sample).append("”");
+    }
+    if (selected.size() > limit) out.append("\n").append(selected.size() - limit).append(" more selected; review in More → Memory.");
+    return out.toString();
+  }
+
   /** Owner-approved memory, rendered as background for the system block. */
   public static String block(List<Item> items) {
     if (items.isEmpty()) return "";

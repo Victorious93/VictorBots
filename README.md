@@ -43,6 +43,7 @@ Real captures of the 0.2.0 debug build (built with `scripts/build-sdk.sh`, fresh
 
 - **Your own bots.** Create named bots with a description, instructions, a symbol and an optional avatar. Four starter bots ship with the app: Chief of Staff, Android Engineer, QA Auditor and Knowledge Keeper.
 - **Separate chats per bot.** Each conversation is saved on the phone. Unsent text stays with its conversation.
+- **Memory review before sending.** The direct and same-phone DroidCommand chat confirmation shows selected approved memory counts by bot/project scope, source type and up to five abbreviated local samples. It does not change retrieval, permissions, routing or send anything by showing the preview. See the [competitive development priorities](docs/ROADMAP.md#50-product-competitive-review--28-december-2026). JVM-tested; phone UI not yet verified.
 - **Two chat paths.** Same-phone text replies from DroidCommand AI (`COMPANION_ASSIST`), or an optional OpenAI-compatible HTTPS `/chat/completions` provider (cloud or your PC).
 - **Teams.** Group chats of 2 to 8 bots with @mentions, mute, reply modes, capped rounds and a Stop button.
 - **Memory, skills and files.** Per-bot memory you can edit, search and delete; saved workflows; attachments through the document picker.
