@@ -925,6 +925,12 @@ Build: 0.1.0 debug. The refreshed droidcommand-AI registration change leaves thi
 * Ran locally: `bash scripts/test-jvm.sh BotIsolationTest` (19 passed, 0 failed). Maven Central (`repo1.maven.org`) answered HTTP 429, so the pinned `sqlite-jdbc` and `slf4j-api` jars were fetched from `repo.maven.apache.org` and `scripts/fetch-test-libs.sh` accepted them (its SHA-256 pin check passed).
 * Not run: the full `bash scripts/test-jvm.sh` (started, but it did not finish within 6 minutes in this container and was stopped, so no whole-suite result is claimed), no mutation check, `build-sdk.sh`, instrumentation tests, any device or live provider.
 
+## Character card import boundary (test only, no behaviour change) — 2026-12-27
+
+* Added `tests/jvm/CardBoundaryTest.java` (13 checks) for the roadmap item "import only reviewed persona fields from a versioned character card; reject provider keys, permissions, active routines and executable extensions; start in Approval mode". A hostile V2 card (and a V1 card) carries a provider key, token, endpoint, permission list, enabled routine, tools, a script, a mode and a model pin in `extensions` and at the data and top levels. The checks: none of that text reaches the draft, the review text or the notes; the ignored extensions are reported to the owner; `Card` and `BotDraft` hold only strings, flags and text lists, with no field named for a key, grant, permission, routine, mode, tier, provider or tool; source scans show `CardScreen.create` only calls `saveBot`, `OutsideContent.markBot` and inert `suggested` memory adds and references no policy, provider, routine, grant, comms, audit or key code; `Store.saveBot` inserts persona columns only; a bot without a `comm_bots` row gets the Approval default (`CommsBots.Config`).
+* Mutation check: adding a `Routines` reference to `CardScreen.create` made one check fail; the file was restored and `git status` shows only the new test plus docs.
+* Ran locally: `bash scripts/test-jvm.sh CardBoundaryTest` (13 passed, 0 failed) and the full `bash scripts/test-jvm.sh` (109 classes, exit 0, no FAIL line). Maven Central answered HTTP 429; the sqlite-jdbc and slf4j jars were obtained through the container's fetch path and `scripts/fetch-test-libs.sh` accepted them (its SHA-256 pin check passed).
+* Not run: `build-sdk.sh`, instrumentation tests, any device. The source scans are textual, not a runtime trace of the screen.
 
 ## Selected approved memory review before a chat send — 2026-12-28
 
