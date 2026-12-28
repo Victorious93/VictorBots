@@ -1475,7 +1475,7 @@ public final class MainActivity extends Activity implements Host {
       StringBuilder msg = new StringBuilder();
       msg.append("To: ").append(Diagnostics.destination(plan.profile)).append("\nModel: ").append(plan.model).append("\nPolicy: ").append(plan.mode.label).append("\n\n");
       msg.append(built.plan.summary()).append(".\n");
-      if (!built.memory.isEmpty()) msg.append("Memory included: ").append(built.memory.size()).append(" item(s) you approved.\n");
+      msg.append(Memory.reviewPreview(built.memory)).append("\n");
       if (built.summaryUsed) msg.append("Includes a model-generated summary of earlier turns.\n");
       if (!ex.used.isEmpty()) msg.append("Skill: ").append(ex.used.get(0).name).append(" v").append(ex.used.get(0).version).append(" (adds instructions only; grants nothing).\n");
       if (!ex.unmet.isEmpty()) msg.append("Skill needs ").append(ex.unmet).append(" which is not available now; it will run as plain text.\n");
@@ -1606,12 +1606,13 @@ public final class MainActivity extends Activity implements Host {
   private void sendViaDroidCommand(JSONObject bot, JSONObject chatRow, String text, String input, Gateway.Plan plan, ChatHistory.Replacement replace) throws Exception {
     if (dcaBusy()) throw new IllegalStateException("A DroidCommand request is already pending. Finish it or stop waiting in its conversation first.");
     final String asked = bot.optString("dca_model");
-    List<Rules.Turn> turns = Rules.context(app.store.history(chatId, replace == null ? null : replace.ids), PromptVars.expand(bot.optString("instructions"), bot.optString("name"), asked) + Memory.block(app.memory.retrieve(botId, bot.optString("project"), text, app.memory.budgetTokens(), 3.0)), text);
+    List<Memory.Item> selectedMemory = app.memory.retrieve(botId, bot.optString("project"), text, app.memory.budgetTokens(), 3.0);
+    List<Rules.Turn> turns = Rules.context(app.store.history(chatId, replace == null ? null : replace.ids), PromptVars.expand(bot.optString("instructions"), bot.optString("name"), asked) + Memory.block(selectedMemory), text);
     Intent request = verifiedDcaRequest(turns, asked);
     String modelLine = asked.isEmpty() ? "DroidCommand decides which model and where text goes." : "This bot asks DroidCommand for the model “" + dcaCache().labelOrId(asked) + "”; DroidCommand decides where text goes and may refuse.";
     OutsideContent.Taint outsideDca = OutsideContent.of(app.db, app.kv, chatId, input);
     String dcaRoute = "\n\nRoute preview (nothing is sent by showing this):\n" + String.join("\n", JobRoutePreview.preview(app.db, app.gateway, app.kv, botId, ChatProvider.route(app.db, chatId, botId), null).lines());
-    String dcaMsg = "This sends the bot instructions, approved memory and recent chat (character-budgeted, up to 60,000 characters; DroidCommand reports no token counts) to DroidCommand. DroidCommand then asks you to Allow. " + modelLine + " VictorBots cannot verify that destination.\n\nPolicy: " + plan.mode.label + dcaRoute;
+    String dcaMsg = "This sends the bot instructions, approved memory and recent chat (character-budgeted, up to 60,000 characters; DroidCommand reports no token counts) to DroidCommand. DroidCommand then asks you to Allow. " + modelLine + " VictorBots cannot verify that destination.\n\nPolicy: " + plan.mode.label + "\n\n" + Memory.reviewPreview(selectedMemory) + dcaRoute;
     Runnable dcaSend = () -> {
       try {
         if (app.store.pending(chatId)) return;

@@ -48,6 +48,8 @@ Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Cla
 
 ### Open tasks (from the previous AGENTS.md)
 
+- 2026-12-28 — 50-product competitive audit approved: follow the grouped priorities in `docs/ROADMAP.md`; preserve other agents’ active work. Selected memory preview implemented in a focused PR; finish exact CI and device UI acceptance before claiming verified. Retain physical no-send/PC gates ahead of optional experiments.
+
 Concrete work an agent can pick up. Re-check the default branch, open pull requests, and these sources before starting, because another agent may already be on the item.
 
 - P1. Bind a delegated step to one bot, paired device, run and owner approval. Show which agent is waiting. Stop cancels queued turns and requests cancellation of active work. Keep the status pending until acknowledged. (from `docs/ROADMAP.md`)
@@ -72,6 +74,8 @@ Keep this section current: check off or remove items when they ship, and add new
 ## Changelog
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
+
+- 2026-12-28 — Victorious: proposed 50-product roadmap follow-through and native, read-only selected-memory preview for existing chat confirmation; pending PR CI. No changes to Gateway, ActionGate, provider requests, approvals or memory scope. Fleet Guide handoff: document selected memory summary as local display, not a new capability.
 
 - 2026-12-27 — Victorious: merged the earlier separate agent files (Claude tasks, ChatGPT tasks, and the shared handoff log) into this single AGENTS.md. The earlier handoff notes are kept below.
 
