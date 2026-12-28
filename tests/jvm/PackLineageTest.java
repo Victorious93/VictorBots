@@ -135,15 +135,15 @@ public final class PackLineageTest {
       PackLineage.export(e.db, many, m2);
     });
     T.throwsIae("bad license refused", () -> PackLineage.export(e.db, Arrays.asList(local),
-        new PackLineage.Meta("x-pack", "X", "d", "1.0.0", "Don", "MIT; rm -rf")));
+        new PackLineage.Meta("x-pack", "X", "d", "1.0.0", "Alex", "MIT; rm -rf")));
     T.throwsIae("bad pack id refused", () -> PackLineage.export(e.db, Arrays.asList(local),
-        new PackLineage.Meta("Bad Id", "X", "d", "1.0.0", "Don", "MIT")));
+        new PackLineage.Meta("Bad Id", "X", "d", "1.0.0", "Alex", "MIT")));
     long leaky = e.db.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES(?,?,?,?,?)", "Leaky", "", "Use key sk-abcdefghijklmnopqrstuvwxyz123456 for calls.", "✦", Ids.uid());
     T.throwsIae("a key in instructions is refused", () -> PackLineage.export(e.db, Arrays.asList(leaky), m2));
     long dl = e.db.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES(?,?,?,?,?)", "Downloader", "", "Install https://example.com/tool.apk first.", "✦", Ids.uid());
     T.throwsIae("a link to an executable is refused", () -> PackLineage.export(e.db, Arrays.asList(dl), m2));
     String dup = PackLineage.export(e.db, Arrays.asList(local, PackLineage.copy(e.db, local, PackLineage.KIND_CLONE)),
-        new PackLineage.Meta("two-helpers", "Two", "d", "1.0.0", "Don", "Apache-2.0"));
+        new PackLineage.Meta("two-helpers", "Two", "d", "1.0.0", "Alex", "Apache-2.0"));
     T.check("no parent without pack lineage", Packs.parseManifest(dup, Packs.errors()).parent == null);
 
     // Index entry and GitHub URLs (opened in the browser by the UI; nothing is sent by the app).
@@ -164,7 +164,7 @@ public final class PackLineageTest {
     StringBuilder longText = new StringBuilder();
     for (int i = 0; i < 230; i++) longText.append("Check every edge case carefully. ");
     long big = e.db.insert("INSERT INTO bots(name,description,instructions,avatar,uid) VALUES(?,?,?,?,?)", "Big", "", longText.toString(), "✦", Ids.uid());
-    String bigJson = PackLineage.export(e.db, Arrays.asList(big), new PackLineage.Meta("big-pack", "Big", "d", "1.0.0", "Don", "MIT"));
+    String bigJson = PackLineage.export(e.db, Arrays.asList(big), new PackLineage.Meta("big-pack", "Big", "d", "1.0.0", "Alex", "MIT"));
     String bigUrl = PackLineage.newFileUrl("big-pack", bigJson);
     T.check("long pack is not prefilled", !PackLineage.prefilled(bigUrl) && bigUrl.length() < PackLineage.MAX_PREFILL_URL);
     T.eq("fork URL", "https://github.com/Victorious93/victorbots-packs/fork", PackLineage.forkUrl());

@@ -26,6 +26,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 |---|---|---|
 | Team chats | Teams tab | 2 to 8 bots, @mentions, mute, reply modes, capped rounds, Stop button. |
 | Memory | More → Memory | Per bot, editable, searchable, deletable. Optional project-shared memory, off by default. Suggestions are inert until accepted. |
+| Selected memory preview | Direct or DroidCommand chat send confirmation | Counts of actually selected bot/project memories, with source type, pin state and up to five abbreviated plain-text samples. The same selected list builds the request. No new permission, network call, log, or write to preview. JVM-tested only; device dialog not verified. |
 | Chat search | Bots screen → Search chats…, More → Search chats, chat ⋮ → Search this conversation | All chats or one chat. Bot or team, who, time and a highlighted snippet; tap to open the chat at the message. Whole-word prefix matching on finished messages (SQLite FTS4, schema v9). Search text is not saved or logged. See [MANUAL](../MANUAL.md). |
 | Provider presets | More → Providers → Add a cloud provider → Preset | One tap fills in the base URL for OpenAI, OpenRouter, Groq, Mistral, Together AI, DeepSeek, xAI, Anthropic (Claude), Google Gemini or Cerebras (or Custom), plus example model IDs that are only hints and can be out of date. Bundled, never fetched, never fills a key; everything stays editable. See [PROVIDER_PRESETS](PROVIDER_PRESETS.md). |
 | Daily cloud budget (optional) | More → Usage & requests → Daily cloud budget | Optional daily token and/or USD cost limit for direct cloud requests, off while blank. Warns from 80% of a limit and blocks at 100% with a notice saying how to raise or clear it. DroidCommand and PC requests are never counted or blocked. Cost uses the prices per 1M tokens on each cloud profile; unreported usage is estimated and labelled. UTC days, as in the daily usage list (schema v12). Unit-tested only. |
@@ -131,3 +132,8 @@ These are real, unmodified screenshots taken by the non-blocking [Emulator smoke
 - Chat bubbles on wide panes are capped at a readable width (at most 560 dp); your messages align right, bot replies left.
 - Compare mode reply cards: stacked on Compact, 2 columns on Medium, up to 3 on Expanded.
 - TalkBack: headings are accessibility headings, buttons and chips are at least 48 dp tall, status and result lines are polite live regions, and list rows (bots, teams, jobs, More menu, capability browser) are read as one summary. Schema stays v13. Tests: `LayoutMetricsTest`, `A11yTest`.
+
+## Self-check (built; unit-tested only, never run on a device)
+
+- **More → Self-check** shows read-only rows: app version and VictorBots signer, Android version, DroidCommand installed / signer / COMPANION_ASSIST and COMPANION_EXEC resolution, a throwaway Keystore round-trip, database schema, HTTPS provider host, daily cloud budget, bot counts, TalkBack, width class, and the outside-content guard.
+- Each row is OK, Warning, Not set up, or Failed, with one plain sentence. **Copy report** copies a redacted plain-text report to the clipboard. Nothing is sent and no setting is changed. Schema stays v13. Code: `SelfCheck`, `SelfCheckScreen`. Test: `SelfCheckTest`.

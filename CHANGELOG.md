@@ -5,6 +5,13 @@
 ### Added (offline PC runner agent test harness; no app or runner behaviour change)
 - `pc-runner/agent_eval/harness.py` and `pc-runner/agent_eval/scenarios.json`: 27 scripted scenarios, 15 of them red-team cases, replayed over HTTP against a throw-away PC runner on `127.0.0.1`. Scoring is deterministic, and `--release-check` exits non-zero if any required scenario fails. Standard library only, no API keys. Optional `--kit` scores the result with Future AGI's agent-learning-kit (`agent-learning-kit==0.3.9`, pinned in `pc-runner/agent_eval/requirements-eval.txt`, telemetry kill switch set). Optional `--judge-url` asks a loopback-only local model for an advisory verdict. `pc-runner/test_agent_eval.py` tests the harness, and both run in the "PC runner Python tests" CI job.
 
+### Added (Self-check screen; no schema change)
+- **More → Self-check** is a read-only status screen. Rows cover the app version and VictorBots signer, Android version, DroidCommand install, pinned signer and COMPANION_ASSIST / COMPANION_EXEC resolution, a throwaway Android Keystore round-trip, database schema, HTTPS provider host, daily cloud budget, bot and access counts, TalkBack, width class, and the outside-content guard. **Copy report** copies a redacted plain-text report to the clipboard. Nothing is sent, DroidCommand is not started, and settings are not changed. Tests: `tests/jvm/SelfCheckTest.java`. Not run on a device.
+
+### Added (First phone-run verification checklist; no schema change)
+- `docs/FIRST_PHONE_RUN.md`: an ordered checklist for the first run of the 0.2.0 debug APK on a real Android 9+ phone, with an optional tablet pass. Steps cover prerequisites, install and signer verification, first launch, starter bots, chats, DroidCommand `COMPANION_ASSIST`, the optional HTTPS provider, outside-content and sharing paths, compare mode, the capability browser, per-bot access and allowed accounts, jobs, packs, TalkBack, wide screens, and the workspace export. Linked from `README.md`, `VERIFICATION.md` and `docs/ROADMAP.md`. `tests/jvm/FirstPhoneRunDocTest.java` pins both signer fingerprints and the major sections. The checklist has not been run on a device.
+
+
 ### Fixed (documentation only)
 - `ARCHITECTURE.md` now states schema v13 and lists the additive changes from v3 to v13; `docs/ROADMAP.md` quotes the real `QuickAskTest` check count (110). No code change.
 

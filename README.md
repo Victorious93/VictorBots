@@ -43,10 +43,12 @@ Real captures of the 0.2.0 debug build (built with `scripts/build-sdk.sh`, fresh
 
 - **Your own bots.** Create named bots with a description, instructions, a symbol and an optional avatar. Four starter bots ship with the app: Chief of Staff, Android Engineer, QA Auditor and Knowledge Keeper.
 - **Separate chats per bot.** Each conversation is saved on the phone. Unsent text stays with its conversation.
+- **Memory review before sending.** The direct and same-phone DroidCommand chat confirmation shows selected approved memory counts by bot/project scope, source type and up to five abbreviated local samples. It does not change retrieval, permissions, routing or send anything by showing the preview. See the [competitive development priorities](docs/ROADMAP.md#50-product-competitive-review--28-december-2026). JVM-tested; phone UI not yet verified.
 - **Two chat paths.** Same-phone text replies from DroidCommand AI (`COMPANION_ASSIST`), or an optional OpenAI-compatible HTTPS `/chat/completions` provider (cloud or your PC).
 - **Teams.** Group chats of 2 to 8 bots with @mentions, mute, reply modes, capped rounds and a Stop button.
 - **Memory, skills and files.** Per-bot memory you can edit, search and delete; saved workflows; attachments through the document picker.
 - **Model settings per bot.** Optional temperature, top_p, max_tokens and penalties for HTTPS providers; blank means the provider default and nothing is sent. DroidCommand picks its own.
+- **Self-check.** More → Self-check is a read-only status list (version, signer, DroidCommand, Keystore, schema, provider host, bots). **Copy report** copies a redacted plain-text report. Nothing is sent.
 - **Chat search.** Search every bot and team chat, or one chat; results show the bot, a highlighted snippet and the time, and a tap opens the chat at that message.
 - **Readable replies.** Markdown with tables, quotes, task lists, strikethrough, coloured code and maths shown as readable symbols, Copy buttons, Regenerate / Retry, Edit and resend, and ‹ › to switch between kept versions of the last reply.
 - **Bot packs.** Install bots from the official `Victorious93/victorbots-packs` store or a public GitHub repository, after a review screen.
@@ -111,6 +113,7 @@ Report a security problem privately; see [SECURITY.md](SECURITY.md).
 | [docs/VICTORLINUX.md](docs/VICTORLINUX.md) | Optional VictorLinux PC preset |
 | [docs/PROVIDER_PRESETS.md](docs/PROVIDER_PRESETS.md) | Provider presets: verified base URLs and example model IDs |
 | [docs/FDROID.md](docs/FDROID.md) | F-Droid readiness: store metadata, recipe template and Gradle build notes (not submitted) |
+| [docs/FIRST_PHONE_RUN.md](docs/FIRST_PHONE_RUN.md) | First phone-run verification checklist: ordered steps for a real Android 9+ phone (checklist written; device run still pending) |
 | [pc-runner/README.md](pc-runner/README.md) | Optional PC runner |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test and send a pull request |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability |
@@ -236,3 +239,7 @@ The app itself bundles no third-party runtime libraries. See [NOTICE.md](NOTICE.
 ## Credits
 
 Design ideas were studied from MIT-licensed OnlyTerp/opengrok and Z4YT0N/OpenGrokBot; no code was copied or installed (see [NOTICE.md](NOTICE.md)). Upstream names remain their owners'.
+
+## Security checks
+
+`.github/workflows/security-scan.yml` scans for committed secrets (gitleaks, full git history) and known-vulnerable dependencies (osv-scanner, plus direct Gradle dependencies) on every pull request, on pushes to `main` and weekly. It is report-only: findings show as warnings and in the run summary, with secret values redacted, and never block a merge.

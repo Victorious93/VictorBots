@@ -1,5 +1,12 @@
 # Victorious Framework — VictorBots verification
 
+## First phone-run verification checklist — 2026-12-27
+
+Adds `docs/FIRST_PHONE_RUN.md`, an ordered checklist for the first run of the 0.2.0 debug APK on a real Android 9+ phone, with an optional tablet pass. Each step has an action, an expected result, and a `[ ] pass / [ ] fail / notes` slot. It covers install and signer verification (VictorBots debug signer SHA-256 `23:CE:FC:35:FA:9B:8C:E1:F5:D3:CC:E7:B1:89:AA:34:0F:F6:50:51:83:4C:C8:99:6E:AD:A0:8D:6A:0F:5B:82`), first launch and the dark neon theme, the four starter bots, creating and editing a bot, persistent chats and chat search, the DroidCommand `COMPANION_ASSIST` path (Connect DroidCommand wizard, pinned DroidCommand debug signer `88:00:51:A6:D9:5D:38:DD:8D:81:E1:93:1E:17:05:48:03:87:D5:93:C3:09:43:53:99:68:E6:EF:11:A0:C8:4D`, one outstanding request at a time, text-only replies, and a mismatched-signer negative check), the optional HTTPS provider, the outside-content send guard, share-in / Ask a bot, character-card import, Markdown redacted export, compare mode, the capability browser, per-bot app and task access, allowed accounts, jobs and resource-aware scheduling, the optional PC runner, bot packs (14 official packs), TalkBack, tablet layout, and the workspace JSON export. New `tests/jvm/FirstPhoneRunDocTest.java` checks that the checklist exists, contains both fingerprints exactly, names each major section, and that those fingerprints match the README and `DcaBridge.DEBUG_PIN`. Database schema stays `v13`. No app behaviour changed.
+
+* The checklist itself has **not** been run on a physical phone or tablet. Writing it does not verify any step.
+
+
 
 ## Offline PC runner agent test harness — 2026-12-27
 
@@ -917,3 +924,8 @@ Build: 0.1.0 debug. The refreshed droidcommand-AI registration change leaves thi
 * Added `tests/jvm/BotIsolationTest.java` (19 checks) for the roadmap item "run a two-bot isolation test with distinct fictional facts and model pins". Two fictional bots with different instructions, memory facts, model pins and style profiles: each bot's built prompt (`PromptBuilder`, all turns) holds only its own instructions and fact, also after switching back; a style rollback on bot A leaves bot B's version and current version unchanged and shows nothing of B's examples; a backup exported from the two-bot database and applied to a fresh one keeps every memory and instruction with its own bot, and retrieval for A never returns B's fact. The first draft joined the turns with `toString()`, which printed object ids, so its "never shows" checks passed vacuously; the test now joins `role: content` and its positive checks (own fact present) pass alongside the negative ones.
 * Ran locally: `bash scripts/test-jvm.sh BotIsolationTest` (19 passed, 0 failed). Maven Central (`repo1.maven.org`) answered HTTP 429, so the pinned `sqlite-jdbc` and `slf4j-api` jars were fetched from `repo.maven.apache.org` and `scripts/fetch-test-libs.sh` accepted them (its SHA-256 pin check passed).
 * Not run: the full `bash scripts/test-jvm.sh` (started, but it did not finish within 6 minutes in this container and was stopped, so no whole-suite result is claimed), no mutation check, `build-sdk.sh`, instrumentation tests, any device or live provider.
+
+
+## Selected approved memory review before a chat send — 2026-12-28
+
+Added selected-memory review to the existing confirmation path (helper `Memory.reviewPreview`); no new transport, storage, permission or schema. The same selected list is used for the request and bounded preview, with scope, origin and pin status. Display sanitizes control/format characters and abbreviates samples. Real SQLite synthetic JVM fixtures: new 12-check regression failed on prior implementation (8 expected failures), then 12 passed; MemoryTest 54 and BotIsolationTest 19 passed using Eclipse Java compiler 3.40.0 and existing SHA-pinned test libraries on OpenJDK 21. Android CI and device confirmation UI remain unverified.
