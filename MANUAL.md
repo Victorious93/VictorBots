@@ -161,6 +161,8 @@ VictorBots marks screen and section titles as headings, so TalkBack can jump bet
 
 On a wide screen or tablet, content stays in a centred readable column instead of stretching edge to edge. On a tablet-width window (840 dp or wider), the Bots and Teams tabs show the list on the left and the open conversation on the right. Compare mode shows replies side by side on wide screens. Portrait phones keep the single-column layout. *Not yet checked with TalkBack or on a physical tablet.*
 
+**Self-check.** More → **Self-check** lists read-only status rows for this install: app version and signing certificate, Android version, DroidCommand AI, the Keystore throwaway check, database schema, HTTPS provider host, daily cloud budget, bot counts, TalkBack and screen width, and the outside-content guard. **Copy report** copies a plain-text report with no API keys, account ids, chat content or bot instructions. The screen sends nothing and changes no settings. *Unit-tested only; not run on a device.*
+
 ## 9. Troubleshooting
 
 | Symptom | Likely cause / action |

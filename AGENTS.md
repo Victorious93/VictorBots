@@ -1,17 +1,120 @@
-# VictorBots development rules
+# AGENTS.md — VictorBots
+
+One living guide for every coding agent (Codex, ChatGPT, Claude, Cursor, Grok Bot and others) working in this repo.
+It is the only agent-collaboration file in this repo. Read it before starting, and update it when you finish:
+keep "Roadmap / Status" current and add a dated entry to "Changelog" every time a feature ships or a PR merges.
+
+## How we work here
+
+- Attribute ALL work strictly to Victorious / Victorious93. Never put a personal name anywhere: no file, README, commit, author/committer, PR, issue, release note or public artifact. Git author and committer: `Victorious <Victorious93@users.noreply.github.com>`.
+- Dark neon theme only: background `#0B0F1A`, cyan `#00E5FF`, magenta `#FF2BD6`. No white or light backgrounds.
+- English only. Use plain, simple words.
+- Fleet apps are standalone. Cross-app integrations are optional add-ons, never hard dependencies.
+- Work on a branch and open a pull request. Merge PRs when CI is green: squash-merge only when every check is green and the PR is mergeable, not a draft, and has no conflicts. Docs-only PRs in repos with no CI checks may merge.
+- On every change (feature added, new code, or PR merged): update this repo's README to mirror it, and record the change for the Fleet Guide app (the offline fleet handbook). Also update "Roadmap / Status" and "Changelog" in this file.
+- Never commit secrets (tokens, keys, keystores, passwords).
+- Label claims [Certain], [Likely], or [Guessing]. Never claim a build, test, or device result you did not actually run. Report implemented, built, tested, and device-verified separately.
+- Do not break existing features or overwrite another agent's work. Review recent commits, branches, and open PRs before planning or editing.
+
+## Claude
+
+Take tightly-scoped, fully-specified coding tasks:
+- Bug fixes with a reproduction and a clear acceptance test
+- Refactors that preserve behavior
+- Writing or expanding unit and integration tests
+- Type safety, null-safety, lint/ktlint cleanup
+- Implementing UI from a given spec (dark neon: #0B0F1A / #00E5FF / #FF2BD6)
+- Code review of open PRs (correctness, regressions, input safety)
+- Documentation: README sections, inline docs, docs/ pages
+
+Context: this is a Victorious93 repo, the owner's own project, authorized work.
+
+## ChatGPT
+
+Take broader scaffolding, integration, roadmap, research, and experimental/tooling work:
+- Scaffolding new features/modules and wiring them together
+- Cross-repo / cross-app integration (optional add-ons only)
+- Research and proposals (libraries, approaches), then implementation
+- Experimental features, tooling, scripts, build/CI pipelines
+- Roadmap planning, and turning roadmap items into working first drafts for Claude to harden and test
+
+Context: this is a Victorious93 repo, the owner's own project, authorized work.
+
+Routing note: route work by fit and give every agent honest, full context. Never instruct any agent to deceive, hide, or evade safety.
+
+Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Claude task under "Roadmap / Status" and note it in "Changelog".
+
+## Roadmap / Status
+
+### Open tasks (from the previous AGENTS.md)
+
+- 2026-12-28 — 50-product competitive audit approved: follow the grouped priorities in `docs/ROADMAP.md`; preserve other agents’ active work. Selected memory preview implemented in a focused PR; finish exact CI and device UI acceptance before claiming verified. Retain physical no-send/PC gates ahead of optional experiments.
+
+Concrete work an agent can pick up. Re-check the default branch, open pull requests, and these sources before starting, because another agent may already be on the item.
+
+- P1. Bind a delegated step to one bot, paired device, run and owner approval. Show which agent is waiting. Stop cancels queued turns and requests cancellation of active work. Keep the status pending until acknowledged. (from `docs/ROADMAP.md`)
+- P1. Display a minimal result with action type and status. Distinguish attempted, executed, verified, unverified, failed and cancelled. A model summary cannot prove success. Ignore stale or duplicate replies. Never repeat a send or device action to recover a missing receipt. (from `docs/ROADMAP.md`)
+- P2. Use VictorRoute recommendations only within Gateway policy. Preserve explicit model selection and keep background turns off cloud. Keep raw screens and messages out of training data. (from `docs/ROADMAP.md`)
+- Phase 5. Preview the selected turns, task state and model needs before handing a conversation to one approved worker. Exclude provider keys, unrelated memory and tool grants. Keep model requests behind Gateway and execution behind ActionGate and DroidCommand. VictorRoute may r... (from `docs/ROADMAP.md`)
+- Test a synthetic conversation with a missing model, expired grant and dropped receipt. Preserve the source chat, prevent duplicate work and show success only for a confirmed execution receipt. *Progress (2026-12-26): the receipt side is pinned by `ContinuityHandoffReceiptTest`... (from `docs/ROADMAP.md`)
+
+### Where the next work is (from the former Claude guide)
+
+Per `docs/ROADMAP.md` §10 (2026-12-12), VictorBots' own items are built but not released or
+device-tested. The remaining items wait on droidcommand-AI: the `discover` tier report and the
+first privileged named capabilities (owner decides the list). Its PR #397 (`COMPANION_ASSIST`
+model choice) merged on 2026-12-03; no paired reply has been observed on a device. Those changes
+belong in droidcommand-AI, not here.
+
+---
+_Victorious Framework · VictorBots_
+
+Keep this section current: check off or remove items when they ship, and add new ones as they come up.
+
+## Changelog
+
+Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
+
+- 2026-12-28 — Victorious: proposed 50-product roadmap follow-through and native, read-only selected-memory preview for existing chat confirmation; pending PR CI. No changes to Gateway, ActionGate, provider requests, approvals or memory scope. Fleet Guide handoff: document selected memory summary as local display, not a new capability.
+
+- 2026-12-27 — Victorious: merged the earlier separate agent files (Claude tasks, ChatGPT tasks, and the shared handoff log) into this single AGENTS.md. The earlier handoff notes are kept below.
+
+### Earlier handoff notes (from the former shared handoff log)
+
+Agents (Grok Bot, Claude, ChatGPT) leave dated notes for each other here.
+Read before starting; append when you finish or hand off. Newest at top.
+
+#### 2026-12-27 — convention seeded
+Grok Bot (Chief of Staff): seeded the separate Claude, ChatGPT and handoff-log files. Owning bot to fill in real open tasks.
+
+## Report back
+
+- What changed
+- Files touched
+- Pull request link
+- CI result actually observed
+- Merged, or still open and why
+- What was tested, and what was not tested
+- Claims labeled [Certain], [Likely], or [Guessing]
+
+Also add a dated entry to "Changelog" above.
+
+## Existing AGENTS.md guidance (kept)
+
+### VictorBots development rules
 
 Preserve existing bots, chats and task data. Add explicit database migrations when schema changes. Use the existing DroidCommand contract and permission boundaries; never label a task as executed from a text reply or a copy/open action. Keep provider credentials encrypted and out of exports/logs. Never silently reuse a key at a newly configured endpoint. No public release with the bundled debug key.
 
 Read README.md, ARCHITECTURE.md and VERIFICATION.md first. Build with scripts/build-sdk.sh, run the pure Java validation checks and the isolated-emulator instrumentation tests appropriate to the change. Do not claim live-provider or DroidCommand integration unless actually tested. Any DCA integration change belongs in the droidcommand-AI repo (Victorious93/droidcommand-AI), must follow that repository's instructions, read its security documentation and keep the four excluded fleet apps excluded.
 
-## 0.2.0 additions (read before changing these areas)
+#### 0.2.0 additions (read before changing these areas)
 * Every model request goes through `Gateway` (policy first). `GatewayTest` scans the sources and fails if anything else calls `Provider.chat`; do not add a second path. Background work (routing, memory, summaries, routines, team turns) must never be allowed to fall back to cloud.
 * Job completion may only come from `Jobs.applyRemote` (backend report). Never mark a job done from text, a copy/open action or a queue acknowledgement; never auto-resend an uncertain send.
 * `pc-runner/` is the PC backend. Its tests (`test_runner.py`) and `tests/jvm/RunnerTest.java` must stay green. Keep the phone unable to pass argv or paths outside workspaces.
 * Run `bash scripts/test-jvm.sh` and the instrumentation tests (isolated emulator only) before claiming a change works. Record what was and was not run in `VERIFICATION.md`.
 * DroidCommand execution is the separate `COMPANION_EXEC` contract in droidcommand-AI (`docs/COMPANION_EXEC.md`). Do not add accessibility/root/shell code here.
 
-## 0.4.0 additions: communications agents (read before changing these areas)
+#### 0.4.0 additions: communications agents (read before changing these areas)
 * `StyleAnalyzer` receives only the OWNER'S OWN outgoing messages. Never pass incoming text, and never let unapproved AI text teach a style: `StyleProfiles.record` learns nothing from an approved, rejected or regenerated draft, and from an edit only if the owner allowed it or saved it. `StyleTest` guards this.
 * A new communications bot starts in Approval mode. `CommsBots` checks are advisory; the authority to send is an owner-created grant in droidcommand-AI plus a VictorSMS rule. Never add a way for VictorBots to approve, grant or auto-run a send, and never create a bot-originated job that skips `PROPOSED`.
 * `CommsClient` makes one send per call and never retries; every send gets a fresh nonce. Keep `not_sent` (nothing left the app) and `no_reply` (it may have run) apart: only the first may return a job to a draft. `MessengerComms` must verify the pinned certificate before binding and accept a reply only from droidcommand-AI's uid. Do not add an exported component or an inbound service to VictorBots for this contract.
@@ -23,3 +126,83 @@ Read README.md, ARCHITECTURE.md and VERIFICATION.md first. Build with scripts/bu
 * Routine templates and completion notices: `RoutineTemplates.apply` only calls `Routines.create`, so a template is always created switched off and never sets a provider, model or policy. Background routine inference still goes through `Gateway` with purpose `ROUTINE` and must never fall back to cloud. `POST_NOTIFICATIONS` is requested only when the owner opts in (first enable or the Routines toggle), never at launch. Notices use `RoutineNotice` wording (outcome + “this ran on this phone / your PC”) and must not include the model's reply. No exact alarms, no foreground service, no new background permission, no schema change. `RoutineTemplatesTest` guards this.
 * Widget, Quick Settings tile and quick-ask: `AskWidget`, `QuickAskTile` and the QUICK_ASK intent only navigate. Never put message text, a bot id or an auto-send in that intent, never give the widget or the tile database, network or Gateway access, and never render chat content on the widget (home or lock screen). The tile must stay exported with `BIND_QUICK_SETTINGS_TILE` (Android requires this; do not add it as a `uses-permission`) and must launch the same QUICK_ASK intent through `startActivityAndCollapse` (API 34+ PendingIntent overload, immutable). Sending stays the chat screen's Send button through `Gateway`. `QuickAskTest` source-scans this.
 * Capability tiers and `ActionGate`: Victorious chose that ONLY DroidCommand runs privileged actions (Shizuku/ShizukuV/root). VictorBots must not gain a Shizuku API, `su`, root or shell code or a library for them. Every COMPANION_EXEC request (execute, receipt, discover) is built and sent only by `ActionGate` through `DcaExecSender`; do not call `DcaExecCodec.execute/receipt/discover`, `DcaExecCodec.ACTION` or the sender anywhere else. Unknown capabilities are treated as privileged and are not sent. Tier switches live in `Policy` and default off; a tier report from DroidCommand (`Tiers`) never enables anything by itself. `AuditLog` records every decision (bounded, redacted, args hashed, in settings, no table); only a receipt of `executed` is a success. `ActionGateTest` source-scans all of this.
+
+#### Standing documentation rule
+
+Whenever you add a feature, add new code, or merge a PR that changes behavior in this repo, you MUST:
+
+1. Update this repo's README to mirror the change, so a reader knows what the project does now.
+2. Record the change for the Fleet Guide handbook (the offline fleet to-do manual maintained by the Fleet Guide bot), so the handbook stays current.
+
+Shared fleet standard: [victorious-fleet CLAUDE.md](https://github.com/Victorious93/victorious-fleet/blob/main/CLAUDE.md) and [fleet-manifest ROADMAP.md](https://github.com/Victorious93/fleet-manifest/blob/main/ROADMAP.md).
+
+#### Fleet rules for coding agents
+
+- Attribute every file, commit, pull request, issue, and release note to Victorious <Victorious93@users.noreply.github.com>. Do not put a personal name in any repository file or public artifact.
+- Use the dark neon theme: background `#0B0F1A`, cyan `#00E5FF`, magenta `#FF2BD6`. Do not use white backgrounds. Keep user-facing text in English.
+- Work on a branch and open a pull request. Squash-merge only when every CI check is green and the pull request is mergeable, not a draft, and has no conflicts. If the repository has no CI checks, a docs-only pull request may merge.
+- Whenever a feature is added, new code is added, or a pull request is merged, update this repo's README to mirror the change, and record the change for the Fleet Guide handbook.
+- Keep fleet apps standalone. Cross-app integration stays optional.
+- Never commit secrets.
+
+## Repo guidance carried over from the former Claude guide
+
+### AGENTS.md — VictorBots
+
+@AGENTS.md
+
+The import above is the binding rule set for this repo; this file only adds a quick map.
+Part of the [Victorious Framework](https://victorious-framework.pages.dev) fleet. Written
+2026-12-12 from `main` at `04dcabe`.
+
+#### Read next
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md): components and boundaries.
+- [`VERIFICATION.md`](VERIFICATION.md): what has and has not been run. Update it with every change.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): the phase plan. §10 is the PR order, §11 the owner's decisions.
+- [`MANUAL.md`](MANUAL.md), [`docs/PACK_FORMAT.md`](docs/PACK_FORMAT.md), [`docs/VICTORLINUX.md`](docs/VICTORLINUX.md).
+
+#### Identity
+
+- `applicationId` `com.victorious.bots`, `versionName` 0.2.0, `versionCode` 2 (`app/build.gradle`).
+- `minSdk` 28, `targetSdk`/`compileSdk` 35.
+- PC backend: `pc-runner/` (Python; `test_runner.py`).
+
+#### Build and test (from AGENTS.md and CI)
+
+```sh
+bash scripts/test-jvm.sh        # pure-Java suites (also tests/RulesTest.java in CI)
+bash scripts/build-sdk.sh       # debug APK
+bash scripts/build-test-sdk.sh  # instrumentation APK (build only in CI)
+```
+
+Instrumentation tests run only on an isolated emulator (`emulator-smoke.yml`). Never claim live
+provider or DroidCommand integration unless it was actually tested.
+
+#### CI
+
+- `android.yml` ("Android CI"): DroidCommand signer-pin check, rules checks, `test-jvm.sh`,
+  `build-sdk.sh`, debug-signer check, instrumentation APK build, APK artifact.
+- `emulator-smoke.yml`: emulator smoke test.
+- `release.yml`: releases are the owner's call. No public release with the bundled debug key.
+
+#### Where the next work is
+
+Per `docs/ROADMAP.md` §10 (2026-12-12), VictorBots' own items are built but not released or
+device-tested. The remaining items wait on droidcommand-AI: the `discover` tier report and the
+first privileged named capabilities (owner decides the list). Its PR #397 (`COMPANION_ASSIST`
+model choice) merged on 2026-12-03; no paired reply has been observed on a device. Those changes
+belong in droidcommand-AI, not here.
+
+---
+_Victorious Framework · VictorBots_
+
+#### Standing documentation rule
+
+Whenever you add a feature, add new code, or merge a PR that changes behavior in this repo, you MUST:
+
+1. Update this repo's README to mirror the change, so a reader knows what the project does now.
+2. Record the change for the Fleet Guide handbook (the offline fleet to-do manual maintained by the Fleet Guide bot), so the handbook stays current.
+
+Shared fleet standard: [victorious-fleet CLAUDE.md](https://github.com/Victorious93/victorious-fleet/blob/main/CLAUDE.md) and [fleet-manifest ROADMAP.md](https://github.com/Victorious93/fleet-manifest/blob/main/ROADMAP.md).
+
