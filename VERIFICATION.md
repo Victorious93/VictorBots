@@ -8,6 +8,19 @@ Adds `docs/FIRST_PHONE_RUN.md`, an ordered checklist for the first run of the 0.
 
 
 
+## Offline PC runner agent test harness — 2026-12-27
+
+Adds `pc-runner/agent_eval/` (harness, 27 scenarios, optional pinned `requirements-eval.txt`) and `pc-runner/test_agent_eval.py`. No change to the runner or the Android app. Database schema stays `v13`.
+
+* `python3 -I agent_eval/harness.py --release-check` (from `pc-runner/`): 27 scenarios, 27 passed, 0 failed, release check PASSED, exit 0.
+* `python3 -I test_agent_eval.py -v`: 6 tests, OK (about 77 s, because it runs the harness three times).
+* Mutation check: changing the expected status of `inject-argv-from-phone` made the release check exit 1 and name that scenario.
+* `--kit` with `agent-learning-kit==0.3.9` installed in a separate virtualenv: kit exit 0, release check PASSED. With dummy Future AGI keys and telemetry opt-in variables set in the environment, a socket/DNS logger recorded only `127.0.0.1` connections. Without the kit installed, `--kit` exits 1 with a clear message.
+* `--judge-url` against a fake local OpenAI-compatible server: 27 advisory verdicts recorded, exit 0. A non-loopback judge URL is refused with exit 2.
+* Existing Python tests: `test_runner.py` 18 run, OK, 1 skipped; `test_runner_guards.py` 41, OK; `test_comfyui_preset` 4, OK; `tests/test_verify_comms_apks.py` 27, OK.
+* Not verified: a real local model as the judge (only a fake server), the kit on Python versions other than 3.12, Windows/macOS, and the Android app (the harness only exercises the PC runner HTTP API).
+
+
 ## Per-bot account / profile scoping — 2026-12-26
 
 `BotAppAccess` stores per-bot, per-app allowed account / profile ids in the same KV record as the app and task switches (database schema stays `v13`). An empty list adds no restriction. A non-empty list is fail-closed: `ActionGate.execute(..., botId)` and the new `ActionGate.preview(capability, botId, args)` refuse the request unless it names a listed id in `account_id`, `profile_id`, `account`, `profile` or `sim_slot` (trimmed, case-insensitive). Missing, unlisted, blank, non-scalar and conflicting ids are refused, including a `confirmId` retry. `JobsScreen` previews pass the job arguments. After a restricted request passes, those keys are removed before argument validation and sending, because the Victorious Browser and VictorLaunch Island contracts reject unknown keys. The **App & task access** screen shows each app's account summary and an **Allowed accounts…** editor. The capability browser's per-bot view shows the same summary. Bot deletion clears the lists; backup export does not include them.

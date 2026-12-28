@@ -10,3 +10,5 @@ VictorBots 0.2.0 was designed after reading two MIT-licensed projects. **No sour
 Third-party test-only libraries (never packaged in the APK), pinned by SHA-256 in `scripts/fetch-test-libs.sh`: `org.json:json:20240303` (JSON licence), `org.xerial:sqlite-jdbc:3.46.1.3` (Apache-2.0), `org.slf4j:slf4j-api:1.7.36` (MIT).
 
 Test-only data: `tests/pack-validator/validate.py` is a verbatim copy of the pack validator from `Victorious93/victorbots-packs` (MIT, © 2026 Victorious Labs, same owner), used by `PackAvatarTest` to prove that exported packs pass the repository's CI rules. It is never packaged in the APK.
+
+Optional evaluation-only dependency (never packaged in the APK or needed by the PC runner): **future-agi/agent-learning-kit** — Apache-2.0, https://github.com/future-agi/agent-learning-kit, pinned as `agent-learning-kit==0.3.9` in `pc-runner/agent_eval/requirements-eval.txt`. `pc-runner/agent_eval/harness.py` can use its artifact eval provider (`--kit`) to re-score its result file. It is installed from PyPI as a dependency; no source code was copied.

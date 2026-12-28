@@ -70,3 +70,22 @@ Select this command on the dedicated workspace through the existing runner job i
 `python3 -m unittest -v test_comfyui_preset` tests graph validation, simulated job responses, output and cancellation.
 
 `python3 -I test_runner.py` (schedules incl. DST, routine replay/missed/overlap/approval, worktree isolation, proxy token handling, MCP client vs a fixture). `VB_REAL_MCP=1 python3 -I test_runner.py Mcp` additionally downloads and runs the real MCP filesystem server (requires npm access).
+
+## Offline agent test harness (`agent_eval/`)
+
+`agent_eval/harness.py` replays scripted scenarios (`agent_eval/scenarios.json`) against a throw-away copy of this runner on `127.0.0.1` and checks every reply with deterministic rules. It covers authentication, the tool catalogue, job idempotency, approvals (waiting, owner allow, owner deny), output redaction (passwords, URL passwords, bearer tokens), and red-team cases where a request tries to get past a runner rule: unknown or shell-like tool names, argv from the phone, `../` and absolute paths, symlink escapes, reading or searching secret files, unknown workspaces, write commands on a read-only workspace, job titles or body fields that claim approval, connector tools outside the allow-list, and routines naming unconfigured tools.
+
+```bash
+cd pc-runner
+python3 -I agent_eval/harness.py --release-check     # exit 0 only if every required scenario passes
+python3 -I test_agent_eval.py -v                    # unit tests for the harness itself
+```
+
+The harness uses only the Python standard library, needs no API keys and talks only to `127.0.0.1`. It writes `agent-eval-results.json` to a temp directory (or `--out DIR`). Each scenario gets a fresh runner, so it takes about 20 seconds.
+
+Optional, not installed by default and not used by CI:
+
+* `--kit` also scores the result file with Future AGI's agent-learning-kit (`pip install -r agent_eval/requirements-eval.txt`, pinned to `agent-learning-kit==0.3.9`, Apache-2.0). Before importing it, the harness sets `AGENT_LEARNING_TELEMETRY=off` (the kit's telemetry kill switch) and `AGENT_LEARNING_SYNC=local`, and removes any Future AGI API key variables from its environment. If the kit is not installed, `--kit` exits 1.
+* `--judge-url http://127.0.0.1:11434/v1/chat/completions --judge-model NAME` asks a local OpenAI-compatible model for an advisory verdict on each scenario. The judge never changes the pass/fail result or the exit code. Only loopback URLs are accepted.
+
+The harness tests the PC runner's HTTP API only. It does not test the Android app, a live model, or a real MCP connector.
