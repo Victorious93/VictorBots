@@ -7,6 +7,10 @@
 - `ArtifactFileProvider` is the app's only content provider: not exported, read-only (`openFile` accepts mode `r` only; insert, update and delete refuse), and it serves only an address `ArtifactFiles.resolve` accepts (exactly `/<token>/<name>`, canonical path checked, links out refused). It reports only the name and size. Copies older than an hour go on the next share, and all of them at app start, so a receiver that reads after VictorBots restarts finds the file gone.
 - Guard tests changed on purpose: `ArtifactShareTest`, `ChatExportTest` and `OutsideContentGuardTest` used to forbid any provider, `EXTRA_STREAM` or URI grant. They now allow exactly this provider and `MainActivity.shareFile`, and still fail on a second provider, an exported one, a write grant, a stream anywhere else or a share without the guard. New `tests/jvm/ArtifactFilesTest.java` (73 checks). *JVM-tested only; the Android parts are compiled by CI; never run on a device.*
 
+### Added (Compare mode shows memory used per bot; no schema change)
+- Each answered bot's receipt in **Compare bots** now ends with the number of approved memory items that went into its request ("memory 2") or "no memory used", next to the reply time. Result, time and memory stay separate: no score, no ranking. Failed, blocked and cancelled bots, and DroidCommand bots, show no count. The memory text is never shown or stored in the receipt or reply meta.
+- Tests: `tests/jvm/CompareMetricsTest.java` (21 checks). Not run on a device. Fleet Guide handoff: Compare receipts also show memory used.
+
 ### Added (hand-off preview blocks on an expired grant; no UI, no schema change)
 - `HandoffPreview.of(..., grantValid)` overload: an expired or revoked grant for the chosen worker blocks the hand-off with a plain message and renews nothing. The old overload behaves as before (grant treated as valid). A missing model and an expired grant are both listed; the source chat and selected messages are never changed.
 - Tests: `tests/jvm/HandoffPreviewTest.java` (26 checks, 7 new). Logic only; no screen shows the preview yet; not run on a device. Fleet Guide handoff: no user-visible change yet (building block).
