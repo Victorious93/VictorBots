@@ -55,6 +55,18 @@ public final class HandoffPreviewTest {
     String cut = HandoffPreview.of(longSel, "Home PC", "Draft", null, true).turns().get(0);
     T.check("long turn cut and marked", cut.endsWith(" [cut]") && cut.length() < 300);
 
+    // Expired grant (roadmap Continuity: missing model, expired grant, dropped receipt).
+    HandoffPreview expired = HandoffPreview.of(sel, "Home PC", "Queued", null, true, false);
+    T.check("expired grant blocks", !expired.canHandOff());
+    T.check("expired grant says so, renews nothing", all(expired).contains("expired or was revoked") && all(expired).contains("nothing was renewed"));
+    T.check("valid grant overload matches the old one", HandoffPreview.of(sel, "Home PC", "Queued", "llama3", true, true).lines()
+        .equals(ok.lines()));
+    T.check("no worker: only the worker blocker, not a grant one", HandoffPreview.of(sel, "", "Queued", null, true, false).blockers().size() == 1);
+    HandoffPreview both = HandoffPreview.of(sel, "Home PC", "Queued", "llama3", false, false);
+    T.eq("missing model and expired grant both listed", 2, both.blockers().size());
+    T.check("blocked preview still says nothing sent and source untouched", all(both).contains("Nothing has been sent. Your source chat stays as it is."));
+    T.eq("selected messages are not changed", "replaced", sel.get(2).status);
+
     T.done();
   }
 }

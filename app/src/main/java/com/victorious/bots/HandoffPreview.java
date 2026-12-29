@@ -40,6 +40,15 @@ public final class HandoffPreview {
    */
   public static HandoffPreview of(List<ChatHistory.Msg> selected, String workerName, String taskState, String modelNeeded,
       boolean modelAvailable) {
+    return of(selected, workerName, taskState, modelNeeded, modelAvailable, true);
+  }
+
+  /**
+   * Same as above, plus whether the owner's grant for this worker is still valid. An expired or revoked grant always
+   * blocks the hand-off; the preview never renews it and never sends anything.
+   */
+  public static HandoffPreview of(List<ChatHistory.Msg> selected, String workerName, String taskState, String modelNeeded,
+      boolean modelAvailable, boolean grantValid) {
     String w = workerName == null ? "" : workerName.trim();
     String m = modelNeeded == null ? "" : modelNeeded.trim();
     String t = taskState == null || taskState.trim().isEmpty() ? "unknown" : taskState.trim();
@@ -63,6 +72,7 @@ public final class HandoffPreview {
     if (w.isEmpty()) p.blockers.add("No approved worker is chosen.");
     if (shown.isEmpty()) p.blockers.add("No turns are selected.");
     if (!m.isEmpty() && !modelAvailable) p.blockers.add("The model \"" + m + "\" is not available to the worker. Nothing will fall back to another model.");
+    if (!w.isEmpty() && !grantValid) p.blockers.add("The grant for \"" + w + "\" has expired or was revoked. Ask the owner to approve it again; nothing was renewed.");
     return p;
   }
 
