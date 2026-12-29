@@ -2,7 +2,7 @@
 
 ## Share a job file — 2026-12-29
 
-* Ran locally (JDK 17): `bash scripts/test-jvm.sh ArtifactFilesTest ArtifactShareTest ChatExportTest OutsideContentGuardTest`: 73, 839 and 56 passed, 0 failed; OutsideContentGuardTest passed. Symbolic-link escapes (a link file and a linked token folder) were exercised and refused.
+* Ran locally (JDK 17): full `bash scripts/test-jvm.sh`, 117 test classes, 0 failed after the fix below (`ArtifactFilesTest` 73, `ArtifactShareTest` 839, `ChatExportTest` 56, `ManifestSurfaceTest` 24, `ShareInTest` 112, `OutsideContentGuardTest` passed). CI first caught two more no-provider checks (`ManifestSurfaceTest`, `ShareInTest`); both now allow only the non-exported `ArtifactFileProvider`. Symbolic-link escapes (a link file and a linked token folder) were exercised and refused.
 * Seven deliberate breaks were each caught by a named check, then reverted: provider exported, write mode allowed, write grant added, a second `EXTRA_STREAM`, the confirm removed, APKs allowed, a second provider.
 * Not run: the Android build locally (no SDK here; CI compiles it), and any device test of the share sheet, the receiving app's read, or cleanup after a restart.
 

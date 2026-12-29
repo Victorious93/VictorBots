@@ -69,7 +69,9 @@ public final class ManifestSurfaceTest {
         "[activity .MainActivity exported=true permission=null, activity .ShareActivity exported=true permission=null, service .QuickAskTile exported=true permission=android.permission.BIND_QUICK_SETTINGS_TILE]",
         exported(d).toString());
     for (String c : components(d)) T.check("exported is declared explicitly (required on Android 12+): " + c, !c.contains("exported=null"));
-    T.check("no content provider", !components(d).toString().contains("provider "));
+    // One provider only: the job file share point, not exported (it opens a file only through a one-time read grant).
+    T.eq("the only content provider is the job file share point, not exported", 1L, components(d).stream().filter(c -> c.startsWith("provider ")).count());
+    T.check("that provider is ArtifactFileProvider and not exported", components(d).stream().filter(c -> c.startsWith("provider ")).allMatch(c -> c.startsWith("provider .ArtifactFileProvider exported=false")));
     T.check("no activity-alias", !components(d).toString().contains("activity-alias "));
     T.check("the only exported service holds the Quick Settings bind permission", exported(d).stream().filter(c -> c.startsWith("service ")).allMatch(c -> c.endsWith("permission=android.permission.BIND_QUICK_SETTINGS_TILE")));
 

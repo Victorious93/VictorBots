@@ -191,7 +191,7 @@ public final class ShareInTest {
     T.check("filters offer only the DEFAULT category (no LAUNCHER, no BROWSABLE)", inner.split("<category ", -1).length - 1 == 2 && !inner.contains("LAUNCHER") && !inner.contains("BROWSABLE"));
     T.eq("three exported components: MainActivity, ShareActivity, QuickAskTile", 3, man.split("android:exported=\"true\"", -1).length - 1);
     T.check("the other launcher-visible screen stays one: MainActivity", man.split("<activity ", -1).length - 1 == 2);
-    T.check("no provider and no new permission", !man.contains("<provider") && !man.contains("grantUriPermissions") && man.split("<uses-permission", -1).length - 1 == 3);
+    T.check("no provider for receiving shares and no new permission", man.split("<provider", -1).length - 1 == 1 && man.contains("<provider android:name=\".ArtifactFileProvider\"") && man.split("<uses-permission", -1).length - 1 == 3);
     T.check("SHARE_OPEN is not a manifest intent filter (it only reaches MainActivity from inside the app)", !man.contains("SHARE_OPEN"));
     T.done();
   }
