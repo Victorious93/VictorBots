@@ -243,7 +243,12 @@ final class TeamScreen {
       sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
     }
     JSONObject round = app.db.one("SELECT * FROM rounds WHERE chat=? ORDER BY id DESC LIMIT 1", chatId);
-    if (running) page.addView(ui.button("■  Stop this round", () -> app.stopRound(chatId), false));
+    if (running) page.addView(ui.button("■  Stop this round", () -> {
+      app.stopRound(chatId);
+      offerJobStop(chatId);
+    }, false));
+    else if (!TeamJobs.waiting(app.jobs.forChat(chatId, 100)).isEmpty())
+      page.addView(ui.button("■  Stop this chat's jobs", () -> offerJobStop(chatId), false));
     else if (round != null) page.addView(ui.text("Last round: " + round.optString("state") + (round.optString("reason").isEmpty() ? "" : " — " + round.optString("reason")) + " · " + round.optLong("turns") + " turns · " + round.optLong("tokens") + " tokens" + (round.optInt("tokens_estimated") == 1 ? " (partly estimated)" : " (reported)"), 11, Ui.MUTED));
     if (editUserId != 0) {
       page.addView(ui.text("Editing your last message. Sending replaces it and every reply after it in that round. The old version is kept hidden on this phone, not sent anywhere.", 12, Ui.ACCENT));
@@ -423,5 +428,20 @@ final class TeamScreen {
       h.refresh();
       return true;
     }, null);
+  }
+
+  /** After Stop, offers to cancel the chat's sent jobs. Asks first, because cancelling reaches the PC runner. */
+  private void offerJobStop(long chatId) {
+    TeamJobs.StopPlan plan = TeamJobs.stopPlan(app.jobs.forChat(chatId, 100));
+    if (plan.isEmpty()) return;
+    if (plan.askPc.isEmpty() && plan.cancelHere.isEmpty()) {
+      ui.info("Jobs keep running", plan.summary());
+      return;
+    }
+    ui.confirm("Also stop this chat's jobs?", plan.summary(), "Stop jobs", () -> {
+      for (Jobs.Job j : plan.cancelHere) app.jobs.cancelAwaitingApproval(j.id, "Cancelled by owner with Stop in the team chat.");
+      for (Jobs.Job j : plan.askPc) act().requestJobCancel(j);
+      h.refresh();
+    });
   }
 }

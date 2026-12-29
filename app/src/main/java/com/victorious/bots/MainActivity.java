@@ -414,6 +414,10 @@ public final class MainActivity extends Activity implements Host {
     render();
   }
 
+  void requestJobCancel(Jobs.Job j) {
+    jobsScreen.requestCancel(j);
+  }
+
   void reviewProposal(JobProposals.Proposal p, long bot, long chat, long msg) {
     jobsScreen.reviewProposal(p, bot, chat, msg);
   }
