@@ -41,6 +41,8 @@ Real captures of the 0.2.0 debug build (built with `scripts/build-sdk.sh`, fresh
 
 ## Key features
 
+- **Practice as this bot.** Write replies to fictional texts. Save individual examples in that bot’s memory or skip without saving. Practice works offline and leaves the conversation unchanged.
+
 - **Your own bots.** Create named bots with a description, instructions, a symbol and an optional avatar. Four starter bots ship with the app: Chief of Staff, Android Engineer, QA Auditor and Knowledge Keeper.
 - **Separate chats per bot.** Each conversation is saved on the phone. Unsent text stays with its conversation.
 - **Memory review before sending.** The direct and same-phone DroidCommand chat confirmation shows selected approved memory counts by bot/project scope, source type and up to five abbreviated local samples. It does not change retrieval, permissions, routing or send anything by showing the preview. See the [competitive development priorities](docs/ROADMAP.md#50-product-competitive-review--28-december-2026). JVM-tested; phone UI not yet verified.

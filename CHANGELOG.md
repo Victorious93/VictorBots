@@ -2,6 +2,8 @@
 
 ## Unreleased (schema v13)
 
+- **Practice as this bot** in a direct chat. Keep only an explicitly approved owner reply as private style guidance. Questions, skipped answers and unsaved text stay out of memory.
+
 ### Added (hand-off preview blocks on an expired grant; no UI, no schema change)
 - `HandoffPreview.of(..., grantValid)` overload: an expired or revoked grant for the chosen worker blocks the hand-off with a plain message and renews nothing. The old overload behaves as before (grant treated as valid). A missing model and an expired grant are both listed; the source chat and selected messages are never changed.
 - Tests: `tests/jvm/HandoffPreviewTest.java` (26 checks, 7 new). Logic only; no screen shows the preview yet; not run on a device. Fleet Guide handoff: no user-visible change yet (building block).

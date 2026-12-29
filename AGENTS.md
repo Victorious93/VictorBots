@@ -46,6 +46,8 @@ Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Cla
 
 ## Roadmap / Status
 
+- [Certain] Reply practice implemented for individual chats. Follow up on a physical device with the first-phone checklist, including the reset after saving and deletion in Memory.
+
 ### Open tasks (from the previous AGENTS.md)
 
 - 2026-12-28 — 50-product competitive audit approved: follow the grouped priorities in `docs/ROADMAP.md`; preserve other agents’ active work. Selected memory preview implemented in a focused PR; finish exact CI and device UI acceptance before claiming verified. Retain physical no-send/PC gates ahead of optional experiments.
@@ -72,6 +74,8 @@ _Victorious Framework · VictorBots_
 Keep this section current: check off or remove items when they ship, and add new ones as they come up.
 
 ## Changelog
+
+- 2026-12-29 — Victorious added local reply practice, bot-only examples and a no-send emulator check. Recorded the Fleet Guide procedure in MANUAL.md.
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
 

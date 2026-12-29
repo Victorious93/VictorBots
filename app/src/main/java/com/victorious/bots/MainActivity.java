@@ -1267,7 +1267,7 @@ public final class MainActivity extends Activity implements Host {
   }
 
   private void botMenu() {
-    ui.choose("Bot & conversations", new String[] {"New conversation", "Conversation history", "Search this conversation", "Provider for this chat only", "Edit bot (provider, model, policy)", "Memory for this bot", "Suggest memories from this chat", "Summarise older turns", "Export as Markdown (redacted)…", "Compare with another bot…", "Change avatar image", "Delete this conversation", "Delete bot"}, which -> {
+    ui.choose("Bot & conversations", new String[] {"New conversation", "Conversation history", "Search this conversation", "Provider for this chat only", "Edit bot (provider, model, policy)", "Memory for this bot", "Suggest memories from this chat", "Summarise older turns", "Export as Markdown (redacted)…", "Compare with another bot…", "Change avatar image", "Practice as this bot…", "Delete this conversation", "Delete bot"}, which -> {
       switch (which) {
         case 0: leaveConversation(); chatId = app.store.newChat(botId); editUserId = 0; draft = ""; pending.clear(); pendingMeta.clear(); render(); break;
         case 1: chooseChat(); break;
@@ -1283,10 +1283,48 @@ public final class MainActivity extends Activity implements Host {
           imageBot = botId;
           startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), IMAGE);
           break;
-        case 11: confirmDelete(false); break;
-        default: confirmDelete(true);
+        case 11: practiceReply(); break;
+        case 12: confirmDelete(false); break;
+        case 13: confirmDelete(true); break;
       }
     });
+  }
+
+  private void practiceReply() {
+    final long ownerBot = botId, sourceChat = chatId;
+    try {
+      ReplyPractice practice = new ReplyPractice(app.db, ownerBot, sourceChat);
+      LinearLayout form = ui.column();
+      form.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12));
+      form.addView(ui.text("Fictional texts only. Nothing is sent or added to your chat.", 14, Ui.MUTED));
+      ui.gap(form, 12);
+      TextView prompt = ui.text(practice.question(), 18, Ui.FG);
+      form.addView(prompt);
+      ui.gap(form, 12);
+      EditText reply = ui.field(form, "Write your own reply", "", true);
+      reply.setSaveEnabled(false);
+      Switch learn = ui.toggle(form, "Remember this reply for this bot", false);
+      form.addView(ui.text("Saved examples can go to this bot’s future providers and appear in backups. Remove private details. Manage them in Memory for this bot.", 13, Ui.MUTED));
+      TextView feedback = ui.text("Practice only. Next clears your reply.", 14, Ui.ACCENT);
+      form.addView(feedback);
+      AlertDialog dialog = ui.form("Practice as " + app.store.bot(ownerBot).optString("name"), form, "Next", () -> {
+        if (botId != ownerBot || chatId != sourceChat) throw new IllegalStateException("Open the conversation again.");
+        long saved = practice.finish(app.db, app.memory, reply.getText().toString(), learn.isChecked());
+        practice.next();
+        prompt.setText(practice.question());
+        reply.setText("");
+        learn.setChecked(false);
+        feedback.setText(saved == 0 ? "Skipped. Nothing saved." : "Example in bot memory. Learning is off for the next reply.");
+        return false;
+      }, null);
+      dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Close");
+      learn.setOnCheckedChangeListener((button, on) -> {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(on ? "Save & next" : "Next");
+        feedback.setText(on ? "Save only a reply you personally wrote." : "Practice only. Next clears your reply.");
+      });
+    } catch (Exception e) {
+      error(e);
+    }
   }
 
   private void suggestMemories() {

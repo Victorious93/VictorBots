@@ -149,3 +149,8 @@ Do not include:
 - Real phone numbers, email addresses, or account ids. Use a made-up label instead.
 
 This checklist being written is not a device result. A step counts only after it was tried on the phone.
+
+## Reply practice
+
+- [ ] In a direct chat open the menu and practice as the bot. Skip a reply and verify it is absent from memory and history.
+- [ ] Approve one fictional reply. Check the switch resets, only this bot can retrieve it and deleting it removes it. Check that the original draft is unchanged.

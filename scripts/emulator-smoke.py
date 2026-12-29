@@ -436,6 +436,12 @@ def main():
     i += 1
     if tap_text("Open conversation"):
         step(i, "chat-chief-of-staff", "Chief of Staff")
+        # A rehearsal should work with no provider and should not store a skipped turn.
+        if tap_text("⋮", exact=True) and tap_ci("Practice as this bot", scroll=5):
+            step(i, "reply-practice", "What are you up to today?")
+            if tap_ci("Next", exact=True):
+                step(i, "reply-practice-skipped", "I missed your call.")
+            tap_ci("Close", exact=True)
         # Bot editor: the per-bot DroidCommand model picker (nothing is loaded; DroidCommand is not installed in CI).
         i += 1
         if tap_text("⋮", exact=True) and tap_text("Edit bot (provider, model, policy)"):
