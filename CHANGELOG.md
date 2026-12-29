@@ -11,6 +11,10 @@
 - Each answered bot's receipt in **Compare bots** now ends with the number of approved memory items that went into its request ("memory 2") or "no memory used", next to the reply time. Result, time and memory stay separate: no score, no ranking. Failed, blocked and cancelled bots, and DroidCommand bots, show no count. The memory text is never shown or stored in the receipt or reply meta.
 - Tests: `tests/jvm/CompareMetricsTest.java` (21 checks). Not run on a device. Fleet Guide handoff: Compare receipts also show memory used.
 
+### Added (hand-off preview blocks while an earlier send has no confirmed receipt; no UI, no schema change)
+- `HandoffPreview.of(..., earlierSendUnconfirmed)` overload: if an earlier hand-off of these turns was sent and has no confirmed receipt, a second hand-off is blocked with a plain message. Nothing is repeated to recover the receipt, and the first hand-off is not marked done or failed. Older overloads behave as before.
+- Tests: `tests/jvm/HandoffPreviewTest.java` (33 checks, 7 new). Logic only; no screen shows the preview yet; not run on a device. Fleet Guide handoff: no user-visible change yet (building block).
+
 ### Added (hand-off preview blocks on an expired grant; no UI, no schema change)
 - `HandoffPreview.of(..., grantValid)` overload: an expired or revoked grant for the chosen worker blocks the hand-off with a plain message and renews nothing. The old overload behaves as before (grant treated as valid). A missing model and an expired grant are both listed; the source chat and selected messages are never changed.
 - Tests: `tests/jvm/HandoffPreviewTest.java` (26 checks, 7 new). Logic only; no screen shows the preview yet; not run on a device. Fleet Guide handoff: no user-visible change yet (building block).
