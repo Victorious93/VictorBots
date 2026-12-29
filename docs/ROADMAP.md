@@ -181,7 +181,7 @@ Each is a *text-only* helper. None claims it can act on a device or a PC. None t
 
 ## 7. Fleet apps: per-bot folders and safe intents — BUILT in the per-bot folders PR (not released, never run on a device)
 
-**Built [Certain]:** `BotFolders` (pure rules, `BotFoldersTest`) and `BotFolderAccess` (SAF): More → Bot folders, *Save to the bot folder* for messages and job artifacts, conversation export to the bot folder, and a text *Share to…* through the standard chooser. No schema change: the tree URI lives in app preferences, so backups cannot include it. Not built: sharing artifact files (would need a `FileProvider`; text only for now). The text below is the original plan.
+**Built [Certain]:** `BotFolders` (pure rules, `BotFoldersTest`) and `BotFolderAccess` (SAF): More → Bot folders, *Save to the bot folder* for messages and job artifacts, conversation export to the bot folder, and a text *Share to…* through the standard chooser. No schema change: the tree URI lives in app preferences, so backups cannot include it. Artifact files (not APKs) can now be shared through `ArtifactFileProvider`, a non-exported, read-only provider with a one-time read grant per share (`ArtifactFilesTest`). The text below is the original plan.
 
 
 **Already in the app [Certain]:** attachments come from `ACTION_OPEN_DOCUMENT` with size and type limits; saving an artifact uses `ACTION_CREATE_DOCUMENT`; backups export through the document picker. There is no folder tree access and no per-bot folder today.

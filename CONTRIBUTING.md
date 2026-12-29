@@ -33,7 +33,7 @@ These match the required CI checks, "JVM tests + SDK build" and "PC runner Pytho
 - **No secrets:** never commit API keys, tokens, passwords or release signing keys. `signing/victorbots-debug.jks` is a public development-only key; do not use it for a release.
 - **Stay a companion:** DroidCommand AI owns device execution, tools and hub pairing. Do not add root, shell, `su`, Shizuku or accessibility automation here.
 - **Keep third-party license notices.**
-- Do not add binary file sharing through a content provider; `ArtifactShareTest` enforces this.
+- `ArtifactFileProvider` is the only content provider and `MainActivity.shareFile` the only file share; do not add another, export it, or grant write access. `ArtifactShareTest` and `ArtifactFilesTest` enforce this.
 
 ## Reporting bugs and ideas
 
