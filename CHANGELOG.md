@@ -2,6 +2,12 @@
 
 ## Unreleased (schema v13)
 
+### Added (team chats show their jobs; no schema change)
+- A job proposed in a team chat now keeps the bot that proposed it (it used to be saved with no bot).
+- Under each team reply, the jobs created from it are listed with the bot's name, the job's state and what proves it: "Confirmed by DroidCommand" or "the PC runner" only for a backend report; "Sent, with no answer yet, so it is not confirmed"; "It may or may not have run. It was not repeated"; "Cancelled here" for a local dismissal. Tap one to open the job.
+- Sent jobs still in progress (or with an unknown outcome) are listed at the top of the team chat as "Waiting: …".
+- Nothing here sends, retries or cancels a job. `TeamJobs` (pure Java), `Jobs.forChat`; tests: `tests/jvm/TeamJobsTest.java` (17 checks). Not run on a device. Fleet Guide handoff: team chats now say which bot's job is waiting and what confirms its result.
+
 ### Added (hand-off preview logic; no UI, no schema change)
 - `HandoffPreview` (pure Java, `tests/jvm/HandoffPreviewTest.java`, 19 checks): read-only preview of what a conversation hand-off would carry: the selected turns (replaced, pending, failed and notice messages left out, credential-looking text hidden with `Redact`, long turns cut), the task state, and the model the task needs. A missing approved worker, an empty selection or an unavailable needed model blocks it, with no fallback to another model. It reads no keys, memory or tool grants, sends nothing, and is not an approval. It is not yet shown on any screen. Fleet Guide handoff: this is a tested building block only; no user-visible change yet.
 

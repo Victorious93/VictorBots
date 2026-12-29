@@ -25,6 +25,7 @@ VictorBots 0.2.0 is a development build for Android 9 (API 28) and newer. This p
 | Feature | Where | Notes |
 |---|---|---|
 | Team chats | Teams tab | 2 to 8 bots, @mentions, mute, reply modes, capped rounds, Stop button. |
+| Team job status | Team chat | Jobs a team bot proposed show under its reply with the bot's name, state and evidence (only a DroidCommand or PC runner report confirms a result); sent jobs still in progress show as "Waiting: …" at the top. Sends, retries and cancels nothing. Unit-tested only. |
 | Memory | More → Memory | Per bot, editable, searchable, deletable. Optional project-shared memory, off by default. Suggestions are inert until accepted. |
 | Selected memory preview | Direct or DroidCommand chat send confirmation | Counts of actually selected bot/project memories, with source type, pin state and up to five abbreviated plain-text samples. The same selected list builds the request. No new permission, network call, log, or write to preview. JVM-tested only; device dialog not verified. |
 | Chat search | Bots screen → Search chats…, More → Search chats, chat ⋮ → Search this conversation | All chats or one chat. Bot or team, who, time and a highlighted snippet; tap to open the chat at the message. Whole-word prefix matching on finished messages (SQLite FTS4, schema v9). Search text is not saved or logged. See [MANUAL](../MANUAL.md). |
