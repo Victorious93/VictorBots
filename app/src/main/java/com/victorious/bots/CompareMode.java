@@ -115,6 +115,11 @@ public final class CompareMode {
     public Long tokensIn;
     public Long tokensOut;
     public long latencyMs;
+    /**
+     * How many approved memory items went into this slot's request. {@code null} when nothing was sent or it is not
+     * known (DroidCommand slots). Kept apart from the result status and the reply time: no combined score.
+     */
+    public Integer memoryItems;
     public String metaJson = "{}";
 
     public String receipt() {
@@ -138,6 +143,7 @@ public final class CompareMode {
         b.append(tokensIn == null ? "?" : tokensIn).append("/").append(tokensOut == null ? "?" : tokensOut);
       }
       if (latencyMs > 0) b.append(" · ").append(latencyMs).append(" ms");
+      if (memoryItems != null) b.append(" · ").append(memoryItems == 0 ? "no memory used" : "memory " + memoryItems);
       return b.toString();
     }
   }
@@ -466,7 +472,8 @@ public final class CompareMode {
         sr.tokensIn = res.reply.usage == null ? null : res.reply.usage.in;
         sr.tokensOut = res.reply.usage == null ? null : res.reply.usage.out;
         sr.latencyMs = res.reply.latencyMs;
-        sr.metaJson = buildReplyMeta(sp, res);
+        sr.memoryItems = built.memory.size();
+        sr.metaJson = buildReplyMeta(sp, res, sr.memoryItems);
       } catch (Gateway.Denied d) {
         sr.status = Status.FAILED;
         sr.ok = false;
@@ -492,7 +499,7 @@ public final class CompareMode {
     return Rules.context(Collections.emptyList(), sys, prompt);
   }
 
-  private static String buildReplyMeta(SlotPlan sp, Gateway.Result res) {
+  private static String buildReplyMeta(SlotPlan sp, Gateway.Result res, int memoryItems) {
     JSONObject o = new JSONObject();
     try {
       if (sp.plan != null && sp.plan.profile != null) {
@@ -508,6 +515,7 @@ public final class CompareMode {
         if (res.reply.usage.out != null) o.put("out", res.reply.usage.out);
       }
       if (res.reply.latencyMs > 0) o.put("ms", res.reply.latencyMs);
+      o.put("mem", memoryItems);
       o.put("compare", true);
     } catch (JSONException ignored) {
     }

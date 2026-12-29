@@ -116,7 +116,7 @@ These are real, unmodified screenshots taken by the non-blocking [Emulator smoke
 
 ## Compare mode (built; unit-tested only, never run on a device)
 
-- **More → Compare bots** and direct-chat ⋮ → **Compare with another bot…** let you send one prompt to 2–3 selected bots and compare replies with honest per-bot receipts (PC, Cloud, or DroidCommand).
+- **More → Compare bots** and direct-chat ⋮ → **Compare with another bot…** let you send one prompt to 2–3 selected bots and compare replies with honest per-bot receipts (PC, Cloud, or DroidCommand). Each receipt shows the reply time and how many approved memory items went into that bot's request as separate facts; there is no score or ranking.
 - Enforces `Gateway` policy, per-reply `CloudBudget` caps, `OutsideContent` send/copy/share guards, and DroidCommand's one-outstanding-request serialization.
 - **Continue in chat** seeds a new conversation for the chosen bot without modifying existing chats; **Export Markdown (redacted)…** copies or shares text-only Markdown with `Redact` on by default. Schema stays v13.
 
