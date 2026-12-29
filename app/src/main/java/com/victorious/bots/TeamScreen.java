@@ -160,6 +160,9 @@ final class TeamScreen {
     LinearLayout messages = ui.column();
     Map<Long, String> names = new HashMap<>();
     for (Mentions.Member m : members) names.put(m.id, m.name);
+    List<Jobs.Job> chatJobs = app.jobs.forChat(chatId, 100);
+    for (Jobs.Job j : TeamJobs.waiting(chatJobs))
+      page.addView(ui.button("Waiting: " + Ui.clip(TeamJobs.line(j, names), 140), () -> h.go("Jobs", "job", j.id), false));
     final boolean running = app.roundRunning(chatId);
     List<JSONObject> items = app.db.rows("SELECT * FROM messages WHERE chat=? AND status!=? ORDER BY id", chatId, ChatHistory.REPLACED);
     // Only the last owner message can be edited or re-run, and not while a round is running or anything is pending.
@@ -211,7 +214,12 @@ final class TeamScreen {
       }
       if (!user && !notice && status.equals("done"))
         for (JobProposals.Proposal p : JobProposals.parse(raw))
-          b.addView(ui.button("Review proposed job: " + Ui.clip(p.title, 40), () -> ((MainActivity) h.act()).reviewProposal(p, 0, chatId, m.optLong("id")), false));
+          b.addView(ui.button("Review proposed job: " + Ui.clip(p.title, 40), () -> ((MainActivity) h.act()).reviewProposal(p, author, chatId, m.optLong("id")), false));
+      for (Jobs.Job j : TeamJobs.fromMessage(chatJobs, m.optLong("id"))) {
+        TextView line = ui.text(TeamJobs.line(j, names), 11, j.state == Jobs.State.UNKNOWN || j.state == Jobs.State.FAILED ? Ui.WARN : Ui.MUTED);
+        line.setOnClickListener(v -> h.go("Jobs", "job", j.id));
+        b.addView(line);
+      }
       if (!status.equals("pending")) {
         LinearLayout row = ui.row();
         row.addView(ui.chip("Copy", "Copy this message", () -> ((MainActivity) h.act()).copyText(raw, "Message")));

@@ -52,7 +52,7 @@ public final class Jobs {
   }
 
   public static final class Job {
-    public long id, bot, chat, profile, lastSeq, created, updated, started, finished, dependsOn;
+    public long id, bot, chat, sourceMsg, profile, lastSeq, created, updated, started, finished, dependsOn;
     public String uid, requestId, title, backend, tool, args, remoteId, error, result, stateSource;
     public State state;
 
@@ -71,6 +71,7 @@ public final class Jobs {
     j.title = r.optString("title");
     j.bot = r.optLong("bot");
     j.chat = r.optLong("chat");
+    j.sourceMsg = r.optLong("source_msg");
     j.backend = r.optString("backend");
     j.profile = r.optLong("profile");
     j.tool = r.optString("tool");
@@ -108,6 +109,13 @@ public final class Jobs {
   public List<Job> list(int limit) {
     List<Job> out = new ArrayList<>();
     for (JSONObject r : db.rows("SELECT * FROM jobs ORDER BY id DESC LIMIT " + Math.max(1, Math.min(limit, 200)))) out.add(from(r));
+    return out;
+  }
+
+  /** Jobs linked to one chat, oldest first, at most [limit]. */
+  public List<Job> forChat(long chatId, int limit) {
+    List<Job> out = new ArrayList<>();
+    for (JSONObject r : db.rows("SELECT * FROM (SELECT * FROM jobs WHERE chat=? ORDER BY id DESC LIMIT " + Math.max(1, Math.min(limit, 200)) + ") ORDER BY id", chatId)) out.add(from(r));
     return out;
   }
 

@@ -75,6 +75,7 @@ Keep this section current: check off or remove items when they ship, and add new
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
 
+- 2026-12-29 — Victorious: team chats show their jobs. A team proposal keeps its proposing bot; each reply lists its jobs with state and evidence (only a backend report confirms); in-progress jobs show as "Waiting" at the top. `TeamJobs`, `Jobs.forChat`, `TeamJobsTest` (17). Full `scripts/test-jvm.sh` passed locally (114 suites). App screen not run on a device.
 - 2026-12-28 — Victorious: added pure-Java `HandoffPreview` (+ `HandoffPreviewTest`, 19 checks) for the Phase 5 hand-off preview. Logic only: no screen, no Gateway/ActionGate/provider change; pending PR CI. Fleet Guide handoff: building block, no user-visible change yet.
 
 - 2026-12-28 — Victorious: proposed 50-product roadmap follow-through and native, read-only selected-memory preview for existing chat confirmation; pending PR CI. No changes to Gateway, ActionGate, provider requests, approvals or memory scope. Fleet Guide handoff: document selected memory summary as local display, not a new capability.
