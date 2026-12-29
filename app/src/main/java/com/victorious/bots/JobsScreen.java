@@ -383,6 +383,11 @@ final class JobsScreen {
     else ui.info("Nothing to run", "Manual drafts have no backend.");
   }
 
+  /** Team chat Stop: asks the PC runner to cancel one job, as the job screen's own Cancel button does. */
+  void requestCancel(Jobs.Job j) {
+    remote(j, "cancel");
+  }
+
   private void remote(Jobs.Job j, String what) {
     app.runAsync(() -> {
       try {

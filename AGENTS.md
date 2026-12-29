@@ -75,6 +75,7 @@ Keep this section current: check off or remove items when they ship, and add new
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
 
+- 2026-12-29 — Victorious: Stop in a team chat offers to stop the chat's sent jobs (Victorious said "You decide"; option picked: Stop cancels team jobs). PC jobs get the runner's cancel request; a DroidCommand job awaiting browser approval is cancelled locally; running DroidCommand jobs and unanswered sends are named and left running. Confirm dialog first. `TeamJobs.stopPlan`, `TeamStopPlanTest` (9). Full `scripts/test-jvm.sh` passed locally. Not run on a device.
 - 2026-12-29 — Victorious: README mirrors the team job status from PR #201 (docs only).
 - 2026-12-29 — Victorious: team chats show their jobs. A team proposal keeps its proposing bot; each reply lists its jobs with state and evidence (only a backend report confirms); in-progress jobs show as "Waiting" at the top. `TeamJobs`, `Jobs.forChat`, `TeamJobsTest` (17). Full `scripts/test-jvm.sh` passed locally (114 suites). App screen not run on a device.
 - 2026-12-28 — Victorious: added pure-Java `HandoffPreview` (+ `HandoffPreviewTest`, 19 checks) for the Phase 5 hand-off preview. Logic only: no screen, no Gateway/ActionGate/provider change; pending PR CI. Fleet Guide handoff: building block, no user-visible change yet.

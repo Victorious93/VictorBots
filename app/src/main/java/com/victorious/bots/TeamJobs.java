@@ -53,6 +53,46 @@ public final class TeamJobs {
     return out;
   }
 
+  /**
+   * What pressing Stop can do about a team chat's sent jobs. Only real cancel paths are used: the PC runner's cancel
+   * request, and a local cancel of a DroidCommand job that still waits for browser approval (it has not run).
+   * DroidCommand has no cancel request once it is running, and a job with no answer yet (sent or unknown) cannot be
+   * cancelled before its state is known, so those are listed as left running. Nothing is resent.
+   */
+  public static final class StopPlan {
+    public final List<Jobs.Job> askPc = new ArrayList<>();
+    public final List<Jobs.Job> cancelHere = new ArrayList<>();
+    public final List<Jobs.Job> cannot = new ArrayList<>();
+
+    public boolean isEmpty() {
+      return askPc.isEmpty() && cancelHere.isEmpty() && cannot.isEmpty();
+    }
+
+    /** One plain paragraph for the confirm dialog. */
+    public String summary() {
+      StringBuilder b = new StringBuilder();
+      if (!askPc.isEmpty()) b.append(count(askPc.size())).append(" on your PC: VictorBots asks the PC runner to cancel ").append(askPc.size() == 1 ? "it" : "them").append(". A job shows Cancelled only when the runner reports it.\n");
+      if (!cancelHere.isEmpty()) b.append(count(cancelHere.size())).append(" waiting for approval in Victorious Browser: cancelled here, since ").append(cancelHere.size() == 1 ? "it has" : "they have").append(" not run.\n");
+      if (!cannot.isEmpty()) b.append(count(cannot.size())).append(" can't be cancelled from here (running in DroidCommand, or no answer yet) and keep").append(cannot.size() == 1 ? "s" : "").append(" going.");
+      return b.toString().trim();
+    }
+
+    private static String count(int n) {
+      return n == 1 ? "1 job" : n + " jobs";
+    }
+  }
+
+  public static StopPlan stopPlan(List<Jobs.Job> jobs) {
+    StopPlan p = new StopPlan();
+    for (Jobs.Job j : waiting(jobs)) {
+      boolean pcActive = j.backend.equals("PC") && (j.state == Jobs.State.QUEUED || j.state == Jobs.State.RUNNING || j.state == Jobs.State.AWAITING_APPROVAL);
+      if (pcActive && !j.remoteId.isEmpty()) p.askPc.add(j);
+      else if (j.backend.equals("DCA") && j.state == Jobs.State.AWAITING_APPROVAL) p.cancelHere.add(j);
+      else p.cannot.add(j);
+    }
+    return p;
+  }
+
   /** Jobs created from one message, oldest first. */
   public static List<Jobs.Job> fromMessage(List<Jobs.Job> jobs, long messageId) {
     List<Jobs.Job> out = new ArrayList<>();

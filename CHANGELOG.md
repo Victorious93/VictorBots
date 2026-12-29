@@ -2,6 +2,12 @@
 
 ## Unreleased (schema v13)
 
+### Added (Stop in a team chat can stop the chat's jobs; no schema change)
+- **Stop this round** now also offers to stop the chat's sent jobs, and a team chat with jobs still in progress shows **Stop this chat's jobs** when no round runs. A dialog says what will happen before anything is sent.
+- PC runner jobs (queued, running or waiting for approval) get the runner's own cancel request; they show Cancelled only when the runner reports it. A DroidCommand job still waiting for approval in Victorious Browser is cancelled on the phone, since it has not run.
+- A running DroidCommand job, a PC job with no runner id, and a job with no answer yet can't be cancelled from here; the dialog names them and they keep going. Drafts, proposals and finished jobs are never touched, and nothing is resent.
+- `TeamJobs.stopPlan`; tests: `tests/jvm/TeamStopPlanTest.java` (9 checks). Not run on a device. Fleet Guide handoff: Stop in a team chat can now stop that chat's PC jobs, after a confirm.
+
 ### Added (team chats show their jobs; no schema change)
 - A job proposed in a team chat now keeps the bot that proposed it (it used to be saved with no bot).
 - Under each team reply, the jobs created from it are listed with the bot's name, the job's state and what proves it: "Confirmed by DroidCommand" or "the PC runner" only for a backend report; "Sent, with no answer yet, so it is not confirmed"; "It may or may not have run. It was not repeated"; "Cancelled here" for a local dismissal. Tap one to open the job.
