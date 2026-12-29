@@ -7,8 +7,9 @@ import java.util.regex.*;
 /**
  * Victorious Framework — sharing a job artifact as text.
  *
- * Guards: only real, strictly valid UTF-8 text is offered; images, APKs and binary never are; and VictorBots stays
- * without any component or intent extra that would hand a file or content URI to another app.
+ * Guards: only real, strictly valid UTF-8 text is offered as text; images, APKs and binary never are. The one file
+ * share point is {@code ArtifactFileProvider} (see {@code ArtifactFilesTest}): no other file may declare a provider,
+ * attach a stream or grant URI access, and that share point stays non-exported and read-only.
  */
 public final class ArtifactShareTest {
   static byte[] b(String s) { return s.getBytes(StandardCharsets.UTF_8); }
@@ -67,16 +68,24 @@ public final class ArtifactShareTest {
     for (Path f : files) {
       String code = strip(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
       String n = f.getFileName().toString();
-      T.check(n + " does not extend ContentProvider or FileProvider", !Pattern.compile("extends\\s+(android\\.content\\.)?(Content|File)Provider\\b").matcher(code).find());
-      T.check(n + " attaches no stream to an intent", !code.contains("EXTRA_STREAM"));
-      // URI-grant flags belong only to the system folder chooser in BotFolderAccess (access granted TO VictorBots).
-      if (!n.equals("BotFolderAccess.java")) T.check(n + " grants no URI permission to another app", !code.contains("FLAG_GRANT_"));
+      boolean provider = n.equals("ArtifactFileProvider.java");
+      boolean shareFile = n.equals("MainActivity.java");
+      T.check(n + " extends no FileProvider", !Pattern.compile("extends\\s+(android\\.\\w+\\.)*FileProvider\\b").matcher(code).find());
+      if (!provider) T.check(n + " does not extend ContentProvider", !Pattern.compile("extends\\s+(android\\.content\\.)?ContentProvider\\b").matcher(code).find());
+      // EXTRA_STREAM appears once, in MainActivity.shareFile, and nowhere else.
+      int streams = code.split("EXTRA_STREAM", -1).length - 1;
+      T.check(n + " attaches a stream only in MainActivity.shareFile", shareFile ? streams == 1 && body(code, "void shareFile(").contains("EXTRA_STREAM") : streams == 0);
+      // URI-grant flags: the folder chooser in BotFolderAccess (access granted TO VictorBots), and the one-time read grant in shareFile.
+      if (shareFile) {
+        String rest = code.replace(body(code, "void shareFile("), "");
+        T.check(n + " grants URI access only inside shareFile", !rest.contains("FLAG_GRANT_"));
+      } else if (!n.equals("BotFolderAccess.java")) T.check(n + " grants no URI permission to another app", !code.contains("FLAG_GRANT_"));
       if (!n.equals("BotFolderAccess.java")) T.check(n + " keeps no lasting access to picked files (character cards, backups, avatars)", !code.contains("takePersistableUriPermission"));
       T.check(n + " does not use FileProvider.getUriForFile", !code.contains("getUriForFile"));
     }
     String manifest = new String(Files.readAllBytes(root.resolve("app/src/main/AndroidManifest.xml")), StandardCharsets.UTF_8);
-    T.check("the manifest declares no <provider>", !manifest.contains("<provider"));
-    T.check("the manifest grants no URI permissions", !manifest.contains("grantUriPermissions"));
+    T.eq("the manifest declares exactly one <provider>", 1, manifest.split("<provider", -1).length - 1);
+    T.eq("the manifest grants URI permissions only on that provider", 1, manifest.split("grantUriPermissions", -1).length - 1);
     // Receiving a share is text-only too: the only SEND filter takes text/plain and nothing else (no multiple, no images or files).
     T.eq("exactly one SEND filter", 1, manifest.split("android.intent.action.SEND\"", -1).length - 1);
     T.check("no SEND_MULTIPLE filter", !manifest.contains("SEND_MULTIPLE"));
@@ -106,6 +115,18 @@ public final class ArtifactShareTest {
         folder.contains("new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(RW | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)") && folder.indexOf("FLAG_GRANT_") < at);
 
     T.done();
+  }
+
+  /** The text of the method whose signature starts with [sig], to its closing brace, or "" when it is absent. */
+  static String body(String code, String sig) {
+    int at = code.indexOf(sig);
+    if (at < 0) return "";
+    int open = code.indexOf('{', at), depth = 0;
+    for (int i = open; i >= 0 && i < code.length(); i++) {
+      if (code.charAt(i) == '{') depth++;
+      else if (code.charAt(i) == '}' && --depth == 0) return code.substring(at, i + 1);
+    }
+    return "";
   }
 
   /** Removes comments (and keeps string literals) so scans see only code. */

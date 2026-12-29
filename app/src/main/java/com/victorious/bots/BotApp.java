@@ -37,6 +37,8 @@ public final class BotApp extends Application {
   @Override
   public void onCreate() {
     super.onCreate();
+    // Shared artifact copies never outlive the process that made them.
+    ArtifactFiles.prune(new java.io.File(getCacheDir(), ArtifactFiles.DIR), System.currentTimeMillis(), 0);
     store = new Store(this);
     db = store.db();
     SharedPreferences prefs = getSharedPreferences("settings", 0);

@@ -133,10 +133,10 @@ public final class ChatExportTest {
     T.check("export query selects no image column", main.contains("SELECT id,role,status,kind,body,created,author,meta FROM messages"));
     T.check("ChatExport is pure formatting: no android, file, network or intent", !ce.contains("android.") && !ce.contains("Intent") && !ce.contains("java.net.") && !ce.contains("java.io."));
     T.check("ChatExport default redacts", ce.contains("return markdown(chat, turns, authors, when, zone, true);") && ce.contains("return redact ? Redact.text(out) : out;"));
-    T.check("no provider or stream sharing added", !ce.contains("EXTRA_STREAM") && !main.contains("EXTRA_STREAM") && !main.contains("getUriForFile") && !ce.contains("FileProvider"));
+    T.check("no provider or stream sharing added for chat export", !ce.contains("EXTRA_STREAM") && main.split("EXTRA_STREAM", -1).length - 1 == 1 && !main.contains("getUriForFile") && !ce.contains("FileProvider") && !ce.contains("ArtifactFiles"));
     T.check("no create-document path added for chat export", !main.contains("chatMarkdown") || !main.contains("ACTION_CREATE_DOCUMENT).setType(\"text/markdown\")"));
     String manifest = read("app/src/main/AndroidManifest.xml");
-    T.check("manifest still has no provider", !manifest.contains("<provider") && !manifest.contains("grantUriPermissions"));
+    T.check("manifest has only the job file provider", manifest.split("<provider", -1).length - 1 == 1 && manifest.contains("android:name=\".ArtifactFileProvider\""));
     T.eq("schema stays v13", 13, Migrations.VERSION);
     T.done();
   }

@@ -187,8 +187,9 @@ public final class OutsideContentGuardTest {
     String card = read("app/src/main/java/com/victorious/bots/CardScreen.java");
     T.check("character card import marks the bot", card.contains("OutsideContent.markBot("));
     String all = main + team + ui;
-    T.check("no binary sharing added", !all.contains("EXTRA_STREAM") && !all.contains("getUriForFile"));
-    T.eq("ArtifactShare has no provider", false, read("app/src/main/AndroidManifest.xml").contains("<provider"));
+    T.check("file sharing only through shareFile", all.split("EXTRA_STREAM", -1).length - 1 == 1 && !all.contains("getUriForFile"));
+    T.check("file share is guarded", main.contains("guardOutbound(\"Share this file?\""));
+    T.eq("only the job file provider", 1, read("app/src/main/AndroidManifest.xml").split("<provider", -1).length - 1);
 
     System.out.println("OutsideContentGuardTest checks passed");
   }

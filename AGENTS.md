@@ -75,6 +75,7 @@ Keep this section current: check off or remove items when they ship, and add new
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
 
+- 2026-12-29 — Victorious: job artifacts can be shared as files (**Share file…**), APKs excluded, through the new non-exported, read-only `ArtifactFileProvider` with a one-time read grant (Victorious said "You decide" on changing the no-file-sharing guard). Guard tests narrowed to allow only this share point; `ArtifactFilesTest` (73). Not run on a device.
 - 2026-12-29 — Victorious: `HandoffPreview` also blocks on an expired or revoked worker grant (`of(..., grantValid)` overload; old overload unchanged). `HandoffPreviewTest` now 26 checks; `scripts/test-jvm.sh` ran locally (all suites that finished passed; `WebSearchTest` did not finish in this sandbox, likely needs network). Logic only, no screen, not run on a device. Fleet Guide handoff: building block, no user-visible change yet.
 - 2026-12-29 — Victorious: Stop in a team chat offers to stop the chat's sent jobs (Victorious said "You decide"; option picked: Stop cancels team jobs). PC jobs get the runner's cancel request; a DroidCommand job awaiting browser approval is cancelled locally; running DroidCommand jobs and unanswered sends are named and left running. Confirm dialog first. `TeamJobs.stopPlan`, `TeamStopPlanTest` (9). Full `scripts/test-jvm.sh` passed locally. Not run on a device.
 - 2026-12-29 — Victorious: README mirrors the team job status from PR #201 (docs only).

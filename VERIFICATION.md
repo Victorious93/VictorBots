@@ -1,5 +1,11 @@
 # Victorious Framework — VictorBots verification
 
+## Share a job file — 2026-12-29
+
+* Ran locally (JDK 17): `bash scripts/test-jvm.sh ArtifactFilesTest ArtifactShareTest ChatExportTest OutsideContentGuardTest`: 73, 839 and 56 passed, 0 failed; OutsideContentGuardTest passed. Symbolic-link escapes (a link file and a linked token folder) were exercised and refused.
+* Seven deliberate breaks were each caught by a named check, then reverted: provider exported, write mode allowed, write grant added, a second `EXTRA_STREAM`, the confirm removed, APKs allowed, a second provider.
+* Not run: the Android build locally (no SDK here; CI compiles it), and any device test of the share sheet, the receiving app's read, or cleanup after a restart.
+
 ## First phone-run verification checklist — 2026-12-27
 
 Adds `docs/FIRST_PHONE_RUN.md`, an ordered checklist for the first run of the 0.2.0 debug APK on a real Android 9+ phone, with an optional tablet pass. Each step has an action, an expected result, and a `[ ] pass / [ ] fail / notes` slot. It covers install and signer verification (VictorBots debug signer SHA-256 `23:CE:FC:35:FA:9B:8C:E1:F5:D3:CC:E7:B1:89:AA:34:0F:F6:50:51:83:4C:C8:99:6E:AD:A0:8D:6A:0F:5B:82`), first launch and the dark neon theme, the four starter bots, creating and editing a bot, persistent chats and chat search, the DroidCommand `COMPANION_ASSIST` path (Connect DroidCommand wizard, pinned DroidCommand debug signer `88:00:51:A6:D9:5D:38:DD:8D:81:E1:93:1E:17:05:48:03:87:D5:93:C3:09:43:53:99:68:E6:EF:11:A0:C8:4D`, one outstanding request at a time, text-only replies, and a mismatched-signer negative check), the optional HTTPS provider, the outside-content send guard, share-in / Ask a bot, character-card import, Markdown redacted export, compare mode, the capability browser, per-bot app and task access, allowed accounts, jobs and resource-aware scheduling, the optional PC runner, bot packs (14 official packs), TalkBack, tablet layout, and the workspace JSON export. New `tests/jvm/FirstPhoneRunDocTest.java` checks that the checklist exists, contains both fingerprints exactly, names each major section, and that those fingerprints match the README and `DcaBridge.DEBUG_PIN`. Database schema stays `v13`. No app behaviour changed.
