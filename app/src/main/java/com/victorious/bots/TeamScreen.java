@@ -165,7 +165,7 @@ final class TeamScreen {
     for (Profile pr : app.profiles.all()) deviceNames.put(pr.id, pr.name);
     for (Jobs.Job j : TeamJobs.waiting(chatJobs)) {
       page.addView(ui.button("Waiting: " + Ui.clip(TeamJobs.line(j, names), 140), () -> h.go("Jobs", "job", j.id), false));
-      page.addView(ui.text(TeamJobs.binding(j, names, deviceNames), 10, Ui.MUTED));
+      page.addView(ui.text(TeamJobs.binding(j, names, deviceNames) + " " + TeamJobs.approval(j), 10, Ui.MUTED));
     }
     final boolean running = app.roundRunning(chatId);
     List<JSONObject> items = app.db.rows("SELECT * FROM messages WHERE chat=? AND status!=? ORDER BY id", chatId, ChatHistory.REPLACED);
