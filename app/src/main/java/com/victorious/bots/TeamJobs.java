@@ -78,6 +78,17 @@ public final class TeamJobs {
     }
   }
 
+  /**
+   * The kind of action a job asks for, from its tool name only (no arguments, result or error). A blank tool reads
+   * "none named", and a long or multi-line name is cut so it cannot fill the screen. Read-only.
+   */
+  public static String action(Jobs.Job j) {
+    String t = j.tool == null ? "" : j.tool.replaceAll("\\s+", " ").trim();
+    if (t.isEmpty()) return "Action: none named.";
+    if (t.length() > 60) t = t.substring(0, 60) + "...";
+    return "Action: " + t + ".";
+  }
+
   /** Jobs this chat is still waiting on: sent, but not yet in a final state. */
   public static List<Jobs.Job> waiting(List<Jobs.Job> jobs) {
     List<Jobs.Job> out = new ArrayList<>();

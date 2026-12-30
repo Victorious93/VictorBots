@@ -98,9 +98,26 @@ public final class TeamJobsTest {
     String aBefore = TeamJobs.approval(jobs.get(withRun));
     T.eq("reading the approval is repeatable", aBefore, TeamJobs.approval(jobs.get(withRun)));
     T.eq("reading the approval changes no state", Jobs.State.RUNNING, jobs.get(withRun).state);
+    // Action type: from the tool name only, never args or results.
+    T.eq("the action names the tool", "Action: device.apps.list.", TeamJobs.action(jobs.get(proposed)));
+    Jobs.Job odd = jobs.get(proposed);
+    odd.tool = "";
+    T.eq("a blank tool reads none named", "Action: none named.", TeamJobs.action(odd));
+    odd.tool = "a\nb  c";
+    T.eq("whitespace is collapsed", "Action: a b c.", TeamJobs.action(odd));
+    odd.tool = new String(new char[100]).replace((char) 0, (char) 120);
+    T.eq("a long tool name is cut", "Action: " + new String(new char[60]).replace((char) 0, (char) 120) + "....", TeamJobs.action(odd));
+    odd.tool = null;
+    T.eq("a missing tool reads none named", "Action: none named.", TeamJobs.action(odd));
+    T.check("TeamScreen shows the action beside each reply's job line", screenHasAction());
     // The team chat shows the binding under each waiting job, from read-only calls.
     String screen = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/java/com/victorious/bots/TeamScreen.java")), "UTF-8");
     T.check("TeamScreen shows the binding for each waiting job", screen.contains("TeamJobs.binding(j, names, deviceNames)") && screen.contains("TeamJobs.approval(j)") && screen.contains("TeamJobs.waiting(chatJobs)"));
     T.done();
+  }
+
+  private static boolean screenHasAction() throws Exception {
+    String s = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/java/com/victorious/bots/TeamScreen.java")), "UTF-8");
+    return s.contains("TeamJobs.line(j, names) + \" \" + TeamJobs.action(j)");
   }
 }
