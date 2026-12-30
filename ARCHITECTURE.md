@@ -45,6 +45,8 @@ v3 tool-loop columns on `bot_connectors` (`auto`, `workspace`); v4 communication
 
 ## Communications agents (Victorious Framework, schema v4; JVM-tested; an outgoing messaging client and one connection check, no exported component)
 
+* ReplyPractice uses built-in fictional questions. Only a manually approved reply can enter the existing bot-scoped Memory store. It rechecks the bot and chat identities inside a transaction. It has no provider, SMS, file picker or job execution path. No database migration.
+
 * `StyleAnalyzer`: deterministic statistics from the owner's own outgoing messages (length, case, punctuation, emoji, slang, bursts, formality, phrases). Examples never contain links, emails or number runs.
 * `StyleProfiles` over `Db`: immutable versions; rollback copies an old version forward; compare; duplicate; reset; export/import without contacts or ids. Learned preferences (`shorter`, `less_formal`, `fewer_emojis`, `preserve_spelling`, `split_replies`, `prefer`, `avoid`) and approved examples are separate rows, listable and removable; `guidance()` is recomputed from what is active and is the `style` argument of droidcommand-AI's `communications.generate_reply`.
 * `CommsBots`: mode (default **Approval**), profile, contacts, hours, hourly limit, pause one/all, **one bot per conversation**. Advisory only: it cannot send, grant or approve.

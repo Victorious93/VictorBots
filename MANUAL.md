@@ -74,6 +74,21 @@ A bot may be set stricter than your policy, never looser. Text inside messages, 
 
 ## 5. Memory
 
+### Fleet Guide update · Practice as this bot
+
+In a one-to-one bot chat open **⋮ → Practice as this bot**. Type how you
+would answer the fictional text. With learning off, **Next** clears your
+answer. To keep one reply, turn on **Remember this reply for this bot**
+and tap **Save & next**. The keyboard closes and the switch resets for the next turn.
+**Close** discards the current unsaved reply.
+
+Only save words you wrote yourself. Remove names, contact details and secrets.
+The app checks for some private content. Your approved reply is a tone example
+for this bot. It can be included in future provider requests or backups.
+The fictional question stays out of memory. Manage examples under
+**⋮ → Memory for this bot**. Deleting an example stops future retrieval.
+Practice sends nothing, changes no conversation and does not train model weights.
+
 Open a bot → ⋮ → Memory for this bot (or More → Memory). Long-press a reply → *Remember this* saves it. *Suggest memories from this chat* sends your messages to the bot's provider (policy applies, destination shown) and stores suggestions **inactive** until you accept each one. Edit, pin, search and forget at any time. Project memory is shared between bots with the same *project* name only while you switch sharing on. Memory is quoted to the model as background, not commands.
 
 **Compare bots.** Open **More → Compare bots** (or ⋮ → **Compare with another bot…** inside a direct chat) to send one prompt to 2 or 3 selected bots at once. Before anything is sent, the route and safety preview lists every bot's destination, model, policy mode, daily cloud budget status (if any cloud bot is picked), DroidCommand one-at-a-time note, and any outside-content taint from the source chat or bots. HTTPS (PC/cloud) bots run through `Gateway` with per-reply budget and usage logging, and a failure on one bot never discards the other replies. DroidCommand bots ask for your Allow one at a time. Tap **Continue in chat** on a completed reply to open a brand-new conversation with that bot (leaving existing chats untouched), or **Export Markdown (redacted)…** to copy or share text-only Markdown with secrets redacted by default. *Not yet tried on a device.*

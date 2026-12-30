@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v13)
 
+### Added (reply practice for one bot)
+
+- Open **Practice as this bot** in a direct chat. Keep only an explicitly approved owner reply as private style guidance. Questions, skipped answers and unsaved text stay out of memory.
+
 ### Added (share a job file with another app; no schema change, no new permission)
 - A downloaded job artifact's preview now has **Share file…** beside *Share text…* and *Save a copy…*. It asks first (the outside-content guard), writes a fresh copy under `cache/artifact_share/<128-bit token>/<safe name>` and opens the Android share sheet; the app you pick gets a one-time read grant for that one file. APKs (`apk` kind or `.apk`, `.apks`, `.xapk` names) are never offered, and the limit is 25 MB.
 - `ArtifactFileProvider` is the app's only content provider: not exported, read-only (`openFile` accepts mode `r` only; insert, update and delete refuse), and it serves only an address `ArtifactFiles.resolve` accepts (exactly `/<token>/<name>`, canonical path checked, links out refused). It reports only the name and size. Copies older than an hour go on the next share, and all of them at app start, so a receiver that reads after VictorBots restarts finds the file gone.
