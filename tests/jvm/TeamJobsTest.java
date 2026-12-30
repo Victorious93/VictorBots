@@ -82,6 +82,9 @@ public final class TeamJobsTest {
     String before = TeamJobs.binding(jobs.get(withRun), names, devices);
     T.eq("reading the binding is repeatable and changes nothing", before, TeamJobs.binding(jobs.get(withRun), names, devices));
     T.eq("reading the binding does not change the job state", Jobs.State.RUNNING, jobs.get(withRun).state);
+    // The team chat shows the binding under each waiting job, from read-only calls.
+    String screen = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/java/com/victorious/bots/TeamScreen.java")), "UTF-8");
+    T.check("TeamScreen shows the binding for each waiting job", screen.contains("TeamJobs.binding(j, names, deviceNames)") && screen.contains("TeamJobs.waiting(chatJobs)"));
     T.done();
   }
 }

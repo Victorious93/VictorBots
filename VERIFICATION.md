@@ -1,5 +1,9 @@
 # Victorious Framework — VictorBots verification
 
+## Binding line in the team chat · 2026-12-30
+
+[Certain] Ran `bash scripts/test-jvm.sh TeamJobsTest A11yTest` (JDK 17): 23 and 187 checks passed, 0 failed. Added one source check that `TeamScreen` shows `TeamJobs.binding` for waiting jobs. Not run: the full suite, the Android build (no SDK here; CI compiles it), layout on a screen, and any device.
+
 ## Team job binding helper · 2026-12-30
 
 [Certain] Ran `bash scripts/test-jvm.sh TeamJobsTest TeamStopPlanTest TeamStopPlanPendingTest` (JDK 17, real SQLite): 22, 9 and 14 checks passed, 0 failed. Added `TeamJobs.binding` and 5 checks. Not run: the full suite, the Android build (no SDK here; CI compiles it), a mutation check, the screen wiring (not built), and any device.
