@@ -28,6 +28,7 @@
 - PC runner jobs (queued, running or waiting for approval) get the runner's own cancel request; they show Cancelled only when the runner reports it. A DroidCommand job still waiting for approval in Victorious Browser is cancelled on the phone, since it has not run.
 - A running DroidCommand job, a PC job with no runner id, and a job with no answer yet can't be cancelled from here; the dialog names them and they keep going. Drafts, proposals and finished jobs are never touched, and nothing is resent.
 - `TeamJobs.stopPlan`; tests: `tests/jvm/TeamStopPlanTest.java` (9 checks). Not run on a device. Fleet Guide handoff: Stop in a team chat can now stop that chat's PC jobs, after a confirm.
+- Tests only, no source change: `tests/jvm/TeamStopPlanPendingTest.java` (14 checks) pins that planning a Stop changes no job, a second Stop plans the same request, a PC job stays pending until the runner reports `cancelled`, and an unknown-outcome PC job or a queued or just-sent DroidCommand job is named as left running and never cancelled or resent. Not run on a device. Fleet Guide handoff: no user-visible change.
 
 ### Added (team chats show their jobs; no schema change)
 - A job proposed in a team chat now keeps the bot that proposed it (it used to be saved with no bot).
