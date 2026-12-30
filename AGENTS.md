@@ -79,6 +79,7 @@ Keep this section current: check off or remove items when they ship, and add new
 - 2026-12-30 — Victorious (auto build): team chat now shows each waiting job's bot, device and run id (`TeamJobs.binding` wired into `TeamScreen`). JVM source check only; not compiled for Android here, not on a device.
 - 2026-12-30 — Victorious (auto build): added `TeamJobs.binding` (pure Java, read-only) naming a job's bot, paired device and run id, with 5 new `TeamJobsTest` checks. Not yet shown in `TeamScreen`; not on a device.
 - 2026-12-30 — Victorious (auto build): added `TeamStopPlanPendingTest` (tests only) for team-chat Stop: a cancel request stays pending until the PC runner reports it; unknown and DroidCommand running/queued jobs are never cancelled or resent. Not on a device.
+- 2026-12-30 — Victorious (auto build): added `RunnerLateResultAfterCancelTest` (tests only, 16 checks) for the delegated-step roadmap item: once the PC runner reports a job cancelled (or a job finished), a later completed, failed, running or queued report, even with exit code 0 and a result, cannot move it or change its result, error or finish time. Not on a device. What a late report may still add (log lines past the last number, artifact rows) is not pinned.
 - 2026-12-29 — Victorious added local reply practice, bot-only examples and a no-send emulator check. Updated the keyboard behavior and emulator save check for small screens. Recorded the Fleet Guide procedure in MANUAL.md.
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
