@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v13)
 
+### Added (team job approval line)
+
+- Under each waiting job the team chat now also says where your approval stands: not given, accepted but not run, you sent it, or waiting for your approval in Victorious Browser. It is read from the job's state; nothing new is stored, sent or cancelled. `tests/jvm/TeamJobsTest.java` (30 checks). Not run on a device. Fleet Guide handoff: the waiting-job lines in team chat also state your approval.
+
 ### Added (team job binding line)
 
 - The team chat shows, under each waiting job, which bot proposed it, which paired device it went through and its run id ("none yet" until the backend reports one). Read-only; nothing is sent or cancelled. Not tested on a device.

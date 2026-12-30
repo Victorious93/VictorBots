@@ -57,6 +57,27 @@ public final class TeamJobs {
     return "Bot: " + (bot == null ? "none" : bot) + ". Device: " + (device == null ? "none" : device) + " (" + backendName(j) + "). Run: " + run + ".";
   }
 
+  /**
+   * Where the owner's approval stands, from the job's state alone. A job only leaves PROPOSED when the owner accepts
+   * it and only leaves DRAFT when the owner taps Run, so any later state means the owner approved the send. A job
+   * waiting in the backend's own approval step is named as waiting for you there. Read-only.
+   */
+  public static String approval(Jobs.Job j) {
+    switch (j.state) {
+      case PROPOSED: return "Your approval: not given. Nothing was sent.";
+      case DRAFT: return "Your approval: accepted, but you have not tapped Run. Nothing was sent.";
+      case AWAITING_APPROVAL: return "Your approval: you sent it. Now waiting for your approval in " + (j.backend.equals("DCA") ? "Victorious Browser" : backendName(j)) + ".";
+      case SUBMITTING:
+      case QUEUED:
+      case RUNNING:
+      case COMPLETED:
+      case FAILED:
+      case CANCELLED:
+      case UNKNOWN: return "Your approval: you sent it.";
+      default: return "";
+    }
+  }
+
   /** Jobs this chat is still waiting on: sent, but not yet in a final state. */
   public static List<Jobs.Job> waiting(List<Jobs.Job> jobs) {
     List<Jobs.Job> out = new ArrayList<>();

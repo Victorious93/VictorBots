@@ -82,9 +82,25 @@ public final class TeamJobsTest {
     String before = TeamJobs.binding(jobs.get(withRun), names, devices);
     T.eq("reading the binding is repeatable and changes nothing", before, TeamJobs.binding(jobs.get(withRun), names, devices));
     T.eq("reading the binding does not change the job state", Jobs.State.RUNNING, jobs.get(withRun).state);
+    // Approval: read from the state; the owner's accept and Run are the only ways forward.
+    long ap = jobs.create("Approve me", e.bot, otherChat, msg, "DCA", e.dca, "device.apps.list", new JSONObject(), e.bot, 0);
+    T.eq("a proposal has no approval yet", "Your approval: not given. Nothing was sent.", TeamJobs.approval(jobs.get(ap)));
+    jobs.ownerApprovesProposal(ap);
+    T.eq("an accepted draft was not sent", "Your approval: accepted, but you have not tapped Run. Nothing was sent.", TeamJobs.approval(jobs.get(ap)));
+    jobs.markSubmitting(ap);
+    T.eq("a sent job says you sent it", "Your approval: you sent it.", TeamJobs.approval(jobs.get(ap)));
+    Jobs.Remote ar = new Jobs.Remote();
+    ar.id = "dca-1";
+    ar.state = "awaiting_approval";
+    jobs.applyRemote(ap, ar);
+    T.eq("a DroidCommand job in the backend approval step is named", "Your approval: you sent it. Now waiting for your approval in Victorious Browser.", TeamJobs.approval(jobs.get(ap)));
+    T.eq("a running PC job says you sent it", "Your approval: you sent it.", TeamJobs.approval(jobs.get(withRun)));
+    String aBefore = TeamJobs.approval(jobs.get(withRun));
+    T.eq("reading the approval is repeatable", aBefore, TeamJobs.approval(jobs.get(withRun)));
+    T.eq("reading the approval changes no state", Jobs.State.RUNNING, jobs.get(withRun).state);
     // The team chat shows the binding under each waiting job, from read-only calls.
     String screen = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("app/src/main/java/com/victorious/bots/TeamScreen.java")), "UTF-8");
-    T.check("TeamScreen shows the binding for each waiting job", screen.contains("TeamJobs.binding(j, names, deviceNames)") && screen.contains("TeamJobs.waiting(chatJobs)"));
+    T.check("TeamScreen shows the binding for each waiting job", screen.contains("TeamJobs.binding(j, names, deviceNames)") && screen.contains("TeamJobs.approval(j)") && screen.contains("TeamJobs.waiting(chatJobs)"));
     T.done();
   }
 }
