@@ -61,6 +61,27 @@ public final class TeamJobsTest {
 
     long otherChat = e.db.insert("INSERT INTO chats(bot,title,created,uid) VALUES(?,?,?,?)", e.bot, "Other", 1L, "team-jobs-2");
     T.check("another chat's jobs stay out", jobs.forChat(otherChat, 10).isEmpty());
+
+    // Binding: bot, paired device and run are named from facts the job holds, never guessed.
+    Map<Long, String> devices = new HashMap<>();
+    devices.put(e.dca, "DroidCommand AI");
+    devices.put(e.pc, "My PC");
+    T.eq("a completed DroidCommand job names bot, device and nothing invented for the run",
+        "Bot: Ada. Device: DroidCommand AI (DroidCommand). Run: none yet.", TeamJobs.binding(jobs.get(proposed), names, devices));
+    long withRun = jobs.create("Run me", e.bot, otherChat, msg, "PC", e.pc, "cmd.unit-tests", new JSONObject(), e.bot, 0);
+    jobs.ownerApprovesProposal(withRun);
+    jobs.markSubmitting(withRun);
+    Jobs.Remote rr = new Jobs.Remote();
+    rr.id = "run-77";
+    rr.state = "running";
+    jobs.applyRemote(withRun, rr);
+    T.eq("the run id appears only after the backend reported it",
+        "Bot: Ada. Device: My PC (the PC runner). Run: run-77.", TeamJobs.binding(jobs.get(withRun), names, devices));
+    T.eq("no bot and an unknown device read none",
+        "Bot: none. Device: none (the PC runner). Run: none yet.", TeamJobs.binding(u, names, new HashMap<Long, String>()));
+    String before = TeamJobs.binding(jobs.get(withRun), names, devices);
+    T.eq("reading the binding is repeatable and changes nothing", before, TeamJobs.binding(jobs.get(withRun), names, devices));
+    T.eq("reading the binding does not change the job state", Jobs.State.RUNNING, jobs.get(withRun).state);
     T.done();
   }
 }
