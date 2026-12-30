@@ -1,5 +1,9 @@
 # Victorious Framework — VictorBots verification
 
+## Approval line in the team chat · 2026-12-30
+
+[Certain] Ran `bash scripts/test-jvm.sh TeamJobsTest TeamStopPlanTest TeamStopPlanPendingTest A11yTest` (JDK 17): 30, 9, 14 and 187 checks passed, 0 failed. Added `TeamJobs.approval` and a source check that `TeamScreen` shows it. Not run: the full suite, the Android build (no SDK here; CI compiles it), layout on a screen, and any device.
+
 ## Binding line in the team chat · 2026-12-30
 
 [Certain] Ran `bash scripts/test-jvm.sh TeamJobsTest A11yTest` (JDK 17): 23 and 187 checks passed, 0 failed. Added one source check that `TeamScreen` shows `TeamJobs.binding` for waiting jobs. Not run: the full suite, the Android build (no SDK here; CI compiles it), layout on a screen, and any device.
