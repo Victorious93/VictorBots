@@ -6,7 +6,8 @@ walks the main screens by tapping on-screen text found through `uiautomator dump
 screenshot per screen and the full logcat to OUT_DIR, and fails on a FATAL EXCEPTION, an ANR,
 the app's own "This screen could not be drawn" fallback, or an expected text that never appears.
 
-It sends nothing: no chat message is typed. Two extra walks run on the Bot packs screen:
+It sends nothing. The practice dialog uses a fictional answer on an isolated emulator.
+Two extra walks run on the Bot packs screen:
 
 * Publish form (hard): clone a built-in bot, open Publish as PR, choose two bots, tick every extra
   box the form offers, type an author and reach the export review screen. It never taps an Open
@@ -439,8 +440,25 @@ def main():
         # A rehearsal should work with no provider and should not store a skipped turn.
         if tap_text("⋮", exact=True) and tap_ci("Practice as this bot", scroll=5):
             step(i, "reply-practice", "What are you up to today?")
+            remember = "Remember this reply for this bot"
+            if is_checked(remember) is not False:
+                failures.append("reply-practice: learning must start off")
             if tap_ci("Next", exact=True):
-                step(i, "reply-practice-skipped", "I missed your call.")
+                skipped_nodes = step(i, "reply-practice-skipped", "I missed your call.")
+                if "Skipped. Nothing saved." not in texts(skipped_nodes):
+                    failures.append("reply-practice: missing skip receipt")
+                if tap_text(remember) and tap_text("Type how you would text back"):
+                    sh("input text All%sgood")
+                    time.sleep(1)
+                    if ime_shown():
+                        sh("input keyevent 111", check=False)
+                        time.sleep(1)
+                    if tap_ci("Save & next", exact=True):
+                        saved_nodes = step(i, "reply-practice-saved", "Example in bot memory.", scroll=2)
+                        if is_checked(remember) is not False or "All good" in texts(saved_nodes):
+                            failures.append("reply-practice: the switch and field must reset")
+                        if not lower_find(saved_nodes, "That interview was rough"):
+                            failures.append("reply-practice: missing next prompt")
             tap_ci("Close", exact=True)
         # Bot editor: the per-bot DroidCommand model picker (nothing is loaded; DroidCommand is not installed in CI).
         i += 1

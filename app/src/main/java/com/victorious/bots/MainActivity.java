@@ -1302,6 +1302,7 @@ public final class MainActivity extends Activity implements Host {
       form.addView(prompt);
       ui.gap(form, 12);
       EditText reply = ui.field(form, "Write your own reply", "", true);
+      reply.setHint("Type how you would text back");
       reply.setSaveEnabled(false);
       Switch learn = ui.toggle(form, "Remember this reply for this bot", false);
       form.addView(ui.text("Saved examples can go to this bot’s future providers and appear in backups. Remove private details. Manage them in Memory for this bot.", 13, Ui.MUTED));
@@ -1927,6 +1928,32 @@ public final class MainActivity extends Activity implements Host {
         startActivity(BotFolderAccess.shareText(subject, text));
       } catch (android.content.ActivityNotFoundException e) {
         ui.info("Nothing to share to", "No app on this phone accepts shared text.");
+      }
+    });
+  }
+
+  /** Shares one job artifact as a file: a fresh copy, read-only, with a one-time read grant for the app the owner picks. */
+  void shareFile(String name, byte[] data) {
+    guardOutbound("Share this file?", "this file", "the app you pick in the Android share sheet", () -> {
+      try {
+        java.io.File root = new java.io.File(getCacheDir(), ArtifactFiles.DIR);
+        ArtifactFiles.prune(root, System.currentTimeMillis(), ArtifactFiles.KEEP_MS);
+        String token = ArtifactFiles.newToken();
+        String safe = ArtifactFiles.safeName(name);
+        java.io.File dir = new java.io.File(root, token);
+        if (!dir.mkdirs()) throw new java.io.IOException("Could not prepare the file.");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, safe))) {
+          out.write(data);
+        }
+        Uri uri = new Uri.Builder().scheme("content").authority(ArtifactFiles.AUTHORITY).appendPath(token).appendPath(safe).build();
+        Intent send = new Intent(Intent.ACTION_SEND).setType(ArtifactFiles.mimeFor(safe)).putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, ArtifactShare.subject(safe)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newRawUri(safe, uri));
+        startActivity(Intent.createChooser(send, "Share file to…").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+      } catch (android.content.ActivityNotFoundException e) {
+        ui.info("Nothing to share to", "No app on this phone accepts this file.");
+      } catch (Exception e) {
+        ui.info("Could not share the file", String.valueOf(e.getMessage()));
       }
     });
   }

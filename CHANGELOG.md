@@ -2,7 +2,22 @@
 
 ## Unreleased (schema v13)
 
-- **Practice as this bot** in a direct chat. Keep only an explicitly approved owner reply as private style guidance. Questions, skipped answers and unsaved text stay out of memory.
+### Added (reply practice for one bot)
+
+- Open **Practice as this bot** in a direct chat. Keep only an explicitly approved owner reply as private style guidance. Questions, skipped answers and unsaved text stay out of memory.
+
+### Added (share a job file with another app; no schema change, no new permission)
+- A downloaded job artifact's preview now has **Share file…** beside *Share text…* and *Save a copy…*. It asks first (the outside-content guard), writes a fresh copy under `cache/artifact_share/<128-bit token>/<safe name>` and opens the Android share sheet; the app you pick gets a one-time read grant for that one file. APKs (`apk` kind or `.apk`, `.apks`, `.xapk` names) are never offered, and the limit is 25 MB.
+- `ArtifactFileProvider` is the app's only content provider: not exported, read-only (`openFile` accepts mode `r` only; insert, update and delete refuse), and it serves only an address `ArtifactFiles.resolve` accepts (exactly `/<token>/<name>`, canonical path checked, links out refused). It reports only the name and size. Copies older than an hour go on the next share, and all of them at app start, so a receiver that reads after VictorBots restarts finds the file gone.
+- Guard tests changed on purpose: `ArtifactShareTest`, `ChatExportTest`, `OutsideContentGuardTest`, `ManifestSurfaceTest` and `ShareInTest` used to forbid any provider, `EXTRA_STREAM` or URI grant. They now allow exactly this provider and `MainActivity.shareFile`, and still fail on a second provider, an exported one, a write grant, a stream anywhere else or a share without the guard. New `tests/jvm/ArtifactFilesTest.java` (73 checks). *JVM-tested only; the Android parts are compiled by CI; never run on a device.*
+
+### Added (Compare mode shows memory used per bot; no schema change)
+- Each answered bot's receipt in **Compare bots** now ends with the number of approved memory items that went into its request ("memory 2") or "no memory used", next to the reply time. Result, time and memory stay separate: no score, no ranking. Failed, blocked and cancelled bots, and DroidCommand bots, show no count. The memory text is never shown or stored in the receipt or reply meta.
+- Tests: `tests/jvm/CompareMetricsTest.java` (21 checks). Not run on a device. Fleet Guide handoff: Compare receipts also show memory used.
+
+### Added (hand-off preview blocks while an earlier send has no confirmed receipt; no UI, no schema change)
+- `HandoffPreview.of(..., earlierSendUnconfirmed)` overload: if an earlier hand-off of these turns was sent and has no confirmed receipt, a second hand-off is blocked with a plain message. Nothing is repeated to recover the receipt, and the first hand-off is not marked done or failed. Older overloads behave as before.
+- Tests: `tests/jvm/HandoffPreviewTest.java` (33 checks, 7 new). Logic only; no screen shows the preview yet; not run on a device. Fleet Guide handoff: no user-visible change yet (building block).
 
 ### Added (hand-off preview blocks on an expired grant; no UI, no schema change)
 - `HandoffPreview.of(..., grantValid)` overload: an expired or revoked grant for the chosen worker blocks the hand-off with a plain message and renews nothing. The old overload behaves as before (grant treated as valid). A missing model and an expired grant are both listed; the source chat and selected messages are never changed.

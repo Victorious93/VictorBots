@@ -2,7 +2,13 @@
 
 ## Local reply practice · 2026-12-29
 
-[Certain] Built the debug APK and instrumentation APK with JDK 17, SDK 35 and the repository scripts. Verified the debug signature. ReplyPracticeTest passed 21 checks on real SQLite covering default-off behavior, repeat examples, stale chat identity, deletion, privacy filters and bot isolation. Updated scripts/emulator-smoke.py to open practice and skip a turn. No local emulator, real phone, external provider or carrier test.
+[Certain] Built the debug APK and instrumentation APK with JDK 17, SDK 35 and the repository scripts. Verified the debug signature. ReplyPracticeTest passed 21 checks on real SQLite covering default-off behavior, repeat examples, stale chat identity, deletion, privacy filters and bot isolation. The [GitHub emulator run](https://github.com/Victorious93/VictorBots/actions/runs/52598465594) opened practice and skipped a turn with learning off. The expanded walk also checks an explicit save and the switch reset. No local emulator, real phone, external provider or carrier test.
+
+## Share a job file — 2026-12-29
+
+* Ran locally (JDK 17): full `bash scripts/test-jvm.sh`, 117 test classes, 0 failed after the fix below (`ArtifactFilesTest` 73, `ArtifactShareTest` 839, `ChatExportTest` 56, `ManifestSurfaceTest` 24, `ShareInTest` 112, `OutsideContentGuardTest` passed). CI first caught two more no-provider checks (`ManifestSurfaceTest`, `ShareInTest`); both now allow only the non-exported `ArtifactFileProvider`. Symbolic-link escapes (a link file and a linked token folder) were exercised and refused.
+* Seven deliberate breaks were each caught by a named check, then reverted: provider exported, write mode allowed, write grant added, a second `EXTRA_STREAM`, the confirm removed, APKs allowed, a second provider.
+* Not run: the Android build locally (no SDK here; CI compiles it), and any device test of the share sheet, the receiving app's read, or cleanup after a restart.
 
 ## First phone-run verification checklist — 2026-12-27
 
