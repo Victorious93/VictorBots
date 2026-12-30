@@ -79,7 +79,7 @@ A bot may be set stricter than your policy, never looser. Text inside messages, 
 In a one-to-one bot chat open **⋮ → Practice as this bot**. Type how you
 would answer the fictional text. With learning off, **Next** clears your
 answer. To keep one reply, turn on **Remember this reply for this bot**
-and tap **Save & next**. The switch resets for the next turn.
+and tap **Save & next**. The keyboard closes and the switch resets for the next turn.
 **Close** discards the current unsaved reply.
 
 Only save words you wrote yourself. Remove names, contact details and secrets.

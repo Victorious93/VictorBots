@@ -450,12 +450,12 @@ def main():
                 if tap_text(remember) and tap_text("Type how you would text back"):
                     sh("input text All%sgood")
                     time.sleep(1)
-                    if ime_shown():
-                        sh("input keyevent 111", check=False)
-                        time.sleep(1)
+                    # ESC can cancel an Android dialog. The resized form keeps its
+                    # save button above the keyboard and hides the IME on success.
+                    shot(i, "reply-practice-ready")
                     if tap_ci("Save & next", exact=True):
                         saved_nodes = step(i, "reply-practice-saved", "Example in bot memory.", scroll=2)
-                        if is_checked(remember) is not False or "All good" in texts(saved_nodes):
+                        if is_checked(remember) is not False or not lower_find(saved_nodes, "Type how you would text back"):
                             failures.append("reply-practice: the switch and field must reset")
                         if not lower_find(saved_nodes, "That interview was rough"):
                             failures.append("reply-practice: missing next prompt")

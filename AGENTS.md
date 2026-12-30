@@ -75,7 +75,7 @@ Keep this section current: check off or remove items when they ship, and add new
 
 ## Changelog
 
-- 2026-12-29 — Victorious added local reply practice, bot-only examples and a no-send emulator check. Recorded the Fleet Guide procedure in MANUAL.md.
+- 2026-12-29 — Victorious added local reply practice, bot-only examples and a no-send emulator check. Updated the keyboard behavior and emulator save check for small screens. Recorded the Fleet Guide procedure in MANUAL.md.
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
 

@@ -41,7 +41,7 @@ Real captures of the 0.2.0 debug build (built with `scripts/build-sdk.sh`, fresh
 
 ## Key features
 
-- **Practice as this bot.** Write replies to fictional texts. Save individual examples in that bot’s memory or skip without saving. Practice works offline and leaves the conversation unchanged.
+- **Practice as this bot.** Write replies to fictional texts. Save individual examples in that bot’s memory or skip without saving. The keyboard closes after each turn and learning resets to off. Practice works offline and leaves the conversation unchanged.
 
 - **Your own bots.** Create named bots with a description, instructions, a symbol and an optional avatar. Four starter bots ship with the app: Chief of Staff, Android Engineer, QA Auditor and Knowledge Keeper.
 - **Separate chats per bot.** Each conversation is saved on the phone. Unsent text stays with its conversation.

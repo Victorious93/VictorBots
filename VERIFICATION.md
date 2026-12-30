@@ -2,6 +2,8 @@
 
 ## Local reply practice · 2026-12-29
 
+The first expanded emulator run could no longer find Save or Close after the test sent Escape to hide the keyboard. The revised walk takes a screenshot with the keyboard open and taps Save directly. It requires the receipt, an empty reply field, the next prompt and the learning switch back off.
+
 [Certain] Built the debug APK and instrumentation APK with JDK 17, SDK 35 and the repository scripts. Verified the debug signature. ReplyPracticeTest passed 21 checks on real SQLite covering default-off behavior, repeat examples, stale chat identity, deletion, privacy filters and bot isolation. The [GitHub emulator run](https://github.com/Victorious93/VictorBots/actions/runs/52598465594) opened practice and skipped a turn with learning off. The expanded walk also checks an explicit save and the switch reset. No local emulator, real phone, external provider or carrier test.
 
 ## Share a job file — 2026-12-29

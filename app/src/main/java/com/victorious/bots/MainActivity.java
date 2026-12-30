@@ -1316,8 +1316,13 @@ public final class MainActivity extends Activity implements Host {
         reply.setText("");
         learn.setChecked(false);
         feedback.setText(saved == 0 ? "Skipped. Nothing saved." : "Example in bot memory. Learning is off for the next reply.");
+        // Leave the next prompt and the save receipt visible on small screens.
+        android.view.inputmethod.InputMethodManager keyboard =
+            (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(reply.getWindowToken(), 0);
         return false;
       }, null);
+      dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
       dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setText("Close");
       learn.setOnCheckedChangeListener((button, on) -> {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(on ? "Save & next" : "Next");
