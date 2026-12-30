@@ -45,6 +45,18 @@ public final class TeamJobs {
     return prefix + " “" + j.title + "”: " + j.state.label + ". " + evidence(j);
   }
 
+  /**
+   * What a job is bound to, in plain words: the bot that proposed it, the paired device (the profile it was sent
+   * through) and the run the backend gave back. A missing piece reads "none", never a guess, and a run id only
+   * appears once the backend has reported one. Read-only: it sends, retries and cancels nothing.
+   */
+  public static String binding(Jobs.Job j, Map<Long, String> botNames, Map<Long, String> deviceNames) {
+    String bot = botNames.get(j.bot);
+    String device = deviceNames.get(j.profile);
+    String run = j.remoteId == null || j.remoteId.isEmpty() ? "none yet" : j.remoteId;
+    return "Bot: " + (bot == null ? "none" : bot) + ". Device: " + (device == null ? "none" : device) + " (" + backendName(j) + "). Run: " + run + ".";
+  }
+
   /** Jobs this chat is still waiting on: sent, but not yet in a final state. */
   public static List<Jobs.Job> waiting(List<Jobs.Job> jobs) {
     List<Jobs.Job> out = new ArrayList<>();
