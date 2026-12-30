@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v13)
 
+### Added (team job action type)
+
+- Each job line under a team reply now also names the action type (the tool name, for example `device.apps.list`), cut at 60 characters. It never shows arguments, results or errors, and sends or cancels nothing. `tests/jvm/TeamJobsTest.java` (36 checks). Not run on a device. Fleet Guide handoff: job lines in team replies end with "Action: <tool>."
+
 ### Added (tests only)
 
 - Tests only, no source change: `tests/jvm/RunnerLateResultAfterCancelTest.java` (16 checks) pins that a PC runner report arriving after a job is cancelled or completed (late success with exit code 0 and a result, late failure, running or queued) cannot move the job or change its result, error or finish time, and that such a job stays out of the next Stop plan.

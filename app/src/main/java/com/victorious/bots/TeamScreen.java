@@ -220,7 +220,7 @@ final class TeamScreen {
         for (JobProposals.Proposal p : JobProposals.parse(raw))
           b.addView(ui.button("Review proposed job: " + Ui.clip(p.title, 40), () -> ((MainActivity) h.act()).reviewProposal(p, author, chatId, m.optLong("id")), false));
       for (Jobs.Job j : TeamJobs.fromMessage(chatJobs, m.optLong("id"))) {
-        TextView line = ui.text(TeamJobs.line(j, names), 11, j.state == Jobs.State.UNKNOWN || j.state == Jobs.State.FAILED ? Ui.WARN : Ui.MUTED);
+        TextView line = ui.text(TeamJobs.line(j, names) + " " + TeamJobs.action(j), 11, j.state == Jobs.State.UNKNOWN || j.state == Jobs.State.FAILED ? Ui.WARN : Ui.MUTED);
         line.setOnClickListener(v -> h.go("Jobs", "job", j.id));
         b.addView(line);
       }

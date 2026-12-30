@@ -75,6 +75,7 @@ Keep this section current: check off or remove items when they ship, and add new
 
 ## Changelog
 
+- 2026-12-30 — Victorious (auto build): added `TeamJobs.action` (pure Java, read-only; tool name only) and show it after each job line under a team reply; 6 new `TeamJobsTest` checks (36 in all). JVM checks only; not compiled for Android here, not on a device.
 - 2026-12-30 — Victorious (auto build): added `TeamJobs.approval` (pure Java, read-only) and show it after the binding line under each waiting team job; 7 new `TeamJobsTest` checks (30 in all). JVM checks only; not compiled for Android here, not on a device.
 - 2026-12-30 — Victorious (auto build): team chat now shows each waiting job's bot, device and run id (`TeamJobs.binding` wired into `TeamScreen`). JVM source check only; not compiled for Android here, not on a device.
 - 2026-12-30 — Victorious (auto build): added `TeamJobs.binding` (pure Java, read-only) naming a job's bot, paired device and run id, with 5 new `TeamJobsTest` checks. Not yet shown in `TeamScreen`; not on a device.
