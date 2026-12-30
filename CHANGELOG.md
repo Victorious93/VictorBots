@@ -6,6 +6,8 @@
 
 - Tests only, no source change: `tests/jvm/RunnerLateResultAfterCancelTest.java` (16 checks) pins that a PC runner report arriving after a job is cancelled or completed (late success with exit code 0 and a result, late failure, running or queued) cannot move the job or change its result, error or finish time, and that such a job stays out of the next Stop plan.
 
+- Tests only, no source change: `tests/jvm/TeamJobsNoPayloadTest.java` (64 checks) pins that the team chat's job words (line, evidence, binding, approval, backend name) and the Stop summary never show a job's arguments, result, error text, tool name, uid or request id, for every state, backend and state source.
+
 ### Added (team job approval line)
 
 - Under each waiting job the team chat now also says where your approval stands: not given, accepted but not run, you sent it, or waiting for your approval in Victorious Browser. It is read from the job's state; nothing new is stored, sent or cancelled. `tests/jvm/TeamJobsTest.java` (30 checks). Not run on a device. Fleet Guide handoff: the waiting-job lines in team chat also state your approval.
