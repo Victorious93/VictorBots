@@ -2,6 +2,10 @@
 
 ## Unreleased (schema v13)
 
+### Added (team job binding line)
+
+- The team chat shows, under each waiting job, which bot proposed it, which paired device it went through and its run id ("none yet" until the backend reports one). Read-only; nothing is sent or cancelled. Not tested on a device.
+
 ### Added (reply practice for one bot)
 
 - Open **Practice as this bot** in a direct chat. Keep only an explicitly approved owner reply as private style guidance. Questions, skipped answers and unsaved text stay out of memory.
