@@ -67,6 +67,16 @@ public final class HandoffPreviewTest {
     T.check("blocked preview still says nothing sent and source untouched", all(both).contains("Nothing has been sent. Your source chat stays as it is."));
     T.eq("selected messages are not changed", "replaced", sel.get(2).status);
 
+    // Dropped receipt: an earlier send with no confirmed receipt blocks a second hand-off (no duplicate work).
+    HandoffPreview unconfirmed = HandoffPreview.of(sel, "Home PC", "Queued", "llama3", true, true, true);
+    T.check("unconfirmed earlier send blocks", !unconfirmed.canHandOff());
+    T.check("says not repeated and not marked done or failed", all(unconfirmed).contains("was not repeated") && all(unconfirmed).contains("not marked done or failed"));
+    T.eq("only that one blocker", 1, unconfirmed.blockers().size());
+    T.check("no earlier send: old overloads unchanged", HandoffPreview.of(sel, "Home PC", "Queued", "llama3", true, true, false).lines().equals(ok.lines()));
+    T.check("blocked by the receipt, still nothing sent", all(unconfirmed).contains("Nothing has been sent. Your source chat stays as it is."));
+    T.eq("all three blockers listed together", 3, HandoffPreview.of(sel, "Home PC", "Queued", "llama3", false, false, true).blockers().size());
+    T.eq("selected messages still unchanged", "replaced", sel.get(2).status);
+
     T.done();
   }
 }

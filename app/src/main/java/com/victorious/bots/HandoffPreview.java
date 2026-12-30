@@ -49,6 +49,16 @@ public final class HandoffPreview {
    */
   public static HandoffPreview of(List<ChatHistory.Msg> selected, String workerName, String taskState, String modelNeeded,
       boolean modelAvailable, boolean grantValid) {
+    return of(selected, workerName, taskState, modelNeeded, modelAvailable, grantValid, false);
+  }
+
+  /**
+   * Same as above, plus whether an earlier hand-off of these turns was sent but has no confirmed receipt yet. While that
+   * is so, a second hand-off is blocked: the first may still be running, so repeating it could do the work twice. The
+   * preview never repeats the send to recover the receipt and never marks the first one done or failed.
+   */
+  public static HandoffPreview of(List<ChatHistory.Msg> selected, String workerName, String taskState, String modelNeeded,
+      boolean modelAvailable, boolean grantValid, boolean earlierSendUnconfirmed) {
     String w = workerName == null ? "" : workerName.trim();
     String m = modelNeeded == null ? "" : modelNeeded.trim();
     String t = taskState == null || taskState.trim().isEmpty() ? "unknown" : taskState.trim();
@@ -73,6 +83,7 @@ public final class HandoffPreview {
     if (shown.isEmpty()) p.blockers.add("No turns are selected.");
     if (!m.isEmpty() && !modelAvailable) p.blockers.add("The model \"" + m + "\" is not available to the worker. Nothing will fall back to another model.");
     if (!w.isEmpty() && !grantValid) p.blockers.add("The grant for \"" + w + "\" has expired or was revoked. Ask the owner to approve it again; nothing was renewed.");
+    if (earlierSendUnconfirmed) p.blockers.add("An earlier hand-off of these turns was sent and has no confirmed receipt. It was not repeated and is not marked done or failed. Wait for the worker's report.");
     return p;
   }
 
