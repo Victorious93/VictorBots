@@ -75,6 +75,7 @@ Keep this section current: check off or remove items when they ship, and add new
 
 ## Changelog
 
+- 2026-12-30 — Victorious (auto build): added `TeamStopPlanPendingTest` (tests only) for team-chat Stop: a cancel request stays pending until the PC runner reports it; unknown and DroidCommand running/queued jobs are never cancelled or resent. Not on a device.
 - 2026-12-29 — Victorious added local reply practice, bot-only examples and a no-send emulator check. Updated the keyboard behavior and emulator save check for small screens. Recorded the Fleet Guide procedure in MANUAL.md.
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.

@@ -1,5 +1,9 @@
 # Victorious Framework — VictorBots verification
 
+## Team Stop pending-until-acknowledged tests · 2026-12-30
+
+[Certain] Ran `bash scripts/test-jvm.sh TeamStopPlanPendingTest TeamStopPlanTest TeamJobsTest` (JDK 17, real SQLite): 14, 9 and 17 checks passed, 0 failed. Test only, no source change. Not run: the full suite, the Android build (no SDK here; CI compiles it), a mutation check, and any device.
+
 ## Local reply practice · 2026-12-29
 
 The first expanded emulator run could no longer find Save or Close after the test sent Escape to hide the keyboard. The revised walk takes a screenshot with the keyboard open and taps Save directly. It requires the receipt, an empty reply field, the next prompt and the learning switch back off.
